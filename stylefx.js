@@ -3,6 +3,7 @@ import * as T from 'three'
 import {height} from './world.js'
 import {glow} from './scene.js'
 import {strikeFx} from './strikefx.js'
+import {spells} from './magic.js'
 import {tint} from './styles.js'
 
 const {PI,sin,cos,max,min,atan2}=Math,tau=PI*2
@@ -105,20 +106,38 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
  function burst(at,c,r,n=32){
    dust.push({origin:at.clone(),c,r,age:0,n:min(capacity,reduced()?4:low?Math.ceil(n*.62):n)})
  }
+ // Local hit streaks share the crowd buffer. Their axes follow the cut,
+ // lift or dive. The origin stays on the struck surface after knockback.
+ function sparks(at,c,yaw,angle,spread,inward=false){
+   if(reduced())return
+   dust.push({origin:at.clone(),c,age:0,n:low?6:10,yaw,angle,spread,inward})
+ }
  function updateDust(dt){
    if(!dust.length)return
    let count=0
    for(let k=dust.length-1;k>=0;k--){
      const group=dust[k],{origin,c,r,n}=group
-     const u=(group.age+=dt)/.64
+     const streak=group.angle!==undefined
+     const u=(group.age+=dt)/(streak?.31:.64)
      if(u>=1){dust.splice(k,1);continue}
      const fade=(1-u)**.6
      paint.setHex(c).multiplyScalar(fade)
      for(let i=0;i<n&&count<capacity;i++){
-       const b=i*tau/n,distance=(.2+.8*(i*13%31)/31)*r*ease(u)
-       matrix.position.set(origin.x+distance*sin(b),origin.y+.3+(1.3+i%6*.44)*4*u*(1-u)-u,origin.z+distance*cos(b))
-       matrix.rotation.set(u*3,b,0,'YXZ')
-       matrix.scale.set(.036*fade,.075*fade,(.12+.36*(1-u))*(1-u))
+       if(streak){
+         const a=group.angle+group.spread*((i+.5)/n-.5)
+         const v=group.inward?1-u*u:ease(u)
+         const radius=(.77+.26*(i%3))*v
+         const x=cos(a)*radius,z=.32*sin(i*7)*v
+         const dx=sin(group.yaw),dz=cos(group.yaw)
+         matrix.position.set(origin.x+dz*x+dx*z,origin.y+sin(a)*radius-.36*u*u,origin.z-dx*x+dz*z)
+         matrix.rotation.set(-a,group.yaw+PI/2,0,'YXZ')
+         matrix.scale.set(.041*fade,.028*fade,(.19+.1*(i%3))*fade)
+       }else{
+         const b=i*tau/n,distance=(.2+.8*(i*13%31)/31)*r*ease(u)
+         matrix.position.set(origin.x+distance*sin(b),origin.y+.3+(1.3+i%6*.44)*4*u*(1-u)-u,origin.z+distance*cos(b))
+         matrix.rotation.set(u*3,b,0,'YXZ')
+         matrix.scale.set(.036*fade,.075*fade,(.12+.36*(1-u))*(1-u))
+       }
        matrix.updateMatrix()
        debris.setMatrixAt(count,matrix.matrix)
        debris.setColorAt(count++,paint)
@@ -210,7 +229,9 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      hero.tip.getWorldPosition(flame.position)
      flame.scale.setScalar((m.ultimate?3.5:1.45)*sin(PI*u))
    },a)
-   if(m.ultimate)fx.seal(at,c,6)
+   if(m.ultimate)fx.seal(at,c,6,null,a.remote?pos=>{
+     pos.copy(a.e.pos);pos.y+=.22
+   }:null)
    if(a.branch||m.ultimate||f==='guard'){
      const n=low?4:7
      batch(glyph(a.id),c,n,d+.06,(q,u,i,b)=>{
@@ -234,10 +255,13 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      const target=up(at,a.e.h*.52)
      batch(geo('Diadem'),m.variant?c:0x92f3ff,7,d,(q,u,i,b)=>{
        const r=(1-u**5)*4.3
-       q.position.copy(target).add(V(sin(b+3*u)*r,cos(b+3*u)*r,0).applyAxisAngle(V(0,1,0),yaw))
-       q.rotation.set(0,yaw,u*3,'YXZ');q.scale.setScalar(.54*fade(u))
+       const spin=reduced()?0:u*3,side=sin(b+spin)*r
+       q.position.copy(a.e.pos)
+       q.position.x+=side*dir.z;q.position.z-=side*dir.x
+       q.position.y+=a.e.h*.52+cos(b+spin)*r
+       q.rotation.set(0,yaw,spin,'YXZ');q.scale.setScalar(.54*fade(u))
      },a)
-     fx.seal(target,c,11,dir)
+     fx.seal(target,c,11,dir,pos=>{pos.copy(a.e.pos);pos.y+=a.e.h*.52})
    }
    if(f==='dome'){
      batch(geo('Lancet'),m.variant?c:0x58ffbe,11,1.58,(q,u,i)=>{
@@ -248,11 +272,24 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      },a)
    }
    if(a.id==='elements'){
-     const source=hero.tip.getWorldPosition(V()),dest=up(at,a.e.h*.45)
-     batch(shard,c,16,d,(q,u,i,b)=>{
-       const v=u**1.6,r=sin(v*PI)*.62
-       q.position.copy(source).lerp(dest,v).add(V(r*sin(b+u*6),r*cos(b+u*6)+r,r*cos(b)))
-       q.scale.set(.06,.06,.42);q.rotation.y=yaw
+     const source=V(),dest=V(),path=V(),calm=reduced()
+     let pitch,heading,length
+     batch(shard,c,calm?4:low?9:16,d,(q,u,i,b)=>{
+       // Gather at the live socket, then trail toward the moving hit point.
+       if(!i){
+         hero.tip.getWorldPosition(source)
+         dest.copy(a.e.pos);dest.y+=a.e.h*.45
+         path.subVectors(dest,source)
+         length=min(.62,path.length()*.033)
+         pitch=-atan2(path.y,Math.hypot(path.x,path.z));heading=atan2(path.x,path.z)
+       }
+       const v=u**(1.28+(i%4)*.21),r=sin(v*PI)*(calm?.2:.57)
+       const side=r*sin(b+(calm?0:u*5))
+       q.position.lerpVectors(source,dest,v)
+       q.position.x+=dir.z*side;q.position.z-=dir.x*side
+       q.position.y+=r*(1+cos(b+(calm?0:u*5)))
+       q.scale.set(.056,.056,.18+length*sin(v*PI))
+       q.rotation.set(pitch,heading,0,'YXZ')
      },a)
    }
  }
@@ -309,7 +346,13 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      light.scale.setScalar((ult?6:3.2)*(1+u))
      light.material.opacity=.84*(1-u)
    })
-   if(!ult&&!reacted&&f!=='smash')burst(center,c,1.8,14)
+   if(!ult&&!reacted&&f!=='smash'&&!victims.length)burst(center,c,1.8,14)
+   if(victims.length&&!ult){
+     const angle=f==='rise'?PI/2:f==='dive'||f==='smash'||f==='fault'?-PI/2:
+       a.id==='staff'&&f!=='thrust'?(reverse===1?.42:PI-.42):PI/2
+     const spread=a.id==='warden'?PI:a.id==='elements'||f==='thrust'?tau:1.48
+     sparks(light.position,c,yaw,angle,spread)
+   }
    for(const e of victims.slice(0,4)){
      const point=up(e.pos,e.h*.47)
      if(point.distanceTo(center)>.75)burst(point,c,1.24,10)
@@ -368,5 +411,10 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      }else x.run(x.age/x.d)
    }
  }
- return {begin,contact,tick,reflect,defend,tide,finishLink,castSpell,spellHit:strokes.spellHit,clear:()=>tick(Infinity)}
+ function spellHit(i,point,charged){
+   strokes.spellHit(i,point,charged)
+   sparks(point,spells[i].color,atan2(point.x-p.x,point.z-p.z),i===4?-PI/2:PI/2,
+     i===4?1.3:i===3?PI:tau,i===2)
+ }
+ return {begin,contact,tick,reflect,defend,tide,finishLink,castSpell,spellHit,clear:()=>tick(Infinity)}
 }

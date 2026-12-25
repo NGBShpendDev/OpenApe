@@ -154,13 +154,15 @@ function sigil(){
 export function effects(scene){
  const runes=sigil(),glyph=new T.PlaneGeometry(1,1)
  const flare=new T.PointLight(0xffffff,0,8);scene.add(flare)
- function seal(at,color,size,normal){
+ function seal(at,color,size,normal,follow){
   const o=new T.Mesh(glyph,new T.MeshBasicMaterial({map:runes,color,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}))
   o.position.copy(at)
   if(normal)o.quaternion.setFromUnitVectors(v(0,0,1),normal)
   else{o.rotation.x=-Math.PI*.5;o.position.y+=.22}
   scene.add(o)
-  active.push({o,age:0,d:.74,run:u=>{o.scale.setScalar(size*(.25+Math.sin(Math.min(u*3,1.57))*.8));o.material.opacity=Math.min(1,2-2*u);o.rotation.z=u*1.62}})
+  active.push({o,age:0,d:.74,run:u=>{
+    if(follow)follow(o.position)
+    o.scale.setScalar(size*(.25+Math.sin(Math.min(u*3,1.57))*.8));o.material.opacity=Math.min(1,2-2*u);o.rotation.z=u*1.62}})
  }
  const active=[],circle=new T.RingGeometry(.957,1,80),spark=new T.OctahedronGeometry(1)
  function flash(at,col,size){

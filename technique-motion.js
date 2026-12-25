@@ -29,7 +29,7 @@ export function techniquePose(a){
    if(f==='smash')slam(hit)
    if(f==='wheel'){
      const crush=s(t,.86,1.04)
-     pose.turn=6*PI*s(t,.08,1.08)
+     pose.turn=6*PI*s(t,.08,m.variant===18?end+.07:1.08)
      pose.pitch=1.48*weight
      pose.roll=.74*sin(23*t)*weight
      if(crush){
@@ -195,12 +195,84 @@ export function techniquePose(a){
    pose.lean-=.29*settle
    pose.bank+=.31*settle
  }
+ // Anticipation peaks just before the final beat. Keep the hands on the
+ // same clock as the hit, then let the hips absorb the weight in recovery.
+ if(m.variant){
+   const first=m.variant===18
+   const gather=s(t,0,end*.58)*(1-s(t,end-.21,end))
+   const release=s(t,end-.19,end)*(1-s(t,end+.055,d-.035))
+   const catchWeight=s(t,end-.02,end+.09)*(1-s(t,end+.09,d))
+   if(f==='wheel'){
+     if(first){
+       // Keep the cyclone horizontal through its fourth sweep.
+       const arc=s(t,end-.33,end-.1)*(1-s(t,end+.09,d))
+       pose.pitch=MathUtils.lerp(pose.pitch,1.39,arc)
+       pose.lean-=.34*release
+       pose.twist+=.63*release
+       pose.roll+=.91*arc
+       pose.open+=.48*arc
+     }else{
+       const lift=s(t,end-.39,end-.2)*(1-s(t,end-.2,end))
+       pose.right-=.64*lift
+       pose.pitch+=.94*release-.72*lift
+       pose.lean+=.21*release
+       pose.right+=.44*release
+       pose.sink+=.09*catchWeight
+       pose.left+=.53*release
+     }
+   }else if(f==='volcano'){
+     // A sweeping wave changes hands. Caldera drives up on each beat.
+     const pulse=stroke(c)-stroke(a.beats[1])+finish
+     if(first){
+       pose.bank-=.24*pulse
+       pose.roll+=.86*pulse
+       pose.twist-=.64*pulse
+       pose.open+=.47*weight
+     }else{
+       pose.sink+=.084*(weight-Math.abs(pulse))
+       pose.right-=.62*Math.abs(pulse)
+       pose.pitch-=.87*Math.abs(pulse)
+       pose.left-=.64*release
+     }
+   }else if(f==='dome'){
+     if(first){
+       pose.open-=.62*release
+       pose.twist+=.59*release-.33*gather
+       pose.lean+=.24*release
+       pose.pitch+=1.25*release
+       pose.sink+=.11*catchWeight
+     }else{
+       pose.lean-=.34*release
+       pose.right-=.62*release
+       pose.left-=.74*release
+       pose.roll+=.65*(release-gather)
+       pose.open+=.47*gather
+     }
+   }else if(f==='comet'){
+     pose.bank+=(first?-.38:.28)*gather
+     pose.knee+=(first?.31:-.49)*gather
+     pose.open+=first?-.17*gather:.76*gather+.54*release
+     pose.lean+=first?.17*release:-.35*release
+     pose.roll+=(first?-.45:.86)*release
+     pose.sink+=(first?.083:.026)*catchWeight
+   }else if(f==='orrery'){
+     // Fold one arm across the implosion or raise both to close the cage.
+     pose.roll+=(first?-.68:.54)*gather
+     pose.twist+=(first?.37:-.43)*release
+     pose.right+=(first?.27:-.72)*release
+     pose.left+=(first?.56:-.71)*release
+     pose.pitch+=(first?.56:-1.28)*release
+     pose.open+=(first?.68:.26)*gather+(first?.03:.73)*release
+     pose.sink+=(first?.087*catchWeight:.068*gather)
+   }
+ }
  return pose
 }
 
 // Relax into a different guard when locked on. Blend back to the ordinary
 // walk, traversal and work poses as soon as the stance is no longer useful.
 const guards={
+ magic:{twist:.18,pitch:-.23,roll:.37,left:-.63,right:-.32,open:.21},
  staff:{twist:-.38,pitch:.75,roll:-.42,sink:.055,left:-.55,right:-.2},
  elements:{twist:.24,pitch:-.45,roll:.49,open:.34,left:-.92},
  warden:{twist:-.32,roll:-.72,sink:.068,left:-.7,right:-.45},

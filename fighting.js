@@ -32,6 +32,20 @@ export function travelProgress(form,age,contact){
  return MathUtils.smoothstep(t,0,1)
 }
 
+// Blend player input back in as the weapon clears the target. Never
+// redirect a lunge, interrupt a second hit or shorten a missed attack.
+export function steeringWeight(a){
+ const {m,age}=a,end=a.beats.at(-1)
+ const ramp=(delay,fraction)=>MathUtils.smoothstep(age,end+delay,end+(m.duration-end)*fraction)
+ if(m.ultimate)return ramp(.19,1)
+ if(!a.landed)return ramp(.035,1)
+ if(m.form==='dive'||m.form==='smash'||m.form==='toll'||m.form==='fault')
+   return ramp(.035,.88)
+ if(m.form==='spin'||m.form==='wing'||m.form==='gale'||m.form==='cut'&&a.chain===2)
+   return ramp(.035,.96)
+ return ramp(.012,a.id==='sky'?.68:a.id==='warden'?.86:.76)
+}
+
 // Each action commits a direction on entry. Travel is fed to the regular
 // collision solver. Damage samples the resulting position on the contact frame.
 export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hit,fail,
@@ -294,7 +308,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    const total=a.travel*u
    a.stride=(total-a.offset)/max(dt,.00001)
    a.offset=total
-   a.freedom=a.m.ultimate?0:MathUtils.smoothstep(a.age,a.beats.at(-1)+.035,a.m.duration)
+   a.freedom=steeringWeight(a)
  }
  function resolve(dt){
    const a=action
