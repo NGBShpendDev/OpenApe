@@ -286,7 +286,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       (rider?.eyes||0)+.27*glance-.49*twist+.2*turn,-.32*tilt+.032*breath)
 
     const cinema=state.cinema
-    if(cinema)set('head',cinema.pitch+.024*breath,cinema.yaw,.035*breath)
+    if(cinema)set('head',cinema.pitch+.024*breath,cinema.yaw,cinema.tilt+.035*breath)
     for(const side of sides) {
       const s=side==='l'?1:-1,right=s<0
       const cycle=(phase+(right?.5:0))%1
@@ -374,8 +374,8 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       set('lowerarm_'+side,elbow+sight*(right?.24:-.3)+(right?act.reach:0)-.12*ready-.24*flinch-.76*evade+(right?0:.74*brace),-s*(right?.21+.36*guard:.31+.21*guard))
       set('hand_'+side,right?.13-.19*strike+.27*wind:.05+.18*pump,0,-s*(.09+.18*guard))
       if(cinema&&right&&!cinema.armed){
-        set('upperarm_r',-.19,.14,1.36,'XYZ')
-        set('lowerarm_r',-.32,.22)
+        set('upperarm_r',-.19-.93*cinema.gesture,.14,1.36-.36*cinema.gesture,'XYZ')
+        set('lowerarm_r',-.32-.8*cinema.gesture,.22)
       }
       if(cinema&&!right){
         const weight=cinema.reach

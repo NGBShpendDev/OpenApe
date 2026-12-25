@@ -1,0 +1,54 @@
+{
+  "hero": [
+    ["mire2",0.4,3.6,"You’re coming through the bell. Where are you?"],
+    ["mire5",4.6,6.9,"Then he can hear me coming."],
+    ["signal2",7.9,9.2,"Like this?"],
+    ["shield2",10.2,12.1,"You call that little?"],
+    ["rescue2",13.1,17.2,"Two quick taps. One long one. Come on, Sage!"],
+    ["rescue4",18.2,22,"I thought I’d lost you when the bells went quiet."],
+    ["crown2",23,26.1,"First royal decree. Nobody locks the belfry."],
+    ["parade2",27.1,31.1,"Razz. When did you last see the river at night?"],
+    ["parade6",32.1,35.7,"We’re taking you home. The box stays empty."],
+    ["heart2",36.7,38.7,"I’ve got you, big guy."],
+    ["heart4",39.7,43.3,"Think he’d like to hear the end of that story?"],
+    ["home2",44.3,46.2,"And how’s our patient?"],
+    ["home4",47.2,50.1,"Better save three seats on that ferry."],
+    ["home2b",51.1,53.3,"What will you do with it?"]
+  ],
+  "razz": [
+    ["mire3",0.4,6.5,"Testing, testing! Give it up for Princess Sage, live from her locked room in the belfry!"],
+    ["signal3",7.5,14,"I know that sound. You made me hold the whole parade for one little boat."],
+    ["shield3",15,21.4,"Front row for the hero! Watch the floor, hot feet. I’ve been working on my footwork."],
+    ["crown3",22.4,28.7,"You liked the spare body? Wait till you see what I built around old Mordane’s sun."],
+    ["parade1",29.7,36.7,"Three embers! A crowned challenger! And for my grand finale… a sun that never sets!"],
+    ["parade3",37.7,46.7,"Every year, when the last light went out, they shut me in a box. I could hear the river through the lid."],
+    ["parade5",47.7,55.3,"You stopped halfway through the one about the sea. I waited eleven months for the end."],
+    ["parade7",56.3,59.8,"Then come and get me, Your Majesty!"],
+    ["heart1",60.8,64.3,"Sage? The lights are going out."]
+  ],
+  "sage": [
+    ["mire1",0.4,6.7,"Oh, good. You can see me. I’ve spent an hour giving orders to a very polite frog."],
+    ["mire4",7.7,14.9,"Razz used to lead our lantern parade. Now he’s wired every bell to his chest. Even this one."],
+    ["mire6",15.9,23.6,"Find the Rootbound and Mother Silt. Break their seals and I can cut his shield. Meet me at the northern throne."],
+    ["signal1",24.6,31.9,"I got the clapper loose. Two quick taps and a long one. That’s how we called the last ferry."],
+    ["signal4",32.9,38.8,"You held it because you wanted the kids on the boat to see you light the sky."],
+    ["shield1",39.8,45.2,"Both seals gone. Give me your hand. You’re about to feel a little sting."],
+    ["shield4",46.2,51.8,"Jump his shockwave. When he changes tempo, I’ll ring the bell to patch you up."],
+    ["rescue1",52.8,58.3,"His armor’s down, but the lock is still drawing power. Remember the ferry?"],
+    ["rescue3",59.3,64.6,"You’re warm. I’d forgotten what it felt like to touch someone."],
+    ["rescue5",65.6,72.1,"I had a whole royal speech ready. I think I’d rather stay here a minute."],
+    ["rescue6",73.1,78.9,"Wait. There’s another heartbeat under the stone. Take the crown. I’ll follow the sound."]
+  ],
+  "royal": [
+    ["crown1",0.4,6.1,"Kneeling’s optional. By the four bells, I name you King of Mudtopia."],
+    ["crown4",7.1,13.6,"Eclipse Reach. We need the three embers to get at his core. Rook, Siv and Pip can help."],
+    ["parade4",14.6,20.9,"I used to sit on that box and read you stories. I thought you were asleep."],
+    ["parade8",21.9,28.7,"The third strike is Last Eclipse. Dodge it and I’ll hold his core open. You catch his heart."],
+    ["heart3",29.7,34.7,"Listen. Two taps and a long one. He’s calling the ferry."],
+    ["heart5",35.7,42.2,"The little boat makes it to the sea. And this time he gets to see it."],
+    ["heart6",43.2,49.9,"Bring the three village voices to the altar. We still have to decide who keeps the sun."],
+    ["home1",50.9,56.6,"The children made the sun come up three times before breakfast. You’ve given them ideas."],
+    ["home3",57.6,63.9,"There’s a little brass heart on my workbench. I promised him a trip to the sea."],
+    ["home1b",64.9,71.1,"You bound the sun to your crown. I’d like to petition for one hour of light."]
+  ]
+}

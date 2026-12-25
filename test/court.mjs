@@ -14,6 +14,15 @@ test('The belfry · meetings, sealed gates, both bodies and Sage’s bell',{
   const body=main.replace('frame(0);',`
    window.qa={
     save,handle,p,court,
+    mouth(){
+     const weights=[0,0,0]
+     scene.traverseVisible(o=>{
+      if(!o.isSkinnedMesh||o.morphTargetDictionary?.Jaw!==0)return
+      const i=o.name.startsWith('BAYC_')||o.material.name.startsWith('BAYC_')?1:o.name.startsWith('Kawaii')?0:2
+      weights[i]=Math.max(weights[i],o.morphTargetInfluences[0])
+     })
+     return weights
+    },
     facing:()=>hero.root.rotation.toArray().slice(0,3),
     step(n){while(n-->0)advance(.04)},
     go(x,z){teleport(x,z);yaw=0;zoom=6;this.step(10);near=findSite();return near?.type},
@@ -65,6 +74,16 @@ test('The belfry · meetings, sealed gates, both bodies and Sage’s bell',{
    page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
    page.on('console',m=>{if(m.type()==='error'){console.error(m.text(),m.stackTrace().slice(0,8));errors.push(m.text())}})
    await page.setViewport({width:1280,height:800})
+   await page.evaluateOnNewDocument(()=>{
+    const start=AudioBufferSourceNode.prototype.start
+    window.clips=[]
+    AudioBufferSourceNode.prototype.start=function(...args){
+     if(this.buffer&&!this.loop&&this.buffer.duration>1&&document.querySelector('#court[open]')){
+      window.clips.push({node:this,at:args[0]??this.context.currentTime})
+     }
+     return start.apply(this,args)
+    }
+   })
    await page.setRequestInterception(true)
    page.on('request',r=>r.url().endsWith('/main.js')?r.respond({contentType:'text/javascript',body}):r.continue())
    await page.goto('http://127.0.0.1:'+(process.env.PORT||4173)+'/?low='+low)
@@ -92,14 +111,41 @@ test('The belfry · meetings, sealed gates, both bodies and Sage’s bell',{
    const yawBefore=await page.evaluate(()=>qa.facing())
    await page.keyboard.press('e')
    await page.waitForSelector('#court[open]',{timeout:3000})
-   await page.evaluate(()=>qa.court.draw(1.16))
+   const speaking=async (index,name,min)=>{
+    await page.waitForFunction(([i,min])=>{
+     const c=clips.at(-1)
+     if(!c||c.node.context.currentTime-c.at<min)return false
+     const w=qa.mouth()
+     window.peak=Math.max(window.peak||0,w[i])
+     if(w[i]<.45||w.some((v,j)=>j!==i&&v!==0))return false
+     if(!window.held)window.held=c.node.context.suspend()
+     return true
+    },{timeout:11000},[index,min]).catch(async err=>{
+     console.log('Missed voice',await page.evaluate(()=>[document.querySelector('#court p').textContent,window.peak,qa.mouth(),clips.map(c=>[c.at,c.node.buffer.duration,c.node.context.state,c.node.context.currentTime])]))
+     throw err
+    })
+    console.log('voice',name,await page.evaluate(()=>{window.peak=0;return qa.mouth()}))
+    await shot(name)
+    await page.evaluate(async()=>{await window.held;window.held=null;await clips.at(-1).node.context.resume()})
+   }
+   await speaking(0,'sage-talking',2.35)
    await shot('sage')
-   await advance('reverse',.6);await advance()
+   await advance('reverse',.6)
+   {
+    await page.keyboard.press('r')
+    await speaking(1,'hero-talking',.1)
+    await page.keyboard.press('v')
+    assert.equal(await page.$eval('#court .mute',e=>e.textContent),'Sound off')
+    await page.keyboard.press('v')
+   }
+   await advance()
    assert.equal(await page.$eval('#court h2',e=>e.textContent),'Razz')
    await shot('razz')
+   await speaking(2,'razz-talking',1.85)
    await page.keyboard.press('Escape')
    assert.equal(await page.evaluate(()=>qa.court.active),false)
    assert.deepEqual(await page.evaluate(()=>qa.facing()),yawBefore)
+   assert.deepEqual(await page.evaluate(()=>qa.mouth()),[0,0,0])
    assert.equal(await page.evaluate(()=>qa.kill(4)),0)
    assert.equal(await page.evaluate(()=>qa.kill(2)),2)
    assert.equal(await page.evaluate(()=>qa.kill(1)),3)
@@ -169,7 +215,7 @@ test('The belfry · meetings, sealed gates, both bodies and Sage’s bell',{
    await page.click('#court nav button:nth-child(6)')
    assert.deepEqual(await page.evaluate(()=>qa.facing()),[0,2.82,0])
    await shot('parade')
-   await page.click('#court .leave')
+   await page.click('#court .exit')
    assert.deepEqual(errors,[])
    await context.close()
   }

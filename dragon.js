@@ -364,7 +364,8 @@ export function createDragon({enemies,handle,model,breath,echo,concordModel,conc
      root.position.copy(p);root.rotation.y=hero.rotation.y
      // A newly selected hatchling borrows a rideable form at full bond.
      root.scale.setScalar(damp(root.scale.x,max(.91,size),4,dt))
-     air=smoothstep(alt,0,1.15);bank=flight.bank;speed=travel/dt
+     air=smoothstep(alt,0,1.15);bank=flight.bank;speed=travel/max(.001,dt)
+     speed/=lerp(max(.01,root.scale.x),1,air)
    }else{
      mounted=false
      const {homeGoal,homeAim}=root.userData
@@ -387,9 +388,11 @@ export function createDragon({enemies,handle,model,breath,echo,concordModel,conc
        facing=atan2(-aim.x,-aim.z)-motion.side*glance
      }
      const a=delta(root.rotation.y,facing)
+     motion.turnRate=clamp(a*6,-3,3)
      root.rotation.y+=a*(1-Math.exp(-dt*(shot||ritual?18:air>.3?8:5)))
      bank=clamp(motion.bank-a*.11,-.44,.44)
    }
+   if(flight)flight.wind=scene.userData.wind||0
    const pressure=max(firing,flight?.fire||0)
    const frame=pose(dt,t,speed,air,bank,nuzzle,pressure,young,flight,life.resting,flinch,ritual)
    if(reduced()||vault||life.resting||root.userData.homeGoal)slipstream.clear()

@@ -16,3 +16,17 @@ The first script adds a weighted mesh to each original armature, keys the NLA cl
 With the game running via `node serve.js`, use `node blender/court/portraits.mjs` to refresh the three portraits and `node test/court.mjs` to test both graphics settings. These commands use puppeteer-core. Set PUPPETEER_CORE to its JS entry point if installed elsewhere. PORT defaults to 4173. To save gameplay frames, set QA_SHOTS to an existing directory.
 
 The browser test uses temporary profiles. It accelerates travel, combat and village progress in an intercepted copy of main.js. It checks the in-game interactions, phase changes, Sage’s recovery effect, the ferry signal, rescue, coronation, journal replay, final approach, counter, heart transfer, and both choices at the altar.
+
+## Dialogue and expression
+
+The 44 generated performances from Sound live in art/court as mono MP3 clips. Each cue in lines.json has a key, approximate in and out points in the original take, and a transcript. The opening and closing lines of a scene stay under player control. Replay restarts the voice and animation together. Sound follows the game volume switch.
+
+To rebuild court-cues.js from the game audio, use Python with numpy, imageio-ffmpeg and pocketsphinx. The full packaging pass without --realign also needs COURT_VOICES pointing at the private 48 kHz WAV takes. Keep those files outside the served directory.
+
+```sh
+python3 blender/court/voices.py --realign
+node blender/court/poses.mjs
+"$BLENDER" -b --factory-startup --disable-autoexec --python-exit-code 1 -P blender/court/faces.py
+```
+
+The aligner uses 10 ms units. If full-line alignment fails, the script tries each word separately and estimates any remaining phone lengths inside the word. The game adjusts lip movement using the decoded audio level. Edit moods and turns in court-face.js to direct each line. The Blender script checks the same seven shape keys on the original skins and writes previews/court-faces.png. The browser test checks all three speakers, the two silent listeners, replay, mute and cleanup on exit in both graphics modes.

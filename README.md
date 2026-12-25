@@ -176,7 +176,7 @@ After your dragon hatches, press **E** beside [Princess Sage’s projection](pre
 
 In [the rescue](previews/court-rescue.jpg), answer Sage’s ferry signal and take her hand. With three embers, approach [Razz in Eclipse Reach](previews/court-parade.jpg) on foot. Avoid or parry the third strike of his Last Eclipse sequence on foot and Sage will [hold his core open](previews/court-counter.jpg) for just over three seconds. Once he falls, [catch the clockwork heart](previews/court-heart.jpg) and pass it to Sage. These scenes pause combat. Closing them early keeps your progress.
 
-**J → The Mudwater Crown → Sage’s memories** opens the [animated scenes](previews/court-sage.jpg). Use **E** or **→** to advance, **←** to go back, the numbered buttons to revisit a scene and **Esc** to return to play. Eight scenes unlock through the campaign. The last reflects your choice at the altar. Existing slots unlock memories based on the same seals, crown, embers and ending.
+**J → The Mudwater Crown → Sage’s memories** opens the [animated scenes](previews/court-sage.jpg). Use **E** or **→** to advance, **←** to go back, the numbered buttons to revisit a scene and **Esc** to return to play. Press **R** to replay the current line and **V** to toggle game sound. [Your ape](previews/court-hero-talking.jpg), [Sage](previews/court-sage-talking.jpg) and [Razz](previews/court-razz-talking.jpg) all have voiced dialogue. Eight scenes unlock through the campaign. The last reflects your choice at the altar. Existing slots unlock memories based on the same seals, crown, embers and ending.
 
 See the [Blender preview](previews/court-blender.png) and [rebuild instructions](blender/court/README.md).
 
@@ -254,6 +254,10 @@ Try [Cinder](http://127.0.0.1:4173/?flight=fire), [Rime](http://127.0.0.1:4173/?
 * Hold **W** and bank with **A/D**. Drag to steer. **Shift** spends stamina for a burst of speed. Release to glide, or brake to a hover with **S**.
 * Hold **C** to dive. Pull up with **Space** to carry your speed into a climb. Hold **C** through touchdown to land, then use **Y** or **R** to dismount.
 * Face an enemy and watch for the gold marker. Press **L** or click to fire an elemental shot. **F** commits to a dive strike from at least 4 m up. Without a target you strike the ground ahead.
+* In flight **L** gives Fire a wider blast, Ice a faster lance, and Dark a tracking projectile. Press **E** from 2 to 44 m for a special attack. The same move is available on the flight bar.
+  * **Cinder Run** burns a line along your heading with five hits spaced 4.7 m apart. Aim down a column of enemies. It recharges in 7 seconds.
+  * **Winter Fan** launches five freezing lances from the wings and mouth across the flight path. Aim at the centre of a group. It recharges in 8 seconds.
+  * **Soul Harvest** drains up to three enemies within 33 m horizontally, favouring the marked target. It recharges in 9 seconds.
 * **G** hides or restores the HUD. Reduced motion in Settings disables camera roll and speed zoom.
 
 The [Blender flight study](blender/flight/Flight.blend) uses the same [pose sampler](dragon-motion.js) as the game. Run `sh blender/flight/review.sh` for the original rig or `sh blender/flight/starters.sh` to inspect the three starter poses. Both scripts leave the source models untouched.

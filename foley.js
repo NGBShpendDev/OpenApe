@@ -1,4 +1,4 @@
-// Sound effects only. Begin on a user gesture and suspend in hidden tabs.
+// Effects and cinematic dialogue. Begin on a user gesture and suspend in hidden tabs.
 let ac,master,noise
 let enabled=true
 try{enabled=localStorage.getItem('openape.sound')!=='off'}catch{}
@@ -94,6 +94,12 @@ export function sound(event,spell){
  if(event==='step'){voice(125+Math.random()*22,42,.105,.14);voice(650,175,.16,.12,true)}
 }
 export const audioEnabled=()=>enabled
+
+// Dialogue shares the user-activated context, mute setting and tab suspension.
+export function dialogueBus(){
+ wake()
+ return ac&&{ac,master}
+}
 
 // Short transients give each discipline a distinct attack and decay.
 export function techniqueSound(id,phase,i=0){

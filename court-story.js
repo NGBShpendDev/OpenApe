@@ -7,7 +7,13 @@ const razz=(text,shot='giant',motion='taunt',action)=>({who:'razz',text,shot,mot
 export function memories(save){
  const seals=save.seals||0,bosses=save.bosses||0,s=save.story||{}
  const chapters=[]
- const add=(id,title,place,z,...lines)=>chapters.push({id,title,place,z,lines})
+ const add=(id,title,place,z,...lines)=>{
+  lines.forEach((line,i)=>{
+   const alternate=id==='home'&&i<2&&s.ending!=='share'
+   line.cue=id+(i+1)+(alternate?'b':'')
+  })
+  chapters.push({id,title,place,z,lines})
+ }
  add('mire','A voice in the reeds','Lantern Mire',10,
   sage('Oh, good. You can see me. I’ve spent an hour giving orders to a very polite frog.','pair','greet'),
   hero('You’re coming through the bell. Where are you?'),

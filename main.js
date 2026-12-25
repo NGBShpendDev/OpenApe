@@ -1053,6 +1053,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,roam){
      return
    }
    if(code==='Digit6'){
+     if(ride===3&&flight.channeling)return
      dragon.castUltimate(ride===3?flight.target():enemyTarget())
      return
    }
@@ -1060,6 +1061,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,roam){
    if(ride===3){
      if(code==='KeyG')return $('overlay').classList.toggle('flightPhoto')
      if(code==='KeyL')return flight.fire()
+     if(code==='KeyE')return flight.volley()
      if(code==='KeyF')return flight.strike()
    }
    if(code==='KeyL')return dragon.command(enemyTarget(),alt)

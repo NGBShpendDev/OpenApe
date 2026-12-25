@@ -37,3 +37,6 @@
 /* Clear the face of the upright bosses when the shoulder camera locks on. */
 #dangerArc.reveler span{transform:translate(-50%,min(-18vh,-105px))}
 @media(min-height:690px){#dangerArc.reveler span{transform:translate(-50%,-24vh)}}
+#court .leave{display:flex;align-items:center;gap:1vw}
+#court .listen,#court .mute{color:#a3ffdf}
+@media(max-width:740px){#court header{max-width:43%;line-height:1.2}#court .leave button{padding:2px;font-size:11px}}

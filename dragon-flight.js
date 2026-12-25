@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {flightState,steer,plunge} from './flight.js'
+import {aerialCombat} from './aerial-combat.js'
 import {flightFx} from './flight-fx.js'
 import {flightHud} from './flight-hud.js'
 import {sound,flightSound} from './foley.js'
@@ -11,6 +12,7 @@ const v=()=>new T.Vector3()
 export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,enemies,blocked,damage,handle,solids,floor,reduced}){
  const f=flightState(),low=new URLSearchParams(location.search).get('low')==='1'
  const effects=flightFx(scene,dragon,low),instruments=flightHud(handle,dragon.element)
+ const airAttack=aerialCombat({scene,camera,dragon,aim,p,fx,hud,enemies,blocked,damage,solids,floor,reduced,low})
  const center=v(),mouth=v(),at=v(),direction=v(),screen=v(),baseFov=camera.fov
  let shot,active=false,nextFire=0,nextDive=0,time=0,kick=0,mark=null
  const airFloor=(x,z)=>max(-.28,floor(x,z))
@@ -18,6 +20,7 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    if(on===active)return
    active=on;time=t
    Object.assign(f,flightState())
+   airAttack.reset();f.volleyCd=airAttack.cooldown(t)
    f.fireCd=max(0,nextFire-t);f.strikeCd=max(0,nextDive-t)
    instruments.visible(on)
    kick=0;shot=null;mark=null
@@ -42,19 +45,25 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
  }
  function fire(manual=true){
    if(dragon.life.resting){if(manual)hud.toast(dragon.element.name+' is resting · '+dragon.life.wait+'s');return}
-   if(f.plunge||dragon.casting)return
+   if(f.plunge||dragon.casting||airAttack.active)return
    if(f.alt>44){if(manual)hud.toast('Descend below 44 m to attack');return}
    if(time<nextFire){if(manual)hud.toast(dragon.element.attack+' ready in '+Math.ceil(nextFire-time)+'s');return}
    const e=target()
    if(e&&blocked(e))return hud.toast(blocked(e))
    const to=e?e.pos.clone():p.clone().addScaledVector(aim,35)
    to.y=e?e.pos.y+e.h*.46:airFloor(to.x,to.z)+.1
-   shot={e,to,age:0,launched:false}
+   shot={e,to,age:0,launched:false,air:f.alt>=2}
    nextFire=time+2.6;f.fireCd=2.6
    sound('breath')
  }
+ function volley(){
+   if(!active||f.plunge||shot||dragon.casting||airAttack.active)return
+   if(dragon.life.resting)return hud.toast(dragon.element.name+' is resting · '+dragon.life.wait+'s')
+   if(f.alt<2||f.alt>44)return hud.toast('Fly between 2 and 44 m to use your aerial attack')
+   if(airAttack.start(time,target()))f.volleyCd=airAttack.cooldown(time)
+ }
  function strike(){
-   if(dragon.casting)return
+   if(dragon.casting||airAttack.active)return
    if(dragon.life.resting)return hud.toast(dragon.element.name+' is resting · '+dragon.life.wait+'s')
    if(f.alt<4)return hud.toast('Climb to 4 m for a dive strike')
    if(nextDive>time)return hud.toast('Dive strike ready in '+Math.ceil(nextDive-time)+'s')
@@ -88,15 +97,23 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
      shot.walls=solids.filter(a=>!a.person&&hypot(a.x-at.x,a.z-at.z)<a.r+80)
      shot.launched=true;fx.flash(mouth,dragon.element.core,2)
    }
-   let remaining=dt*62,impact=false
+   // Airborne frost lances fly fast, while a night spiral tracks a
+   // moving victim. Emberstorm trades projectile speed for a wider blast.
+   const id=dragon.element.id
+   if(shot.air&&id==='dark'&&e&&!e.dead&&!blocked(e)){
+     to.copy(e.pos);to.y+=e.h*.46;direction.subVectors(to,at).normalize()
+   }
+   let remaining=dt*(shot.air&&id==='ice'?98:62),impact=false,wall=false
    while(remaining>0&&!impact){
      const step=min(.42,remaining,at.distanceTo(to))
      at.addScaledVector(direction,step);remaining-=step
-     impact=at.distanceToSquared(to)<.001||at.y<=airFloor(at.x,at.z)||
-       shot.walls.some(a=>cameraBlocked(a,at,floor))
+     wall=shot.walls.some(a=>cameraBlocked(a,at,floor))
+     impact=wall||at.distanceToSquared(to)<.001||at.y<=airFloor(at.x,at.z)
    }
    if(impact||shot.age>1.8){
-     blast(at,4.3,37,dragon.element.attack)
+     const wide=shot.air&&(id==='fire'||id==='cinder')
+     if(wall)fx.flash(at,dragon.element.tint,2)
+     else blast(at,wide?5.8:4.3,shot.air&&id==='ice'?42:37,dragon.element.attack)
      effects.projectile(null);shot=null
    }else effects.projectile(at,direction,time)
  }
@@ -104,7 +121,10 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    time=t
    const result=steer(f,dt,p,velocity,input)
    if(f.launch){sound('roll');fx.emit(p,0xb7e3e6,2.1,10)}
-   f.fire=shot?smoothstep(shot.age,0,.12)*(1-smoothstep(shot.age,.25,.59)):0
+   f.volleyCd=airAttack.cooldown(t)
+   f.channeling=airAttack.active;f.shooting=!!shot
+   f.volley=damp(f.volley,airAttack.windup,airAttack.active?22:13,dt)
+   f.fire=shot?smoothstep(shot.age,0,.12)*(1-smoothstep(shot.age,.25,.59)):f.volley
    f.aimDown=f.fire*smoothstep(f.alt,0,18)
    return result
  }
@@ -140,11 +160,13 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
      f.spray=time+.11;center.copy(p);center.y=.06
      fx.emit(center,0xb6efff,1.32,4)
    }
+   f.turnRate=clamp(turn/max(dt,.001),-3,3)
    f.bank=clamp(-turn/max(dt,.001)*.31,-.69,.69)*smoothstep(f.speed,1,12)*smoothstep(f.alt,0,3)
  }
  function follow(dt){
    projectile(dt)
    dragon.root.updateMatrixWorld(true)
+   airAttack.tick(dt,time)
    effects.tick(dt,time,f,p,velocity,reduced())
    flightSound(f.speed,f.air,f.thump)
    kick*=Math.exp(-dt*5.2)
@@ -153,11 +175,14 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    f.lens=motion*(speed*10+f.boost*2.7+kick*3)
    const extra=max(0,dragon.root.scale.x-1)
    f.distance=(dragon.element.id==='cinder'?4.35:3.47)+f.air*.76+motion*(.9*f.climb-.55*speed)+extra*6.6
-   const engaging=mark&&f.alt<31&&f.speed<14
+   const engaging=mark&&f.alt<=44&&f.speed<22||airAttack.active
    f.attackView=damp(f.attackView||0,engaging?1:0,4,dt)
    f.incline=.14-f.air*.074+motion*(.34*f.dive-.094*f.climb+.09*kick)+f.attackView*.185
    f.focus=2.36+f.air*.46-f.attackView*.3+extra*2.16
-   f.offset=(1.13*f.air+1.85*f.attackView)*(1+extra*.65)
+   // A wide wing used to sit on the reticle even at a hover. Open the
+   // camera arm and look past the shoulder while the attack is active.
+   f.distance+=1.95*f.attackView*f.air
+   f.offset=(1.13*f.air+(1.85+2.28*f.air)*f.attackView)*(1+extra*.65)
    f.turnLead=motion*f.roll*1.65
  }
  function cameraFx(dt){
@@ -174,5 +199,5 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    instruments.update(f,health,stamina);mark=target()
    return mark
  }
- return {target,state:f,setMounted,move,skim,update,follow,stats,cameraFx,fire,strike}
+ return {target,state:f,setMounted,move,skim,update,follow,stats,cameraFx,fire,strike,volley,get channeling(){return airAttack.active}}
 }

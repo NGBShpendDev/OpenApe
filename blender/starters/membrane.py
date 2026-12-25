@@ -27,29 +27,48 @@ def membranes(mesh,key):
     return wing
 
 def bind(weights,lookup,mesh,mask,key):
-    # Use continuous fields after adjacency smoothing. The two surfaces of a
-    # membrane need the same weights even if their triangulation is different.
-    def ease(t):
-        t=min(1,max(0,t))
-        return t*t*(3-2*t)
-    for i in np.flatnonzero(mask):
-        x,y,z=mesh.vertices[int(i)].co
-        side='L' if x>0 else 'R'
-        a=abs(x)
-        # A raised thumb can curl inwards past the shoulder in front view.
-        # Keep these points on the wing rather than anchoring them to the body.
-        root=ease(((a-44)**2+max(0,z-24)**2)**.5/66)
+    xyz=np.array([v.co[:] for v in mesh.vertices])
+    for sign,side in [(1,'L'),(-1,'R')]:
+        idx=np.flatnonzero(mask&(sign*xyz[:,0]>0))
+        x,y,z=xyz[idx].T
+        a=np.abs(x)
+        # The wrist is elevated. Measure span along the radius rather than
+        # slicing the web vertically, especially on the raised thumb.
+        def ramp(value):
+            return np.clip(value,0.,1.)
+        arm=np.hypot(a-44,np.maximum(0,z-15))
+        root=1-np.exp(-arm/19.)
         if key=='dark':
-            # The inner trailing web joins the hip well behind the shoulder.
-            root*=1-ease((60-z)/110)*(1-ease((a-72)/150))
-        # Blend across a wider region on the trailing web, where vertices
-        # are furthest from the wrist and finger pivots.
-        back=ease((115-y)/180)
-        wrist=ease((a-91+back*23)/(139+back*68))
-        fan=ease((a-179+back*16)/(149+back*85))
-        row=weights[i]
-        row[:]=0
-        row[lookup.index('Withers')]=1-root
-        row[lookup.index('Wing'+side)]=root*(1-wrist)
-        row[lookup.index('Carpus'+side)]=root*wrist*(1-fan)
-        row[lookup.index('Fan'+side)]=root*wrist*fan
+            root*=1-ramp((47-z)/138)*np.exp(-np.maximum(a-50,0)/60.)
+        span=a+.34*np.maximum(0,z-120)
+        wrist=.5+.46*np.tanh((span-165)/132)
+        fan=.5+.46*np.tanh((span-222)/143)
+        # The trailing tips are a long way from either hinge. At the back
+        # of the sail the ribs need to share motion across the whole span.
+        back=ramp((138-y)/212)
+        back=back*back*(3-2*back)
+        wrist+=back*(.50-wrist)*.87
+        fan+=back*(.29-fan)*.92
+        # Keep the inner web free of finger weights. glTF permits four
+        # influences, so these would evict the neck and spine at the join.
+        wrist*=ramp((arm-17)/78)
+        fan*=ramp((arm-65)/83)
+        ids=[lookup.index(k) for k in ('Withers','Wing'+side,'Carpus'+side,'Fan'+side)]
+        weights[idx]=0
+        weights[np.ix_(idx,ids)]=np.column_stack((1-root,root*(1-wrist),root*wrist*(1-fan),root*wrist*fan))
+    # Diffuse across the cut where the connected wing selection ends. Include
+    # body vertices on both sides of the cut, never the nearby loose spikes.
+    edges=np.array([e.vertices[:] for e in mesh.edges])
+    i,j=edges.T
+    seam=np.zeros(len(weights),bool)
+    seam[edges[mask[i]!=mask[j]].ravel()]=True
+    for step in range(12):
+        seam[edges[seam[i]|seam[j]].ravel()]=True
+    i,j=np.vstack((edges,edges[:,::-1])).T
+    src,dst=i[seam[i]],j[seam[i]]
+    gain=1./np.maximum(2,np.linalg.norm(xyz[src]-xyz[dst],axis=1))**1.55
+    gain/=np.bincount(src,weights=gain)[src]
+    for _ in range(48):
+        row=np.stack([np.bincount(src,weights=gain*weights[dst,k],minlength=len(weights))
+                      for k in range(weights.shape[1])],axis=1)
+        weights[seam]=.2*weights[seam]+.8*row[seam]

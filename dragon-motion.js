@@ -12,6 +12,7 @@ export function dragonMotion(kind='cinder'){
  const cadence=ice?1.09:dark?.88:1
  let phase=.36,stride=0,lift=0,pace=0,power=0,bank=0,pitch=0,coil=0,tuck=0,fold=1,jaw=0,look=0
  let strideRate=0,landing=0,attention=0,droop=0,thrust=0,gaze=0
+ let spineTurn=0,headTurn=0,loadShift=0,wind=0,drag=0
  let brake=0,peek=0,flutter=0,stretch=0,cruise=0,trim=0
  const angles={},scale={},tail=new Float32Array(7)
  const set=(name,x,y=0,z=0)=>{
@@ -27,7 +28,12 @@ export function dragonMotion(kind='cinder'){
    const companion=flight?.companion
    const flare=flight?.flare||0
    const launch=flight?.launchAge??1
-   const spring=sin(PI*ease(launch,0,.39))
+   const crouch=sin(PI*ease(launch,0,.17))
+   const spring=sin(PI*ease(launch,.075,.49))
+   const extend=companion?lift*flight.sink:flare
+   // Start each takeoff from the top of the stroke. The previous wing
+   // phase is invisible at rest and must be preserved on a quick relaunch.
+   if(flight?.launch&&power<.1)phase=-.31
    const plant=sin(PI*ease(flight?.landAge??1,0,.42))*(flight?.landingForce||0)
    const glide=companion?flight.glide:ease(speed,6,17)*(1-climb)*(1-boost)
    brake=follow(brake,companion?max(flight.brake,.74*flight.sink)*air:0,9)
@@ -46,7 +52,15 @@ export function dragonMotion(kind='cinder'){
    pitch=follow(pitch,((companion?.21:.34)*climb-.53*dive-.083*boost+.048*glide*(1-dive))*lift+.24*brake-.12*flutter+.37*flare+.094*spring,6)
    const old=phase
    phase+=dt*cadence*(3.4+power*2.22+young*4.1+1.42*boost+climb*1.6)*(companion?1-.65*stretch:1)
-   strideRate=follow(strideRate,min(13,speed*(dark?2.7:ice?3.35:3.1)),12)
+   strideRate=follow(strideRate,min(14,speed*(dark?2.61:ice?3.12:2.93)),14)
+   // Smooth changes of speed separately from the stride. A braking dragon
+   // loads the forefeet, while acceleration shifts weight to the haunches.
+   const speedRatio=min(1,speed/12)
+   drag=follow(drag,speedRatio,4)
+   loadShift=follow(loadShift,speedRatio-drag,9)
+   headTurn=follow(headTurn,(flight?.turnRate||0)/3,12)
+   spineTurn=follow(spineTurn,headTurn,5)
+   wind=follow(wind,min(1,speed/25+.2*boost+.29*dive+.15*abs(flight?.wind||0)),4.8)
    stride+=dt*strideRate
    const clock=t*cadence*(1+.18*young)
    const walk=pace*(1-lift),breath=sin(2.14*clock+.35*sin(clock*.83)),wag=1+2*nuzzle
@@ -76,7 +90,7 @@ export function dragonMotion(kind='cinder'){
    out.bank=bank;out.pitch=pitch;out.lift=lift
    out.power=power;out.glide=stretch
    out.bob=.13*lift+power*(.081*sin(phase-1.4))+.036*walk*(1-cos(2*stride))-.147*coil
-   out.bob+=.084*spring-.055*plant
+   out.bob+=.084*spring-.087*crouch-.055*plant
    set('Withers',.023*breath-.085*lift-.07*power*beat-.12*coil-.047*droop,.031*walk*sin(stride)+.021*shift,.015*shift)
    set('Neck',.035*sin(clock*2.14-.53)-(legacy?.27:.055)*lift-.22*nuzzle-.07*thrust+.09*tuck+recoil-.095*droop,0,.29*bank+.08*gaze*watch)
    set('Nape',.06*beat*power+.08*coil+.022*walk*sin(2*stride-.55)-.10*sniff-.11*droop,.038*shift,.091*gaze*watch+.23*nuzzle+.31*look)
@@ -97,6 +111,22 @@ export function dragonMotion(kind='cinder'){
      angles.Skull[0]+=.046*power*cos(stroke-.81)-.084*brake+.058*abs(peek)
      angles.Mandible[0]-=.084*flutter+.04*abs(peek)
    }
+   // Weight transfers from the planted diagonal into the back. Keep a
+   // smaller, delayed counter-motion at the skull so the gaze stays level.
+   const grounded=(1-lift)*(1-droop),sway=grounded*(1-.72*nuzzle)
+   const stepLoad=sin(2*stride-.52)*pace
+   const rock=sin(stride-.36)*pace
+   const arch=sway*(.055*stepLoad+.159*loadShift+.033*breath)
+   angles.Withers[0]+=arch-.091*crouch
+   angles.Withers[1]+=sway*(.032*rock+.056*spineTurn)
+   angles.Withers[2]+=sway*(.054*pace*cos(stride)+.093*spineTurn)
+   angles.Neck[0]+=sway*(.051*pace*sin(2*stride-1.22)+.04*sin(2.14*clock-.64))-.53*arch+.078*crouch
+   angles.Neck[2]+=sway*(.16*headTurn-.069*pace*cos(stride-.51))
+   angles.Nape[0]+=sway*(.041*pace*sin(2*stride-2.1)-.041*breath)-.31*arch
+   angles.Nape[2]+=sway*(.14*headTurn+.035*rock)
+   angles.Skull[0]-=sway*(.051*pace*sin(2*stride-1.72)+.027*breath)
+   angles.Skull[1]-=sway*(.048*rock+.076*spineTurn)
+   angles.Skull[2]+=sway*(.18*(headTurn-spineTurn)-.031*rock)
    if(mounted){
      // The breast lifts behind the power stroke. Transfer the impulse to
      // the saddle root, keeping the head steadier than the thorax.
@@ -113,6 +143,13 @@ export function dragonMotion(kind='cinder'){
      angles.Skull[0]-=.53*trim+.037*push*sin(stroke-1.36)
      angles.Skull[2]+=.051*drift*sin(cruise*1.82)+.15*load*(look-bank)
    }else trim=0
+   // Finish the nose-up flare before the heels plant. Transfer the shock
+   // into the elbows and spine instead of pushing the claws through the floor.
+   if(mounted){
+     out.pitch*=.26+.74*ease(flight.alt??1,0,1.1)
+     out.bob+=.123*coil+.064*plant+.078*flare*(1-lift)
+     angles.Withers[0]-=.045*plant
+   }
    const blink=(.055+.945*ease(abs((clock+.63*sin(.38*clock)+1.2)%4.7-2.7),0,.145))*(1-.79*droop)
    for(let i=0;i<7;i++){
      tail[i]=follow(tail[i],i?tail[i-1]:bank,10)
@@ -182,11 +219,37 @@ export function dragonMotion(kind='cinder'){
        const leg=(front?'Fore':'Hind')+side
        const step=s*(front?1:-1),foot=stride+(front?0:.82*(1-ease(speed,1.5,4.5)))
        const swing=step*sin(foot)*walk,flexion=max(0,step*cos(foot))*walk
-       set(leg,(legacy?1:.69)*(.38*swing+(front?-.48:-.29)*lift-(front?.57:.47)*tuck)+(front?-.34:.34)*coil)
-       set(leg+'Shin',(front?1:-1)*(.46*flexion+.43*lift+.12*tuck+.56*coil))
-       set(leg+'Paw',-.3*swing-.72*lift+.25*tuck)
-       angles[leg][0]+=(front?.39:.26)*flare-.21*spring
-       angles[leg+'Paw'][0]+=.45*flare+.18*plant
+       const floating=lift*(1-.85*extend)
+       const settle=1-.72*extend
+       set(leg,(legacy?1:.69)*(.38*swing+(front?-.48:-.29)*floating-(front?.57:.47)*tuck*settle)+(front?-.34:.34)*(coil+.55*crouch))
+       set(leg+'Shin',(front?1:-1)*((front?.29:.33)*flexion+.43*floating+.12*tuck*settle+.56*coil+.34*crouch))
+       set(leg+'Paw',-.3*swing-.72*floating+.25*tuck*settle)
+       // Rear knees flex in the opposite direction. Counter-rotate the
+       // ankle as the heel passes the hip so long claws clear the ground.
+       const toe=step*sin(foot-.63)
+       angles[leg+'Paw'][0]+=flexion*((front?.125:.18)*toe+(front?-.205:ice?.43:.312))-.038*walk*step*cos(foot)
+       angles[leg][0]+=(front?-.084:.124)*flexion
+       angles[leg+'Paw'][1]+=.098*s*flexion
+       angles[leg+'Paw'][2]+=.115*flexion*toe
+       if(front){
+         angles[leg][0]-=.76*arch+.04*grounded*breath
+         angles[leg+'Paw'][0]-=.036*grounded*breath+.04*flexion
+       }
+       // Airflow persists between beats. The wrist and toes trail changes
+       // of bank, with a later, longer arc at each hind foot.
+       const breeze=floating*(.42+.58*wind)*(front?.83:1)
+       const cycle=clock*3.9+.51*sin(clock*1.35)-(front?0:1.23)+s*.57
+       const pendulum=sin(cycle)+.36*sin(1.61*cycle+s)
+       const cross=sin(clock*2.7+s*.7-(front?0:1.3))-.82*bank
+       angles[leg][0]+=breeze*(.094*pendulum-.14*wind-.21*loadShift)
+       angles[leg][1]+=breeze*(.088*cross+.053*s)
+       angles[leg+'Shin'][0]+=breeze*(front?1:-1)*.136*sin(cycle-.6)
+       angles[leg+'Shin'][1]+=breeze*.067*cross
+       angles[leg+'Paw'][0]+=breeze*(.24*sin(cycle-1.14)+.075*sin(6.7*t+s)-.091*wind)
+       angles[leg+'Paw'][1]+=breeze*(.175*sin(cycle-.87)-.18*bank)
+       angles[leg+'Paw'][2]+=breeze*(.157*cross+.056*s*cos(cycle))
+       angles[leg][0]+=(front?.19:.08)*flare-.21*spring
+       angles[leg+'Paw'][0]+=.16*flare+.18*plant
        if(mounted){
          const lag=stroke-(front?.68:1.65)+s*.18
          const drift=load*(power*sin(lag)+.38*stretch*sin(cruise*1.71+s*.3))
@@ -201,6 +264,21 @@ export function dragonMotion(kind='cinder'){
          angles[leg+'Shin'][0]+=(front?1:-1)*.065*drift-(front?.126:.045)*stretch
          angles[leg+'Paw'][0]+=.094*drift+.22*brake+.11*flutter
        }
+     }
+   }
+   const volley=flight?.volley||0
+   if(volley){
+     // Strafe down the firing line, lift both wrists to cast the fan,
+     // or draw the head back with each returning soul.
+     angles.Withers[0]+=volley*(dark?.09:ice?.044:-.08)
+     angles.Neck[0]+=volley*(dark?.13:ice?-.03:-.16)
+     angles.Nape[2]+=volley*(dark?.19*sin(10*t):ice?0:.115*sin(13*t))
+     angles.Skull[0]-=volley*(dark?.23:.087)
+     for(const s of [1,-1]){
+       const side=s===1?'L':'R'
+       angles['Carpus'+side][1]-=volley*s*(ice?.185:.044)
+       angles['Fan'+side][2]+=volley*s*(ice?.17:dark?-.1:.062)
+       angles['Fore'+side][0]+=volley*(dark?.29:ice?.21:-.12)
      }
    }
    if(cast)castPose(angles,kind,t,cast)

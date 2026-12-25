@@ -74,3 +74,51 @@ for(const id of ['razz','sage'])test(id+' · complete skins, moving joints and g
   mixer.stopAllAction()
  }
 })
+
+const {cues}=await import('../court-cues.js')
+const {performance:acting,articulate}=await import('../court-face.js')
+
+test('Every speaker and ending has a matching take, timed mouth shapes and a performance',async()=>{
+ const takes=JSON.parse(await readFile(new URL('../blender/court/lines.json',import.meta.url),'utf8'))
+ const cast=new Map()
+ for(const [take,lines] of Object.entries(takes)){
+  for(const [cue,,,text] of lines)cast.set(cue,{who:take==='royal'?'sage':take,text})
+ }
+ const seen=new Set()
+ for(const ending of ['share','bind']){
+  const chapters=memories({seals:7,crowned:true,bosses:15,story:{ending}})
+  for(const beat of chapters.flatMap(chapter=>chapter.lines)){
+   const {who,cue,text}=beat
+   assert.deepEqual(cast.get(cue),{who,text})
+   if(seen.has(cue))continue
+   seen.add(cue)
+   assert.equal(cues[cue].text,text)
+   const audio=await readFile(new URL('../art/court/'+cue+'.mp3',import.meta.url))
+   assert.ok(audio.length>3000,cue)
+   const {phones}=cues[cue]
+   let end=0,peak=0
+   for(const [at,length] of phones){
+    assert.ok(at>=end&&length>0,cue)
+    end=at+length
+    const pose=articulate(phones,(at+length*.5-2.5)/100)
+    assert.ok(Object.values(pose).every(n=>n>=0&&n<=1),cue)
+    peak=Math.max(peak,pose.jaw)
+   }
+   assert.ok(peak>.25,cue)
+   assert.equal(articulate(phones,end/100+.1).jaw,0)
+   const act=acting(beat,{t:end/200,duration:end/100,progress:.5,level:1},false)
+   assert.ok(Object.values(act).every(Number.isFinite),cue)
+  }
+ }
+ assert.deepEqual(seen,new Set(Object.keys(cues)))
+ assert.deepEqual(seen,new Set(cast.keys()))
+})
+
+test('Vowels round or spread the lips, closed consonants and silence seal them',()=>{
+ const pose=(phone,volume)=>articulate([[0,20,phone]],.08,volume)
+ assert.ok(pose('UW').round>.9)
+ assert.ok(pose('IY').spread>.9)
+ assert.ok(pose('AA').jaw>.9)
+ for(const phone of ['P','B','M'])assert.equal(pose(phone).jaw,0)
+ assert.equal(pose('AA',0).jaw,0)
+})

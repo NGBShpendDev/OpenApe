@@ -3,7 +3,7 @@ import {load,glow} from './scene.js'
 import {actor,aureole} from './court-cast.js'
 import {direct} from './court-direction.js'
 import {memories,speakers} from './court-story.js'
-import {sound} from './foley.js'
+import {sound,toggleAudio,audioEnabled} from './foley.js'
 import {preferences} from './ui.js'
 
 // Keep the actors in the world and on the dialogue stage independent.
@@ -31,7 +31,8 @@ export async function createCourt(context){
  const box=document.createElement('dialog')
  box.id='court';box.setAttribute('aria-label','The bells of Mudtopia')
  box.innerHTML=`<header><span>◆</span> <b class="eyebrow"></b></header>
-  <button class="leave">Close <kbd>Esc</kbd></button>
+  <div class="leave"><button class="listen" title="Replay line (R)">↻ Replay</button>
+   <button class="mute" title="Toggle game sound (V)"></button><button class="exit">Close <kbd>Esc</kbd></button></div>
   <article aria-live="polite"><h2></h2><p></p></article>
   <nav aria-label="Bell memories"></nav>
   <footer><span></span><button class="advance"></button></footer>`
@@ -57,6 +58,7 @@ export async function createCourt(context){
   line=i
   const beat=lines[i]
   stage.speak(beat)
+  $('.mute').textContent=audioEnabled()?'Sound on':'Sound off'
   box.dataset.speaker=beat.who
   $('.eyebrow').textContent=place+'   ·   '+title
   $('h2').textContent=speakers[beat.who]
@@ -80,10 +82,17 @@ export async function createCourt(context){
   else if(index+1<list.length)select(index+1)
   else close()
  }
- $('.leave').onclick=close;$('.advance').onclick=next
+ $('.listen').onclick=()=>speak(line)
+ $('.mute').onclick=()=>{
+  if(toggleAudio())speak(line)
+  else $('.mute').textContent='Sound off'
+ }
+ $('.exit').onclick=close;$('.advance').onclick=next
  box.oncancel=e=>{e.preventDefault();close()}
  box.onkeydown=e=>{
   e.stopPropagation()
+  if(!e.repeat&&e.code==='KeyR')speak(line)
+  if(!e.repeat&&e.code==='KeyV')$('.mute').click()
   if(['KeyE','ArrowRight','ArrowLeft'].includes(e.code)){
    e.preventDefault()
    if(!e.repeat){
@@ -177,5 +186,9 @@ export async function createCourt(context){
   }
   call.hidden=!free||until<t
  }
- return {open,reset(){pending=aid=null;ready=false},get active(){return box.open},draw:stage.render,tick,begin,victory,assist}
+ return {open,reset(){pending=aid=null;ready=false},get active(){return box.open},draw(dt){
+  stage.render(dt)
+  if(stage.failed)$('.listen').textContent='↻ Retry audio'
+  else if($('.listen').textContent!=='↻ Replay')$('.listen').textContent='↻ Replay'
+ },tick,begin,victory,assist}
 }

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {glow} from './scene.js'
 import {aureole} from './court-cast.js'
+import {dialogue} from './court-voice.js'
+import {facialRig,bodyRig,performance} from './court-face.js'
 import {sound} from './foley.js'
 
 const v=(...args)=>new T.Vector3(...args)
@@ -26,6 +28,9 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
  const player=hero.root
  const stage=new T.Group()
  stage.visible=false;scene.add(stage);stage.add(sage,razz,eclipse)
+ const voice=dialogue()
+ const faces=[player,sage,razz,eclipse].map(facialRig)
+ const bodies=[sage,razz,eclipse].map((o,i)=>bodyRig(o,i===0))
  const halo=aureole(1.85,0xffda90)
  const nimbus=glow(0x5dffeb,2.2,.51)
  stage.add(halo,nimbus)
@@ -75,9 +80,13 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
   previous={position:player.position.clone(),rotation:player.rotation.clone(),staff:hero.staff.visible,
     eye:camera.position.clone(),rotationCam:camera.quaternion.clone(),fov:camera.fov}
   hidden=[body,dragon.root,...realm.mounts,...realm.enemies.flatMap(e=>[e.o,e.ring])].map(o=>[o,o.visible])
+  for(const face of faces)face.attach()
   stage.visible=true;time=0
  }
  function stop(){
+  voice.stop()
+  for(const face of faces)face.detach()
+  for(const body of bodies)body.reset()
   stage.visible=false
   player.position.copy(previous.position);player.rotation.copy(previous.rotation);hero.staff.visible=previous.staff
   camera.position.copy(previous.eye);camera.quaternion.copy(previous.rotationCam)
@@ -97,6 +106,8 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
  }
  function speak(line){
   beat=line;age=0
+  for(const body of bodies)body.reset()
+  voice.play(line,chapter.lines[chapter.lines.indexOf(line)+1])
   const shot=beat.shot
   if(['signal','break','cradle'].includes(shot))sound('ferry')
   else if(shot==='fall')sound('gate')
@@ -128,6 +139,9 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
   const still=reduced(),final=boss===eclipse
   const prev=age
   age+=dt;time+=dt
+  const speech=voice.sample(age),act=performance(beat,speech,still)
+  const talking=who==='hero'
+  for(const body of bodies)body.reset()
   const dolly=still?0:ease(age,0,4)
   const faceBoss=['giant','confess','fall','stand','catch'].includes(shot)
   const bond=['signal','break','join','pass','cradle','catch'].includes(shot)
@@ -143,7 +157,8 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
   const armed=faceBoss&&final&&shot!=='catch'&&shot!=='fall'
   const reach=bond?ease(age,0,.65):0
   hero.update(dt,clock()+time,{crowned:['crown','parade','heart','home'].includes(id),floor,
-   cinema:{reach,armed,yaw:faceBoss?.1:.23,pitch:faceBoss?-.49:bond?.18:-.04+(who==='hero'?.12*sin(7*age)*Math.exp(-age):0)}})
+   cinema:{reach,armed,gesture:talking&&!bond?act.gesture:0,tilt:talking?act.tilt:-.34*act.tilt,
+    yaw:faceBoss?.1:.23,pitch:(faceBoss?-.49:bond?.12:-.04)+(talking?act.pitch:-.36*act.pitch)}})
   hero.staff.visible=armed
   const gesture=bond?'reach':who==='sage'?motion:'idle'
   const hold=gesture==='reach'
@@ -155,6 +170,15 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
    if(shot==='catch'&&!prev)boss.animate(move,1.85)
    boss.animate(move==='taunt'&&age>2.4?'idle':move,dt,move==='plead'&&age>1.94?0:1)
   }
+  bodies[0].pose(act,who==='sage',faceBoss)
+  if(boss.visible)bodies[final?2:1].pose(act,who==='razz',false)
+  const speaker=talking?0:who==='sage'?1:final?3:2
+  for(let i=0;i<faces.length;i++){
+   const focus=i===speaker
+   const blink=still?0:Math.max(0,1-Math.abs(((time+i*1.38)%(3.76+i*.17))-1.82)/.107)
+   const react=who==='razz'&&motion!=='plead'?-.18:.36
+   faces[i].pose(focus?speech.mouth:null,act.smile*(focus?1:react),act.brow*(focus?1:.45),blink,act.furrow*(focus?1:.32))
+  }
   const ground=boss.position.y-origin.y
   let frame=shots[shot]
   if(shot==='confess')frame=[1.3,4.88,-.15,0,ground+6.21,-6,44]
@@ -163,6 +187,11 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
    frame=final?[.03,.83,3.9,0,ground+(fallen?2.42:3.08),-5.5,fallen?52:64]:
     [0,.96,3.47,0,ground+1.77,-4.25,52]
   }
+  // Cut in after the wide entrance. Keep the whole handoff in view.
+  if(shot==='giant'&&motion!=='special'&&speech.t>1.65)
+   frame=final?[-1.25,4.95,.17,0,ground+6.19,-6,44]:[-.89,2.79,-.53,0,ground+3.53,-4.25,43]
+  if(shot==='pair'&&speech.t>2.28&&speech.duration>3)
+   frame=talking?shots.hero:shots.sage
   const [x,y,d,tx,ty,tz,fov]=frame
   eye.set(x+dolly*.17,y+.075*dolly,d-.25*dolly).add(origin)
   target.set(tx,ty,tz).add(origin)
@@ -203,5 +232,5 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
   else burst(core.position,shot==='catch'?ease(age,1.35,2.6):shot==='join'?ease(age,.5,2.2):0)
   draw(clock(),origin)
  }
- return {start,select,speak,render,stop}
+ return {start,select,speak,render,stop,get failed(){return voice.failed}}
 }

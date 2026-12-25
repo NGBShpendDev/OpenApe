@@ -6,7 +6,7 @@ const damp=(a,b,k,dt)=>k===Infinity?b:b+(a-b)*exp(-k*dt)
 export const ceiling=64
 export function flightState(){
  return {alt:0,vertical:0,speed:0,bank:0,climb:0,dive:0,boost:0,touch:0,air:0,
-   overhead:0,attackView:0,roll:0,spray:0,exhausted:false,plunge:null,strikeCd:0,fireCd:0,contact:false,launch:false,impact:false,aimDown:0,
+   overhead:0,attackView:0,volley:0,volleyCd:0,channeling:false,shooting:false,turnRate:0,roll:0,spray:0,exhausted:false,plunge:null,strikeCd:0,fireCd:0,contact:false,launch:false,impact:false,aimDown:0,
    launchAge:1,landAge:1,flare:0,landingForce:0}
 }
 
@@ -44,8 +44,14 @@ export function steer(f,dt,p,velocity,input){
    drag=Infinity
  }else if(air){
    const down=rise<0
-   const goal=down?-(brake?8:12+min(11,f.speed*.46)):rise*12.6
+   // Begin the push with bent legs, then accelerate on the downstroke.
+   const thrustAge=previous===0?0:f.launchAge+dt
+   const push=.08+.92*Math.sin(Math.PI*.5*min(1,thrustAge/.19))**2
+   const goal=down?-(brake?8:12+min(11,f.speed*.46)):rise*12.6*push
    f.vertical=damp(f.vertical,goal,rise?6:8.2,dt)
+   // A deliberate strike bypasses the landing flare. In normal flight
+   // reserve enough altitude for the wings to brake before foot contact.
+   if(f.vertical<0)f.vertical=max(f.vertical,-Math.sqrt(2.25+48*max(0,f.alt-.12)))
    f.alt=clamp(f.alt+f.vertical*dt,0,ceiling)
    if(f.alt===ceiling)f.vertical=min(0,f.vertical)
    const speed=hypot(velocity.x,velocity.z)
@@ -74,16 +80,16 @@ export function steer(f,dt,p,velocity,input){
  f.touch=f.contact?min(1,abs(f.vertical)*.09):f.touch*exp(-dt*7)
  f.launchAge=f.launch?0:min(1,f.launchAge+dt)
  f.landAge=f.contact?0:min(1,f.landAge+dt)
- const approach=clamp((6-f.alt)/5,0,1)*clamp(-f.vertical/10,0,1)
+ const approach=clamp((8-f.alt)/6,0,1)*clamp(-f.vertical/4,0,1)
  f.flare=damp(f.flare,f.plunge?approach*.29:approach,approach>f.flare?13:6,dt)
  if(f.contact){
-   f.landingForce=f.impact?1:min(1,.18+f.touch*.74)
+   f.landingForce=f.impact?1:min(1,.19+f.touch*.7+.24*f.flare)
    f.vertical=0;f.plunge=null
    if(f.impact){velocity.x*=.17;velocity.z*=.17}
  }
  f.air=damp(f.air,f.alt>0?1:0,5,dt)
  f.dive=damp(f.dive,clamp(-f.vertical/20,0,1),6.8,dt)
  f.climb=damp(f.climb,clamp(f.vertical/11,0,1),6.4,dt)
- f.mode=f.impact?'Impact':f.plunge?'Plunge':!f.alt?'Grounded':f.dive>.36?'Diving':f.boost>.45?'Surging':f.climb>.35?'Climbing':f.speed<3?'Hovering':f.speed<10?'Cruising':'Gliding'
+ f.mode=f.impact?'Impact':f.plunge?'Plunge':!f.alt?'Grounded':f.launchAge<.36?'Takeoff':f.flare>.42&&f.vertical<0?'Landing':f.dive>.36?'Diving':f.boost>.45?'Surging':f.climb>.35?'Climbing':f.speed<3?'Hovering':f.speed<10?'Cruising':'Gliding'
  return {yaw,stamina:clamp(stamina+dt*(boost?-22:!air&&sprint&&driving&&!f.exhausted?-13:air?12:18),0,100)}
 }
