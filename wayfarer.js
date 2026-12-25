@@ -1,3 +1,4 @@
+import {surfaceLimit} from './biomes.js'
 import {trails,witness,nextPosts,headings,aligned,inscribe,countMarks,turn,initial,readPuzzle} from './pilgrimage.js'
 import {vaults,depthIndex,layout,dungeonFoes} from './depths.js'
 import {territories} from './frontier.js'
@@ -69,7 +70,7 @@ export function createJourneys({save,p,sites,chronicle,talk,finish,close,telepor
  }
  function objective(){
    const i=Number(c.focus.slice(6))
-   if(i===4&&all()&&!save.legacy&&p.x<800)return ['Speak with Ivo',guide.x,guide.z,'The four witnesses','A place at the table']
+   if(i===4&&all()&&!save.legacy&&p.x<surfaceLimit)return ['Speak with Ivo',guide.x,guide.z,'The four witnesses','A place at the table']
    if(trails[i]&&!state(i).done)return goal(i)
  }
  function completePost(post){
@@ -163,7 +164,7 @@ export function createJourneys({save,p,sites,chronicle,talk,finish,close,telepor
  }
  function update(dt,t){
    clock=t
-   if(p.x>800)prepareGate()
+   if(p.x>surfaceLimit)prepareGate()
    if(listening){
      const l=listening
      if(Math.hypot(p.x-l.x,p.z-l.z)>.38||dist(l.post)>3.75){

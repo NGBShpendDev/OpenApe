@@ -1,3 +1,4 @@
+import {vaultCenter} from '../biomes.js'
 import {registerHooks} from 'node:module'
 import {readFile} from 'node:fs/promises'
 import test from 'node:test'
@@ -145,7 +146,7 @@ test('Gameplay imports and assembled realm preserve villagers, encounters and se
    assert.equal(r.enemies.filter(e=>e.dungeon&&e.dead).length,2)
    assert.equal(r.sites.filter(s=>s.kind==='villager').length,12)
    let t=0
-   for(const [x,z] of [[0,12],[-180,1],[180,2],[0,180],[0,-180],[1000,0],[1480,-51],[0,12]]){
+   for(const [x,z] of [[0,12],[-180,1],[180,2],[0,180],[0,-180],[vaultCenter(0),0],[vaultCenter(2),-51],[0,12]]){
      r.tick(t+=.1,new T.Vector3(x,height(x,z),z))
      localScene.updateMatrixWorld(true)
      localScene.traverseVisible(o=>assert(o.matrixWorld.elements.every(Number.isFinite),o.name))
@@ -181,7 +182,7 @@ test('Animated boot contacts leave bounded fading tracks only on exposed terrain
  assert.equal(tracks().length,22)
  step(180,19)
  assert.equal(tracks().length,0)
- step(1000,20)
+ step(vaultCenter(0),20)
  assert.equal(tracks().length,0)
 })
 

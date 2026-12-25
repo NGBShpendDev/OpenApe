@@ -1,3 +1,5 @@
+import {migrateMap} from './outlands.js'
+import {surfaceLimit} from './biomes.js'
 import {createRunners} from './reed-runners.js'
 import {createTrials} from './boss-trials.js'
 import {major,breakGuard,pressure,dragonLink,canAmbush,forgetBattle,rally} from './battlecraft.js'
@@ -57,7 +59,7 @@ import {createWildlife} from './wildlife.js'
 import {crownHunts} from './frontier.js'
 const $=id=>document.getElementById(id)
 const v=(...a)=>new T.Vector3(...a)
-export async function start(slot,stage,autoplay=false,element,trial=false){
+export async function start(slot,stage,autoplay=false,element,trial=false,roam){
  const key=autoplay||trial?null:saveKey(slot)
  const save={seals:0,house:0,tamed:[],logs:0,pearls:0,herbs:0,meals:0,fish:0,kills:0,crowned:false,ward:0,ridden:0,hunt:0,bosses:0}
  const bounties=crownHunts.map(row=>row[0])
@@ -72,6 +74,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    try{localStorage.setItem(key+'.previous',previous)}catch{/* Keep the live slot writable even if storage is full. */}
   }
  }catch{storage=false}
+ migrateMap(save)
  let rewards
  function persist(){
   rewards?.progress()
@@ -80,6 +83,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
   try{save.savedAt=Date.now();localStorage.setItem(key,JSON.stringify(save));return true}
   catch{$('toast').textContent='Local save unavailable';return false}
  }
+ if(key&&roam!=null)(save.story??={}).roam=roam
  if(element)chooseDragon(save,element)
  if(trial){
    save.dragon={element,hatched:true,bond:100}
@@ -223,12 +227,12 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      if(e.attack)combat.cancel(e)
    }
    if(locked)locked.locked=false
-   locked=null;yaw=x>800||(x===0&&z===12)?0:atan2(x,-z);hero.root.rotation.y=PI-yaw
+   locked=null;yaw=x>surfaceLimit||(x===0&&z===12)?0:atan2(x,-z);hero.root.rotation.y=PI-yaw
  }
  const canTravel=()=>!duels.active&&quiet<=0&&ride<0&&!work&&alt<1&&!falling&&!enemies.some(e=>!e.dead&&dist(e.pos)<18&&e.chasing)
  if(save.story?.heardLyra)save.story.heardSage=true
  const chronicle=createChronicle({save,fresh:first&&!trial&&!autoplay,model:dialModel,world,scene,realm,p,persist,hud,fx,floor,combat})
- const duels=createTrials({save,p,hud,ready:()=>canTravel()&&!keep.above&&!keep.moving&&p.x<800&&!director&&!trial&&save.chronicle.focus!=='race',
+ const duels=createTrials({save,p,hud,ready:()=>canTravel()&&!keep.above&&!keep.moving&&p.x<surfaceLimit&&!director&&!trial&&save.chronicle.focus!=='race',
    travel:teleport,reset:resetEnemy,persist,prepare:e=>{
     hp=maxHp();mana=stamina=100;iframe=1;quiet=hurt=0
     if(e){yaw=0;lock(e)}
@@ -319,7 +323,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  }
  function rideOn(i){
    if(i>=0&&estate.interior(p))return hud.toast('Step outside to mount')
-   if(p.x>800)return hud.toast('Companions wait above ground')
+   if(p.x>surfaceLimit)return hud.toast('Companions wait above ground')
    if(traversal.active||traversal.supported)return hud.toast('Return to the ground to mount')
    if(ride===i)i=-1
    if(ride>=0&&alt>1){hud.toast('Descend with C before dismounting');return}
@@ -1104,6 +1108,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
 
  }
  addEventListener('keydown',e=>{
+   if(e.target?.matches?.('input,textarea,select')&&e.code!=='Escape')return
    if(e.metaKey||e.ctrlKey||e.altKey||$('system').open||$('overlay').hidden)return
    if(designer.active||court.active)return
    if(lens.active)return lens.key(e)
@@ -1235,7 +1240,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      }else p.y=damp(p.y,ground,28,dt)
    }
    const r=hypot(p.x,p.z)
-   if(p.x<=800&&r>mapRadius){
+   if(p.x<=surfaceLimit&&r>mapRadius){
      p.x*=mapRadius/r;p.z*=mapRadius/r
      if(boundary<t){boundary=t+4;hud.toast('The outer tide turns you back')}
    }
@@ -1430,7 +1435,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(duels.active)return hud.toast('Finish or retire from your trial first')
    if(director||trial)return
    if(keep.above)return hud.toast('Take the sun lift down before starting Autoplay')
-   if(!autoplay&&p.x>800)return hud.toast('Leave the vault to travel above ground')
+   if(!autoplay&&p.x>surfaceLimit)return hud.toast('Leave the vault to travel above ground')
    handoff?.remove()
    keys.clear();drag=buffered=null
    const previousZoom=zoom,previousPitch=pitch

@@ -1,3 +1,4 @@
+import {surfaceLimit} from './biomes.js'
 import * as T from 'three'
 import {height} from './world.js'
 import {coasts,coastAt} from './shoals.js'
@@ -238,13 +239,13 @@ export function settlements({renderer,camera,scene,realm,world,p,save,hud,coast}
    wanted=null
    const shore=coastAt(p.x,p.z)
    if(hall){
-     if(p.x>800&&Math.abs(p.x-hall.cx)<60){hall.update(t);return}
+     if(p.x>surfaceLimit&&Math.abs(p.x-hall.cx)<60){hall.update(t);return}
      hall.dispose();hall=null
    }
    // Preload from the causeway, before any houses are visible.
    const r=Math.hypot(p.x,p.z)
-   if(p.x<=800&&r>278&&!kit&&t>=retryAt&&!registry.has('guilds'))get('guilds').then(o=>kit=o).catch(e=>{retryAt=t+10;console.error(e)})
-   if(!shore&&r>321&&p.x<=800){
+   if(p.x<=surfaceLimit&&r>278&&!kit&&t>=retryAt&&!registry.has('guilds'))get('guilds').then(o=>kit=o).catch(e=>{retryAt=t+10;console.error(e)})
+   if(!shore&&r>321&&p.x<=surfaceLimit){
      const d=coasts[(Math.round(Math.atan2(p.x,-p.z)*4/Math.PI)+8)%8]
      if(distance(p,d.camp)<158)return request(d,dt,t)
    }

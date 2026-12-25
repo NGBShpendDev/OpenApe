@@ -1,3 +1,4 @@
+import {surfaceLimit} from './biomes.js'
 // Packs have a route in world metres, independent of the player's location.
 // The first array is a list of original lairs, used as persistent identities.
 // The second is a circuit. A fast scout ranges ahead of its slower companions.
@@ -36,7 +37,7 @@ const excluded=[...villages,...arenas]
 const within=(a,b,r)=>(a.x-b.x)**2+(a.z-b.z)**2<r*r
 export const refuge=p=>villages.some(a=>within(p,a,a.r))
 export const habitat=(x,z,margin=0)=>x*x+z*z<375*375&&!excluded.some(a=>(x-a.x)**2+(z-a.z)**2<(a.r+margin)**2)
-export const dungeonMob=e=>!!e.dungeon||abs(e.x)>800
+export const dungeonMob=e=>!!e.dungeon||abs(e.x)>surfaceLimit
 export function dungeonLeash(e){
   const dx=e.pos.x-e.x,dz=e.pos.z-e.z,d=hypot(dx,dz)
   if(d>11){

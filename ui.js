@@ -1,3 +1,4 @@
+import {marchAt,discoveries,passages} from './outlands.js'
 import {elementOf} from './dragon-elements.js'
 import {styles} from './styles.js'
 import {levelForXP} from './talents.js'
@@ -35,13 +36,14 @@ export const icon=id=>`<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"
 export const menuKeys=[['KeyJ','Journal'],['KeyM','Map'],['KeyK','Skills'],['KeyO','Dragon'],['KeyI','Pack'],['KeyH','Guide'],['Pause','Menu']]
 export const menuButtons=()=>menuKeys.map(([key,label])=>`<button data-key="${key}">${icon(key==='Pause'?'pause':label.toLowerCase())}<span>${label}</span><kbd>${key==='Pause'?'Esc':key.slice(-1)}</kbd></button>`).join('')
 export const saveKey=slot=>slot===1?'openape.mudtopia.1':'openape.mudtopia.slot.'+slot
-export const returnPoint=save=>save.spawn?.[0]===0&&save.spawn?.[1]===30?'Cypress Rise':coastAt(save.spawn?.[0],save.spawn?.[1])?.name||checkpoints.find(([,x,z])=>Math.hypot(x-save.spawn?.[0],z-save.spawn?.[1])<6)?.[0]||'Lantern Mire'
-export const preferences={sensitivity:100,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,compact:false,low:false}
+export const returnPoint=save=>save.spawn?.[0]===0&&save.spawn?.[1]===30?'Cypress Rise':marchAt(save.spawn?.[0],save.spawn?.[1])?.name||coastAt(save.spawn?.[0],save.spawn?.[1])?.name||checkpoints.find(([,x,z])=>Math.hypot(x-save.spawn?.[0],z-save.spawn?.[1])<6)?.[0]||'Lantern Mire'
+export const preferences={sensitivity:100,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,compact:false,low:false,focus:true}
 try{Object.assign(preferences,JSON.parse(localStorage.getItem('openape.interface')))}catch{}
 const url=new URL(location.href)
 if(url.searchParams.has('low'))preferences.low=url.searchParams.get('low')==='1'
 function apply(){
  document.body.classList.toggle('reduced',preferences.motion)
+ document.body.classList.toggle('combatFocus',preferences.focus)
  document.body.classList.toggle('compact',preferences.compact)
 }
 apply()
@@ -75,6 +77,7 @@ export function settings(back){
  <label>Camera speed <span><input type="range" min="40" max="200" step="10" name="sensitivity" value="${preferences.sensitivity}"><output>${preferences.sensitivity}%</output></span></label>
  ${toggle('motion','Reduce motion',preferences.motion)}
  ${toggle('compact','Compact HUD',preferences.compact)}
+ ${toggle('focus','Reduce clutter in combat',preferences.focus)}
  ${toggle('low','Performance graphics',preferences.low)}
  </form><p>${back?'Graphics changes apply next time you enter the world. ':''}Performance mode reduces shadows, reflections and foliage.</p>`,back)
  const form=box.querySelector('form')
@@ -95,7 +98,7 @@ export function settings(back){
 const topics=[
  ['Exploration',[
  ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Skills / pack / armory','K / I / U'],['Cycle weapon','[ or ]'],['Cycle outfit','Shift + [ or ]'],['Guide / sound','H / V'],['Pause / resume','Esc']
- ],'Use Arrow on the quest panel to toggle directions. Free roam hides guidance and keeps your progress. Click the map to pin a waypoint. Open J → Trails to find the four witnesses. Each trail leads to a hidden chamber off a shrine aisle. Follow the sandbars beyond the villages to eight islands. Read each camp log to unlock travel in J → The Unwritten Coast. Ask Ivo about The Fifth Ferry. Tap E in the gold band during a trade to earn a river pearl.'],
+ ],'Use Arrow on the quest panel to toggle directions. Free roam keeps your progress and hides the quest arrow. Choose Scout for the nearest unsurveyed landmark or use the atlas to mark your own route. Open J → Trails to find the four witnesses. Each trail leads to a hidden chamber off a shrine aisle. Follow the sandbars beyond the villages to eight islands. Read each camp log to unlock travel in J → The Unwritten Coast. Ask Ivo about The Fifth Ferry. Tap E in the gold band during a trade to earn a river pearl.'],
  ['Combat',[
  ['Style / talents','B / K'],['Style / dragon ultimate','Z / 6'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or tap right-click'],['Aim on foot','Hold right-click or C'],['Toggle HUD','Backquote'],['Parry / dodge','X / F'],['Twin strike','Hit → dragon L → hit'],['Boss rematches','J → Echo trials'],['Eat a meal','Q']
  ],'Vary attacks and parry to break a boss’s guard for +50% damage. Strike a healing enemy to interrupt Rally. Approach from behind for a +40% ambush. Press B to cycle styles. Train in K → Fighting styles. Hits and counters charge Z separately for each style. Land Z with a trained dragon ultimate for 25 dragon charge. Cast 6 at full charge within 5s for Concord (+20% damage and a follow-up based on your opening style and dragon). Preview all 15 combinations in O → Concord. With Arcane, follow Arc Bolt with Fireburst for 50% extra damage, or shatter ice with fire for double damage. Land three hits to empower Stormcall. Parry just before impact.'],
@@ -111,9 +114,12 @@ const topics=[
  ['Flight',[
  ['Ride at 100 bond / dismount','Y'],['Take off / climb','Space'],['Fly / bank','W / A or D'],['Surge','Shift'],['Brake to hover','S'],['Dive / land','C'],['Elemental shot','L or click'],['Dive strike from 4 m','F'],['Hide / show HUD','G']
  ],'Dive to build speed, then pull up with Space. Release the controls to coast and recover stamina. Face an enemy and watch for the targeting ring. A dive strike lands you in the fight.']
+,['Atlas',[
+ ['Open atlas','M'],['Minimap range','Scroll on the minimap'],['Find a place','Search by name'],['Zoom','Wheel or + / −'],['Pan','Drag or arrow keys'],['Mark a waypoint','Click or Enter at centre'],['Add up to five stops','Shift + click or Add stop'],['Travel','M → Travel'],['Survey a landmark','E']
+ ],'Follow any island beacon outwards to the high road. Survey the brass orrery to unlock a passage. Visit all three landmarks in a region for two wards. In free roam, the arrow follows your first waypoint. Each new stop advances automatically.']
 ]
 export function guideContent(){
- return '<div class="guideTabs">'+topics.map(([title],i)=>`<button data-topic="${i}">${title}</button>`).join('')+'</div><div class="guidePage"></div>'
+ return '<input type="search" class="guideSearch" aria-label="Search controls" placeholder="Search controls and tips" maxlength="48"><div class="guideTabs">'+topics.map(([title],i)=>`<button data-topic="${i}">${title}</button>`).join('')+'</div><div class="guidePage"></div>'
 }
 export function bindGuide(root){
  const buttons=root.querySelectorAll('[data-topic]')
@@ -122,7 +128,20 @@ export function bindGuide(root){
    buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
    root.querySelector('.guidePage').innerHTML=rows.map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('')+'<p>'+tip+'</p>'
  }
- buttons.forEach((b,i)=>b.onclick=()=>show(i))
+ const search=root.querySelector('.guideSearch')
+ search.oninput=()=>{
+   const q=search.value.toLowerCase().trim()
+   if(!q)return show(0)
+   buttons.forEach(b=>b.setAttribute('aria-pressed',false))
+   root.querySelector('.guidePage').innerHTML=topics.map(([name,rows,tip],i)=>{
+     const matches=rows.filter(row=>row.join(' ').toLowerCase().includes(q))
+     const note=tip.toLowerCase().includes(q)
+     if(!matches.length&&!note&&!name.toLowerCase().includes(q))return ''
+     return '<button data-result="'+i+'">'+name+' ›</button>'+matches.map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+(note?'<p>'+tip+'</p>':'')
+   }).join('')||'<p>No matching controls. Try “mount” or “map”.</p>'
+   for(const b of root.querySelectorAll('[data-result]'))b.onclick=()=>buttons[+b.dataset.result].click()
+ }
+ buttons.forEach((b,i)=>b.onclick=()=>{search.value='';show(i)})
  show(0)
 }
 export function pause(save,slot,persist,trial=false,position,startAutoplay,photo){
@@ -132,6 +151,7 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
  const companion=elementOf(save.dragon)
  const level=levelForXP(save.skills?.dragon?.xp||0)
  const style=styles[save.style]||styles.magic
+ const ways=passages(save).length
  dialog('Game paused',`<p>${trial?'Free flight · Progress is temporary':`Slot 0${slot} &nbsp; · &nbsp; ${saved?'Saved in this browser':'Local save unavailable'}`}</p>
  <div class="pauseList">
  <button class="primary" id="resume">${icon('play')}Resume<kbd>Esc</kbd></button>
@@ -147,6 +167,7 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
   <h3><span></span></h3><div class="pausedGoal"></div>
   <button data-route="KeyK">${icon('skills')}<span>Fighting style<b>${style.name}</b></span><small id="pausedLevel"></small></button>
   <button data-route="KeyO"><img src="${companion.portrait}" alt=""><span>${companion.type} dragon<b>${companion.name}</b></span><small>Lv. ${level}</small></button>
+  <button class="pauseAtlas" data-route="KeyM">${icon('map')}<span>High road<b>${discoveries(save)} / 24 surveyed</b></span><small>${ways} passage${ways===1?'':'s'}</small></button>
   <div class="pauseWealth"><span>Mudmarks &nbsp; ${Number(save.gold)||0}</span><span>River pearls &nbsp; ${Number(save.pearls)||0}</span></div>
  </aside>`,null,document.getElementById('region').textContent)
  box.querySelector('.pauseParty h3 span').textContent=document.querySelector('#questJournal strong').textContent

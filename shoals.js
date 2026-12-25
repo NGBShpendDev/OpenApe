@@ -1,3 +1,4 @@
+import {surfaceLimit,radius} from './biomes.js'
 // The eight bearings on Ivo's chart. Distances measured from Lantern Mire.
 const {sin,cos,PI,round,atan2,abs,hypot,min,max}=Math
 export const chartTitle='The Unwritten Coast'
@@ -18,7 +19,7 @@ export const coasts=[
    camp:at(464),portal:at(634,side*84),survey:at(535,side*65),post:at(581,-side*77),trial:at(582,side*83),spire:at(696),den:at(640,-side*69)}
 })
 export const bearing=(x,z)=>(round(atan2(x,-z)*4/PI)+8)%8
-export const coastAt=(x,z)=>x<=800&&x*x+z*z>412**2?coasts[bearing(x,z)]:null
+export const coastAt=(x,z)=>x<=surfaceLimit&&x*x+z*z>412**2&&x*x+z*z<794**2?coasts[bearing(x,z)]:null
 export const litCount=c=>coasts.filter(({i})=>c?.lit&1<<i).length
 export function destination(c={}){
  const selected=coasts[c.route]
@@ -35,18 +36,54 @@ export function chartGoal(save){
 const fade=v=>{v=max(0,min(1,v));return v*v*(3-2*v)}
 // Keep the diagonal across each two-metre cell identical to Three's PlaneGeometry.
 // Rows are allocated only as coastlines come into range or the player opens the atlas.
-const rows=[]
+const rows=[],offset=radius/2
+// Beyond each beacon a winding road meets the high road and forks to two
+// lookouts. The ring is continuous where the eight angular sectors meet.
+// Width, prevailing slope, ridge height and the two axes of each inlet.
+const headlands=[
+ [262,-.24,41,1310,162,118,82], [330,.24,28,1190,-240,68,145],
+ [321,-.18,17,960,119,88,122], [272,.27,34,1290,-154,150,64],
+ [362,-.23,21,1170,-101,102,84], [310,.28,46,1190,255,173,79],
+ [335,.12,28,990,-155,123,98], [285,-.32,25,1240,142,83,129]
+]
+function upland(x,z,r,i,u,v,road){
+ const sign=coasts[i].side,across=u*sign
+ const meet=1090+24*sin(8*atan2(x,-z))
+ const approach=abs(u-4*sin(v*.04)-sign*10*sin(Math.PI*fade((v-754)/336)))
+ const fork=abs(across-(v-1090)*.96)*.72+max(0,1090-v,v-1260)
+ const crest=abs(across+(v-1090)*.29)*.94+max(0,1090-v,v-1390)
+ const ridge=abs(across-163+(v-1260)*250/130)*.47+max(0,1260-v,v-1390)
+ const path=min(approach+max(0,v-1090),abs(r-meet),fork,crest,ridge)
+ if(road)return fade((5-path)/3.5)
+ const a=sin(.026*x+.014*z+i)*cos(.034*z-.007*x),b=cos(.061*x+.042*z)+sin(.083*z-.013*x)
+ const [width,skew,ridgeHeight,v0,u0,vr,ur]=headlands[i]
+ const inlet=hypot((v-v0)/vr,(u-u0)/ur)-1
+ const shore=min(inlet*.63,1-hypot((v-1134)/(302+13*(i%3)),(u-(v-1134)*skew-52*a)/width)
+   +.11*sin(.021*v+i)*cos(.023*u)+.074*a+.022*b)
+ const slope=fade((v-792)/250)*fade((1445-v)/96)
+ const site=min(hypot(v-1090,u),hypot(v-1260,across-163),hypot(v-1390,across+87))
+ const away=fade((site-12)/26)
+ const roadBed=1.22+9*slope+away*(1.25*sin(.03*r)+.53*b)*slope
+ const crag=fade((path-8)/54)*away*(ridgeHeight*max(0,.34+a+.19*b)+3.3*b)
+ const h=max(-4,min(roadBed+crag,shore*83),roadBed-.58*max(0,min(path,site-6,abs(u)+2+max(0,v-1090))-9))
+ return -4+fade((radius-r)/24)*(h+4)
+}
 function node(x,z,road=false){
- if(abs(x)>850||abs(z)>850)return road?0:-4
- const j=432+z/2,k=432+x/2
+ if(x*x+z*z>radius*radius)return road?0:-4
+ const j=offset+z/2,k=offset+x/2
  let row
  if(!road){
-   row=rows[j]??=new Float32Array(865)
+   row=rows[j]??=new Float32Array(radius+1)
    if(row[k])return row[k]
  }
  const r=hypot(x,z)
- if(r<346||r>772)return road?0:-4
+ if(r<346)return road?0:-4
  const i=bearing(x,z),a=i*PI/4,u=x*cos(a)+z*sin(a),v=x*sin(a)-z*cos(a)
+ if(r>764){
+   const value=upland(x,z,r,i,u,v,road)
+   if(road)return value
+   return row[k]=value
+ }
  const cross=abs(r-585-4*sin(abs(u)*.038)),spine=abs(u-4*sin(v*.04))
  const village=hypot(v-464,u),gate=hypot(v-634,u-84*coasts[i].side)
  const route=min(spine,cross,village<22?abs(village-6)+.52:99)

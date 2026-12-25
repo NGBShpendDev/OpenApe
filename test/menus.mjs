@@ -62,7 +62,7 @@ test('Title, save isolation, menu navigation and settings', {
     await click('#provisions')
     await visible('#panel[open] .supplies')
     await page.waitForFunction(()=>[...document.querySelectorAll('.supplies img')].every(el=>el.naturalWidth))
-    assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#provisions b')].map(el=>el.textContent)),
+    assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#provisions > span:not(#hudMint) b')].map(el=>el.textContent)),
       await page.evaluate(()=>[0,1,2,4].map(i=>document.querySelectorAll('.supplies b')[i].textContent)))
     await press('Escape')
     await page.hover('#bar button')

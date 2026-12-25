@@ -1,3 +1,4 @@
+import {firstVault,vaultCenter} from './biomes.js'
 import {chamber} from './pilgrimage.js'
 import {ports,hallGoal} from './ports.js'
 export const interior=i=>i>=4?ports[i-4]:vaults[i]
@@ -22,8 +23,8 @@ export const vaults=[
   relic:'Nightglass',gift:'+12% mount speed',wing:['Dusk','Dawn'],guards:['shadeguard','dreadling','shadeguard'],warden:'Nyx, the Unblinking',branches:[3,3]}
 ]
 export function depthIndex(x){
- const i=Math.round((x-1000)/240)
- return i>=0&&i<4+ports.length&&Math.abs(x-(1000+240*i))<60?i:-1
+ const i=Math.round((x-firstVault)/240)
+ return i>=0&&i<4+ports.length&&Math.abs(x-vaultCenter(i))<60?i:-1
 }
 export function layout(i){
  if(i>=4){
@@ -31,7 +32,7 @@ export function layout(i){
    const {cx,cells,shrines}=ports[i-4]
    return {cx,cells,shrines}
  }
- const d=vaults[i],cx=1000+240*i
+ const d=vaults[i],cx=vaultCenter(i)
  const cells=[]
  for(let j=0;j<=6;j++)cells.push([0,-j*12])
  for(const side of [-1,1]){
@@ -80,7 +81,7 @@ export const villageAt=(x,z)=>vaults.findIndex((_,i)=>Math.hypot(x-[-180,180,0,0
 // A guard and a player in different aisles can see each other only if
 // the segment between them clears both corners of the opening.
 export function visibleInVault(e,p){
- const cx=1000+240*e.vault
+ const cx=vaultCenter(e.vault)
  if(Math.abs(p.x-cx)>33)return false
  const limit=e.guard===2?-42:0
  const x=p.x-cx,u=e.pos.x-cx

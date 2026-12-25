@@ -1,3 +1,4 @@
+import {surveyed} from './outlands.js'
 import {terrainPatch} from './atlas.js'
 import {depthIndex,layout} from './depths.js'
 import {ports} from './ports.js'
@@ -6,8 +7,19 @@ import {checkpoints} from './frontier.js'
 
 // North stays up. Cache a patch wider than the lens and redraw markers separately.
 const size=320,mid=size/2,tau=Math.PI*2
-export function createMinimap(canvas,p,enemies,merchants=[],sites=[],save={}){
+export function createMinimap(canvas,p,enemies,merchants=[],sites=[],save={},persist){
  const ctx=canvas.getContext('2d')
+ const radar=canvas.closest('#radar'),range=document.createElement('span')
+ range.id='radarRange';radar.append(range)
+ let scale=[1,2,4].includes(save.radarScale)?save.radarScale:1
+ radar.title='Open atlas · M   /   Scroll to change range'
+ radar.onwheel=e=>{
+   if(inside>=0)return
+   e.preventDefault()
+   const next=Math.max(1,Math.min(4,e.deltaY>0?scale*2:scale/2))
+   if(scale===next)return
+   scale=save.radarScale=next;ox=Infinity;persist?.()
+ }
  let ox=Infinity,oz=Infinity,inside=-1,rooms,patch
  const shade=ctx.createRadialGradient(mid,mid,70,mid,mid,mid)
  shade.addColorStop(0,'#100d0b00');shade.addColorStop(1,'#080805c2')
@@ -15,15 +27,17 @@ export function createMinimap(canvas,p,enemies,merchants=[],sites=[],save={}){
    if(canvas.closest('[hidden]'))return
    const floor=depthIndex(p.x)
    if(inside!==floor){inside=floor;rooms=inside<0?null:layout(inside)}
-   const k=inside<0?3:4.2
+   const k=inside<0?3/scale:4.2
+   const label=Math.round(mid/k)+' m'
+   if(label!==range.textContent)range.textContent=label
    const X=x=>mid+(x-p.x)*k,Y=z=>mid+(z-p.z)*k
    ctx.fillStyle='#151619';ctx.fillRect(0,0,size,size)
    if(inside<0){
-     if(Math.abs(p.x-ox)>32||Math.abs(p.z-oz)>32){
+     if(Math.abs(p.x-ox)>32*scale||Math.abs(p.z-oz)>32*scale){
        ox=Math.round(p.x);oz=Math.round(p.z)
-       patch=terrainPatch(ox-90,oz-90,180)
+       patch=terrainPatch(ox-90*scale,oz-90*scale,180,scale)
      }
-     ctx.drawImage(patch,X(ox-90),Y(oz-90),180*k,180*k)
+     ctx.drawImage(patch,X(ox-90*scale),Y(oz-90*scale),180*k*scale,180*k*scale)
    }else{
      for(const edge of [3,0]){
        ctx.fillStyle=edge?'#be9c5e':'#484538'
@@ -53,6 +67,11 @@ export function createMinimap(canvas,p,enemies,merchants=[],sites=[],save={}){
      ctx.fillStyle='#714324';ctx.fillRect(X(x)-3,Y(z)-6,6,12)
    }
    for(const a of sites){
+     if(a.kind==='waystone'&&inside<0&&Math.hypot(a.x-p.x,a.z-p.z)*k<146){
+       dot(a.x,a.z,surveyed(save,a)?'#83ecce':'#ffdc87',10)
+       dot(a.x,a.z,'#162231',4)
+       continue
+     }
      if(a.kind==='port'&&inside<0&&['chief','trader','scout'].includes(a.part)){
        if(Math.hypot(a.x-p.x,a.z-p.z)*k<143)dot(a.x,a.z,a.part==='chief'?'#94ffe4':a.part==='trader'?'#ffcb65':'#b6caff',7)
        continue

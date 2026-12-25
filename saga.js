@@ -1,3 +1,6 @@
+import {surfaceLimit} from './biomes.js'
+import {highRoad} from './high-road.js'
+import {passages} from './outlands.js'
 import {income,marks} from './wallet.js'
 import {crossings} from './crossing.js'
 import {portStory} from './port-story.js'
@@ -95,7 +98,7 @@ export function createSaga({bearing,renderer,camera,court,chronicle,world,save,p
    }).join('')
    const done=finished(save,i),[a,x,z]=objective(save,i),r=territories[i-1]
    let progress=done?'Completed':a+' · '+Math.round(Math.hypot(x-p.x,z-p.z))+' m'
-   if(p.x>800&&!done&&i!==7)progress=a+' · Surface'
+   if(p.x>surfaceLimit&&!done&&i!==7)progress=a+' · Surface'
    let hint=i===0?'Sage’s bell · Restores health during both battles with Razz.':i===5?'Hunts completed · '+save.hunt:'Reward · '+rewards[i-1]
    if(i===7){
      const inside=depthIndex(p.x)
@@ -142,10 +145,15 @@ export function createSaga({bearing,renderer,camera,court,chronicle,world,save,p
        memories=' '+btn('Read memories · '+count,'memories')
      }
    }
+   const preview=!done&&p.x<=surfaceLimit&&Number.isFinite(x)&&Number.isFinite(z)
+   if(preview)ops.preview=()=>{
+     close()
+     hud.open('KeyM',null,{goal:[a,x,z],back:()=>journal(i)})
+   }
    const vista=(ferryPage?.[0]||r?.name||'Lantern Mire').toLowerCase().replaceAll(' ','-')
    show('<div class="eyebrow">The borrowed sun</div><h2>Quest journal</h2>'+chronicle.nav('quests',ops)+'<div class="chapters"><nav>'+links+
      '</nav><section style="--vista:url(art/regions/'+vista+'.webp);--accent:'+(r?.css||'#f4dba2')+'"><small>'+chapters[i][0]+'</small><h3>'+pageNames[i]+'</h3><p>'+chapters[i][1]+'</p><strong>'+progress+'</strong><p class="reward">'+hint+'</p>'+
-     (done?'':btn(i===active?'Tracking':i===5&&!save.crowned?'Claim the crown first':'Track this quest','track',i===active||(i===5&&!save.crowned)))+memories+
+     (done?'':btn(i===active?'Tracking':i===5&&!save.crowned?'Claim the crown first':'Track this quest','track',i===active||(i===5&&!save.crowned)))+(preview?' '+btn('Show on map','preview'):'')+memories+
      '</section></div><div class="passage"><div class="eyebrow">Bell passages</div><p>Meet a keeper to unlock travel. Travelling sets your return point.</p><footer>'+ways+'</footer></div>',ops)
  }
  function keeper(n){
@@ -174,7 +182,16 @@ export function createSaga({bearing,renderer,camera,court,chronicle,world,save,p
  const journeys=chronicle.journeys=createJourneys({save,p,sites:realm.sites,chronicle,talk,finish,close,teleport,hud,skills,fx,persist,canTravel,bearing})
  const explore=vaultStory({journeys,save,skills,hud,teleport,persist,talk,close,finish})
  const guilds=portStory({renderer,camera,save,setTrack,realm,scene,world,coast,skills,hud,p,talk,finish,close,teleport,persist})
+ const road=highRoad({scene,world,realm,coast,p,save,talk,finish,close,hud,persist})
+ hud.travel(index=>{
+   const destination=passages(save)[index]
+   if(!destination||p.x>surfaceLimit||!canTravel()||realm.estate.keep.above||realm.estate.keep.moving||save.chronicle.focus==='race')return false
+   save.spawn=destination.landing
+   teleport(...save.spawn);persist();sound('roll');hud.reveal(destination.name)
+   return true
+ })
  function interact(a){
+   if(a.kind==='waystone')return road.interact(a)
    if(a.kind==='port')return guilds.interact(a)
    if(a.kind==='coast')return coast.interact(a)
    if(a.kind==='ferry')return ferry.interact(a)
@@ -259,6 +276,7 @@ export function createSaga({bearing,renderer,camera,court,chronicle,world,save,p
  }
  chronicle.bind({show,btn,close,talk,journal})
  return {get open(){return box.open},close,interact,kill,toggle(){if(box.open)close();else journal()},update(dt,t){
+    road.update(dt,t)
     coast.update(dt,t)
     journeys.update(dt,t)
     guilds.update(dt,t)

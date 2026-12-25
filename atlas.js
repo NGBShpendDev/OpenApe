@@ -1,3 +1,4 @@
+import {marches,stones,surveyed,discoveries,passages,lengthLabel,heading} from './outlands.js'
 import {trails} from './pilgrimage.js'
 import {ports,portState} from './ports.js'
 import {interior,vaults,depthIndex,layout,discovery} from './depths.js'
@@ -6,14 +7,6 @@ import {coasts,bearing} from './shoals.js'
 import {radius,weights} from './biomes.js'
 import {wrecks,territories,newBosses,checkpoints} from './frontier.js'
 import {landmarks} from './realm.js'
-
-// Two metres per atlas texel, one for the local radar. The cartographer uses the same elevation and path
-// samples as the ground shader so the fords and ridges match the game.
-let terrain
-function relief(){
- if(terrain)return terrain
- return terrain=terrainPatch(-radius,-radius,radius,2)
-}
 
 // The HUD requests just its local patch, leaving the full atlas lazy.
 export function terrainPatch(left,top,side,stride=1){
@@ -42,125 +35,263 @@ export function terrainPatch(left,top,side,stride=1){
  return map
 }
 
-export function drawAtlas(sheet,p,save,quest,pin,change,sites=[]){
+let base
+export function drawAtlas(sheet,p,save,quest,route,change,sites=[],travel,back){
  const inside=depthIndex(p.x)
  if(inside>=0)return underground(sheet,p,save,quest,inside)
- const canvas=document.createElement('canvas'),info=document.createElement('div')
- canvas.width=canvas.height=1024
- canvas.setAttribute('aria-label','Map of Mudtopia. Click to set a waypoint.')
- info.className='cartography'
- info.innerHTML='<span>'+(save.story?.roam?'Free roam':'◆ Objective')+' &nbsp; <i>● You</i> &nbsp; ✧ Passage &nbsp; · &nbsp; Click to mark</span> <button>Zoom in</button> <button>Clear pin</button>'
- sheet.append(canvas,info)
- const [zoom,clear]=info.querySelectorAll('button')
- const g=canvas.getContext('2d'),tau=Math.PI*2,base=relief()
- let close=false,x0=0,z0=0,k=1
- const X=x=>512+(x-x0)*k,Y=z=>512+(z-z0)*k
- function ring(x,y,r,color,width=2,fill){
-   g.beginPath();g.arc(x,y,r,0,tau)
-   if(fill){g.fillStyle=fill;g.fill()}
-   g.lineWidth=width;g.strokeStyle=color;g.stroke()
+ const wrap=document.createElement('div')
+ wrap.className='worldMap'
+ wrap.innerHTML=`<section>
+  <canvas width="1280" height="1280" tabindex="0" aria-label="Atlas. Drag or use arrows to pan, plus and minus to zoom. Click or press Enter to mark a point."></canvas>
+  <div class="mapTools"><button data-tool="minus" aria-label="Zoom out">−</button><button data-tool="plus" aria-label="Zoom in">+</button><button data-tool="home">World</button><button data-tool="here">Locate me</button><button data-tool="goal">Quest</button></div>
+ </section><aside>
+  <header><small>THE HIGH ROAD</small><b>${discoveries(save)} / 24 surveyed</b></header>
+  <div class="chapterView" hidden><b></b><button data-tool="journal">‹ Journal</button><button data-tool="pin">Mark stop</button></div>
+  <input type="search" aria-label="Find a place" placeholder="Search the atlas" maxlength="48">
+  <div class="mapTabs"><button>Landmarks</button><button>Places</button><button>Travel</button></div>
+  <div class="mapList"></div>
+  <div class="routeStops" aria-label="Planned stops"></div>
+  <div class="mapStatus" role="status"></div>
+  <div class="mapTools"><button data-tool="add" aria-pressed="false">Add stop</button><button data-tool="undo">Undo</button><button data-tool="clear">Clear</button></div>
+ </aside>`
+ sheet.append(wrap)
+ const $=s=>wrap.querySelector(s),tool=s=>$('[data-tool="'+s+'"]')
+ const canvas=$('canvas'),g=canvas.getContext('2d'),list=$('.mapList'),status=$('.mapStatus'),search=$('input')
+ const tabs=[...wrap.querySelectorAll('.mapTabs button')]
+ const travelList=passages(save).map((a,index)=>({...a,index,type:'Passage'}))
+ const wild=stones.map(a=>({...a,type:marches[a.i].name,done:surveyed(save,a)}))
+ const places=[]
+ const place=(name,[x,z],type,done=false)=>places.push({x,z,name,type,done})
+ place('Lantern Mire',[0,12],'Home')
+ place('Cypress Rise',[0,32],'Home')
+ for(const d of coasts){
+   const town=ports[d.i]
+   place(town.village,d.camp,d.name,save.coast?.camps&1<<d.i)
+   place(town.name,town.gate,'Dungeon',portState(save,d.i).taken)
+   place(d.name+' beacon',d.spire,'Beacon',save.coast?.lit&1<<d.i)
+   place(d.task==='hunt'?d.beast:d.name+' '+(d.task==='cipher'?'dial':'lens'),d.trial,d.task==='hunt'?'Hunt':d.task==='cipher'?'Dial':'Lens',save.coast?.keys&1<<d.i)
  }
- function type(name,x,y,color='#fff0cc',size=25){
-   g.fillStyle=color;g.font='600 '+size+'px Cinzel, serif';g.strokeStyle='#0a1018de';g.lineJoin='round'
-   g.lineWidth=7;g.strokeText(name,x,y);g.fillText(name,x,y)
+ for(const [i,d] of vaults.entries()){
+   const v=discovery(save,i)
+   place(d.village,checkpoints[i+1].slice(1),territories[i].npc)
+   if(v.known)place(d.name,d.gate,'Vault',v.taken)
+   place(territories[i].boss,newBosses[i].slice(2,4),'Boss',save.bosses&1<<i)
  }
- function mark(x,z,color,dim){
-   g.save();g.translate(X(x),Y(z));g.rotate(.7854)
-   g.fillStyle=color;g.strokeStyle='#0d171a';g.lineWidth=4
-   g.fillRect(-dim,-dim,dim*2,dim*2);g.strokeRect(-dim,-dim,dim*2,dim*2)
-   g.restore()
+ for(const [i,[name,x,z]] of wrecks.entries())if(!(save.story.pages&1<<i))place(name,[x,z],'Wreck')
+ for(const a of sites)if(a.kind==='trace'){
+   const s=discovery(save,a.district).witness
+   if(s?.started&&(!s.done||!a.j))place(trails[a.district].labels[a.j],[a.x,a.z],'Trail',s.done||s.marks&1<<a.j)
  }
- function render(){
-   clear.disabled=!pin
-   g.clearRect(0,0,1024,1024)
-   g.textAlign='center';g.textBaseline='middle'
-   ring(512,512,504,'#c1a16b99',1,'#09191e')
-   g.save();g.beginPath();g.arc(512,512,490,0,tau);g.clip()
-   g.drawImage(base,X(-radius),Y(-radius),2*k*radius,2*k*radius)
-   g.strokeStyle='#ffeeaf26';g.lineWidth=1.5
-   g.beginPath()
-   for(let j=-750;j<=750;j+=50){
-     g.moveTo(X(j),0);g.lineTo(X(j),1024);g.moveTo(0,Y(j));g.lineTo(1024,Y(j))
+ for(const [name,x,z] of landmarks.slice(1,9))if(!places.some(a=>a.name===name))place(name,[x,z],'Mire')
+ const groups=[wild,places,travelList],distance=a=>Math.hypot(a.x-p.x,a.z-p.z)
+ groups.forEach(group=>group.sort((a,b)=>distance(a)-distance(b)))
+ const mid=640,R=598,scale=R/radius,tau=2*Math.PI
+ let x0=0,z0=0,k=scale,tab=0,add=false,chosen,drag,pending=false,shown=[],targets=[]
+ const X=x=>mid+(x-x0)*k,Y=z=>mid+(z-z0)*k
+ const limit=(x,r=radius)=>Math.max(-r,Math.min(r,x))
+ const label=(a)=>heading(a.x-p.x,a.z-p.z)+' · '+lengthLabel(distance(a))
+ function dot(x,y,r,fill,line,width=3){
+   g.beginPath();g.arc(x,y,r,0,tau);g.fillStyle=fill;g.fill();g.strokeStyle=line;g.lineWidth=width;g.stroke()
+ }
+ function text(title,x,y,color='#ffedbf',size=28){
+   g.font='600 '+size+'px Cinzel,serif';g.lineJoin='round';g.lineWidth=8;g.strokeStyle='#071421'
+   g.strokeText(title,x,y);g.fillStyle=color;g.fillText(title,x,y)
+ }
+ function draw(){
+   pending=false
+   g.clearRect(0,0,1280,1280);g.textAlign='center';g.textBaseline='middle'
+   dot(mid,mid,R+14,'#09121f','#b18c53')
+   g.save();g.beginPath();g.arc(mid,mid,R,0,tau);g.clip()
+   g.fillStyle='#081724';g.fillRect(0,0,1280,1280)
+   if(base?.naturalWidth||base?.getContext)g.drawImage(base,X(-radius),Y(-radius),radius*2*k,radius*2*k)
+   g.strokeStyle='#e6c98b24';g.lineWidth=1.5;g.beginPath()
+   const grid=k>2?50:200
+   for(let j=-1400;j<=1400;j+=grid){
+     g.moveTo(X(j),0);g.lineTo(X(j),1280);g.moveTo(0,Y(j));g.lineTo(1280,Y(j))
    }
    g.stroke()
-   for(const d of coasts){
-     const [x,z]=d.camp,known=save.coast?.camps&1<<d.i,lit=save.coast?.lit&1<<d.i
-     const [u,v]=d.at(585)
-     if(!close)type(d.name,X(u),Y(v)+(d.i===2||d.i===6?-31:0),lit?'#9cffcb':'#ffdfaa',24)
-     type(known?'✧':'◇',X(x),Y(z),known?'#ffdb90':'#bbc5c0',32)
-     type(lit?'✓':'♜',X(d.spire[0]),Y(d.spire[1]),lit?'#95efc5':'#ffe7c0',29)
-     if(close){
-       const village=ports[d.i],[a,b]=village.gate
-       type(village.village,X(x),Y(z)+34)
-       type(portState(save,d.i).taken?'✓':'◈',X(a),Y(b),'#b2ffee',31)
-       type(village.name,X(a),Y(b)+30,'#b2ffee',19)
-       type(d.task==='hunt'?'Hunt':d.task==='cipher'?'Dial':'Lens',X(d.trial[0]),Y(d.trial[1]))
+   const detail=k>.98
+   if(!detail){
+     for(const m of marches){
+       const [x,z]=coasts[m.i].at(908)
+       text(m.name,X(x),Y(z)-(m.i===2||m.i===6?35:8),'#ffe09d',31)
+       const [u,v]=coasts[m.i].at(568)
+       text(coasts[m.i].name,X(u),Y(v)+(m.i%2?0:8),'#c7eee1',26)
      }
    }
-   for(let i=0;i<4;i++){
-    const r=territories[i],b=newBosses[i],x=X(b[2]),y=Y(b[3])
-    if(!close)type(r.name,X(r.x*259),Y(r.z*260)+(r.x?-47:r.z>0?58:-60),r.css,20)
-    type(save.bosses&(1<<i)?'✓':'♛',x,y,'#ffb79d',38)
-    if(close)type(r.boss,x,y+35,'#fff2d5',21)
-    const [,u,v]=checkpoints[i+1]
-    type('✧',X(u),Y(v),save.story?.met&(1<<i)?'#ffdc91':'#c0c8c7',36)
-    const d=vaults[i],state=discovery(save,i)
-    if(close){
-      type(d.village,X(u),Y(v)+39)
-      type(r.npc,X(u),Y(v)+69,r.css,21)
-    }
-    if(state.known){
-      const [a,b]=d.gate
-      type(state.taken?'✓':'♜',X(a),Y(b),r.css,32)
-      if(close)type(d.name,X(a),Y(b)+38,r.css,22)
-    }
+   targets=[]
+   const visible=search.value.trim()?shown:tab===2?travelList:detail?[...wild,...places]:tab===0?wild:places.filter(a=>a.type==='Dungeon'||a.type==='Home'||a.type==='Vault')
+   const boxes=[]
+   for(const a of visible){
+     const x=X(a.x),y=Y(a.z)
+     if(Math.hypot(x-mid,y-mid)>R-10)continue
+     const color=a.done?'#91f7d6':a.index!=null?'#a7eafa':a.type==='Dungeon'||a.type==='Vault'?'#e2b2ff':'#ffcf7c'
+     targets.push(a)
+     dot(x,y,a===chosen?21:14,'#111926',color)
+     if(a.done||a.index!=null)text(a.done?'✓':'✧',x,y+2,color,22)
+     else if(a.j===1||a.type==='Dungeon'||a.type==='Vault')text('◇',x,y+1,color,22)
+     else dot(x,y,a.j===0?7:4,color,color,1)
+     if(detail||a===chosen||tab===2||search.value){
+       const width=a.name.length*8+16
+       if(!boxes.some(([u,v,w])=>Math.abs(u-x)<width+w&&Math.abs(v-y)<34)){
+         text(a.name,x,y+38,color,26);boxes.push([x,y,width])
+       }
+     }
    }
-   for(const a of sites){
-     if(a.kind!=='trace')continue
-     const i=a.district,s=discovery(save,i).witness
-     if(!s?.started&&!(s?.seen&1<<a.j)||s?.done&&a.j)continue
-     const tracked=save.chronicle?.focus==='trail:'+i
-     if(!close&&!tracked&&!s.done)continue
-     type(s.done?'⇄':s.marks&1<<a.j?'✓':'✦',X(a.x),Y(a.z),territories[i].css,close?32:22)
-     if(close)type(trails[i].labels[a.j],X(a.x),Y(a.z)-22,territories[i].css,17)
-   }
-   wrecks.forEach(([name,x,z],i)=>{
-     if(save.story?.pages&(1<<i))return
-     type('⚓',X(x),Y(z),'#ffd797',29)
-     if(close)type(name,X(x),Y(z)+35)
-   })
-   for(const [name,u,v] of landmarks.slice(0,9)){
-     if(!close&&name!=='Lantern Mire')continue
-     ring(X(u),Y(v),6,'#15201e',3,'#fff6c9')
-     type(name,X(u),Y(v)+(v>0?32:-28),'#ffefc9',close?23:22)
-   }
-   if(!save.story?.roam)mark(quest[1],quest[2],'#ffca50',13)
-   if(pin)mark(...pin,'#4efcd7',12)
-   ring(X(p.x),Y(p.z),11,'#101e21',4,'#fff')
-   ring(X(p.x),Y(p.z),21,'#fff',2)
+   g.beginPath();g.moveTo(X(p.x),Y(p.z))
+   for(const [x,z] of route)g.lineTo(X(x),Y(z))
+   g.strokeStyle='#091d28';g.lineWidth=8;g.stroke();g.lineWidth=4;g.strokeStyle='#7affea';g.setLineDash([13,8]);g.stroke();g.setLineDash([])
+   if(back||!save.story.roam)text('◆',X(quest[1]),Y(quest[2]),'#ffd04a',40)
+   route.forEach(([x,z],i)=>{dot(X(x),Y(z),21,'#104843','#86ffe8');text(i+1,X(x),Y(z)+1,'#dffff1',26)})
+   dot(X(p.x),Y(p.z),12,'white','#0c1824',4);dot(X(p.x),Y(p.z),21,'transparent','#fff',2)
    g.restore()
-   ring(512,512,491,'#d1b77b',3)
-   for(let i=0;i<72;i++){
-     g.save();g.translate(512,512);g.rotate(tau*i/72)
-     g.fillStyle='#dfbd80';g.fillRect(-1,-504,2,i%3?5:11);g.restore()
+   for(let j=0;j<120;j++){
+     g.save();g.translate(mid,mid);g.rotate(tau*j/120)
+     g.fillStyle='#e9c288';g.fillRect(-1.5,-R-10,3,j%5?6:16);g.restore()
    }
-   type('N',512,27,'#ffe6a7',29)
+   for(const [i,n] of ['N','E','S','W'].entries())text(n,mid+620*Math.sin(tau*i/4),mid-620*Math.cos(tau*i/4),'#ffe7af',31)
+   tool('minus').disabled=k<=scale;tool('plus').disabled=k>=6
  }
- zoom.onclick=()=>{
-   close=!close
-   ;[x0,z0]=close?(pin||[p.x,p.z]):[0,0]
-   k=close?3.45:490/radius
-   zoom.textContent=close?'World':'Zoom in'
-   render()
+ function redraw(){if(!pending){pending=true;requestAnimationFrame(draw)}}
+ function focus(x,z,zoom){x0=x;z0=z;k=zoom;redraw()}
+ const undo=[]
+ function edit(next,message){
+   undo.push(route)
+   if(undo.length>16)undo.shift()
+   route=next;change(route);update(message)
  }
- clear.onclick=()=>{pin=null;change(null);render()}
- canvas.onclick=e=>{
-   const rect=canvas.getBoundingClientRect(),u=1024*(e.clientX-rect.left)/rect.width-512,v=1024*(e.clientY-rect.top)/rect.height-512
-   const x=x0+u/k,z=z0+v/k
-   pin=Math.hypot(u,v)<=490&&Math.hypot(x,z)<=radius?[x,z]:null
-   change(pin);render()
+ function update(message){
+   let sum=0,a=p.x,b=p.z
+   for(const [x,z] of route){sum+=Math.hypot(x-a,z-b);a=x;b=z}
+   status.textContent=message||(route.length?route.length+' / 5 stops · '+lengthLabel(sum)+' direct':'Click to pin · Drag to pan · Scroll to zoom')
+   const stops=$('.routeStops')
+   stops.replaceChildren()
+   stops.hidden=tab===2||!route.length
+   for(const [i,[x,z]] of route.entries()){
+     const row=document.createElement('div')
+     const point=wild.find(a=>a.x===x&&a.z===z)||places.find(a=>a.x===x&&a.z===z)
+     const title=point?.name||'Waypoint '+(i+1)
+     row.innerHTML='<button><i>'+(i+1)+'</i><span></span></button><button aria-label="Remove stop '+(i+1)+'">×</button>'
+     row.querySelector('span').textContent=title
+     row.firstChild.onclick=()=>focus(x,z,2.5)
+     row.lastChild.onclick=()=>edit(route.filter((_,j)=>i!==j))
+     stops.append(row)
+   }
+   tool('clear').disabled=!route.length
+   tool('undo').disabled=!undo.length
+   tool('add').setAttribute('aria-pressed',add)
+   redraw()
  }
- k=490/radius;render()
+ function mark(x,z,extra=false){
+   if(Math.hypot(x,z)>radius)return update('Outside the charted waters')
+   if((extra||add)&&route.length===5)return update('Five stops marked · Undo to change the last')
+   if((extra||add)&&route.some(([u,v])=>Math.hypot(x-u,z-v)<4))return update('Already on your route')
+   edit(extra||add?[...route,[x,z]]:[[x,z]])
+ }
+ function browse(){
+   const term=search.value.toLowerCase().trim()
+   search.placeholder=tab===2?'Find an unlocked passage':'Search the atlas'
+   chosen=null;list.replaceChildren()
+   shown=(term&&tab!==2?[...wild,...places]:groups[tab]).filter(a=>(a.name+' '+a.type).toLowerCase().includes(term))
+   tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(tab===j)))
+   for(const a of shown){
+     const row=document.createElement('button')
+     row.innerHTML='<span><b>'+a.name+'</b><small>'+a.type+' · '+label(a)+'</small></span><i>'+(a.done?'✓':tab===2?'⇄':'◇')+'</i>'
+     row.onclick=()=>{
+       chosen=a
+       const zoom=a.id==null?2.5:1.65
+       const anchor=a.id==null?a:marches[a.i].points[0]
+       focus((a.x+anchor.x)/2,(a.z+anchor.z)/2,zoom)
+       for(const r of list.children)r.removeAttribute('aria-current')
+       row.setAttribute('aria-current','true')
+       if(tab!==2)return mark(a.x,a.z)
+       update()
+       const go=document.createElement('button')
+       go.textContent='Travel to '+a.name+' · Set return point'
+       go.onclick=()=>{if(!travel(a.index))update('Land, dismount and finish combat or timed events first.')}
+       status.replaceChildren(go)
+     }
+     list.append(row)
+   }
+   if(!shown.length)list.textContent='No matches. Try another place name.'
+   list.scrollTop=0
+   update(tab===2?'Select a passage to travel. Survey orreries to unlock more.':null)
+ }
+ tabs.forEach((b,i)=>b.onclick=()=>{tab=i;search.value='';browse()})
+ search.oninput=browse
+ search.onkeydown=e=>{if(e.code==='Enter'){e.preventDefault();list.querySelector('button')?.click()}}
+ tool('clear').onclick=()=>{add=false;edit([])}
+ tool('undo').onclick=()=>{route=undo.pop();change(route);update()}
+ tool('add').onclick=()=>{add=!add;update(add?'Appending stops · Select a place or click the map':null)}
+ tool('goal').hidden=!back&&!!save.story.roam
+ tool('goal').onclick=()=>{focus(quest[1],quest[2],3);update(quest[0])}
+ tool('home').onclick=()=>focus(0,0,scale)
+ tool('here').onclick=()=>focus(p.x,p.z,3.6)
+ function zoom(factor,u=0,v=0){
+   const next=Math.min(6,Math.max(scale,k*factor))
+   if(next===scale)return focus(0,0,scale)
+   focus(limit(x0+u/k-u/next),limit(z0+v/k-v/next),next)
+ }
+ tool('minus').onclick=()=>zoom(.63);tool('plus').onclick=()=>zoom(1.6)
+ function coords(e){
+   const b=canvas.getBoundingClientRect()
+   return [1280*(e.clientX-b.left)/b.width-mid,1280*(e.clientY-b.top)/b.height-mid]
+ }
+ canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-limit(e.deltaY,200)*.004),...coords(e))}
+ canvas.onpointerdown=e=>{
+   if(e.button||drag)return
+   canvas.setPointerCapture(e.pointerId)
+   const [u,v]=coords(e);drag={u,v,x0,z0,id:e.pointerId}
+ }
+ canvas.onpointermove=e=>{
+   const [u,v]=coords(e)
+   if(!drag){
+     const hit=targets.find(a=>Math.hypot(X(a.x)-mid-u,Y(a.z)-mid-v)<26)
+     canvas.title=hit?hit.name+' · '+label(hit):''
+     return
+   }
+   if(e.pointerId!==drag.id)return
+   if(Math.hypot(u-drag.u,v-drag.v)>9)drag.moved=true
+   if(drag.moved)focus(limit(drag.x0+(drag.u-u)/k),limit(drag.z0+(drag.v-v)/k),k)
+ }
+ canvas.onpointercancel=()=>drag=null
+ canvas.onpointerup=e=>{
+   if(!drag||e.pointerId!==drag.id)return
+   const tap=!drag.moved;drag=null
+   const [u,v]=coords(e)
+   if(!tap||Math.hypot(u,v)>R)return
+   const hit=targets.find(a=>Math.hypot(X(a.x)-mid-u,Y(a.z)-mid-v)<26)
+   if(hit&&tab===2){
+     const button=list.children[shown.indexOf(hit)]
+     button?.click();button?.scrollIntoView({block:'nearest'})
+     return
+   }
+   mark(hit?.x??x0+u/k,hit?.z??z0+v/k,e.shiftKey)
+ }
+ canvas.onkeydown=e=>{
+   const pan={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.code]
+   if(pan)focus(limit(x0+pan[0]*95/k),limit(z0+pan[1]*95/k),k)
+   else if(e.key==='+'||e.key==='=')zoom(1.6)
+   else if(e.key==='-')zoom(.63)
+   else if(e.key==='Enter')mark(x0,z0,e.shiftKey)
+   else return
+   e.preventDefault();e.stopPropagation()
+ }
+ if(!base){
+   base=new Image()
+   base.onerror=()=>{base=terrainPatch(-radius,-radius,radius/2,4);redraw()}
+   base.src='art/high-road.webp'
+ }
+ if(!base.complete&&base.decode)base.decode().then(redraw,redraw)
+ if(back){
+   const panel=$('.chapterView')
+   panel.hidden=false
+   panel.querySelector('b').textContent=quest[0]
+   tool('journal').onclick=back
+   tool('pin').onclick=()=>mark(quest[1],quest[2])
+   focus(quest[1],quest[2],3)
+ }
+ browse();draw()
 }
 
 function underground(sheet,p,save,quest,i){

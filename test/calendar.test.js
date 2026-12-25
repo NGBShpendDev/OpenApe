@@ -1,3 +1,4 @@
+import {vaultCenter} from '../biomes.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {clockLabel,day,hour,readTime,nextHour,forecast,waitChoices} from '../calendar.js'
@@ -23,7 +24,7 @@ test('A front changes phase with the biome and stays outside all four vaults',()
  assert.equal(forecast(t,180,0).label,'Blizzard')
  for(const x of [-180,180])assert.equal(forecast(t,x,0).rain,0)
  for(let i=0;i<4;i++){
-   const current=forecast(t,1000+i*240,-30)
+   const current=forecast(t,vaultCenter(i),-30)
    assert.ok(current.underground)
    for(const k of ['night','rain','snow','ash','mist','cloudCover','wetness','flash'])assert.equal(current[k],0)
  }

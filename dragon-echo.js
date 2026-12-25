@@ -112,7 +112,8 @@ export function echoFx(scene,model,element,kind,reduced){
    }
    quills.instanceMatrix.needsUpdate=true
  }
- function cast({at,variant,contact,start,linked},t,mouth,end){
+ function cast(castState,t,mouth,end,player){
+   const {at,variant,contact,start,linked,e}=castState
    const age=t-start,after=age-contact,calm=reduced(),second=variant===19
    const u=min(1,age/contact),fade=1-smoothstep(after,.15,.61)
    const yaw=Math.atan2(end.x-mouth.x,end.z-mouth.z)
@@ -123,15 +124,21 @@ export function echoFx(scene,model,element,kind,reduced){
    seal.material.opacity=smoothstep(u,0,.28)*fade*(calm?.54:1.25)
    echo.visible=linked&&u>.21&&fade>0
    if(echo.visible){
-     // Present the apparition above the target facing back towards the
-     // caster, so the fangs remain readable from the chase camera.
-     heading.subVectors(mouth,end);heading.y=0;heading.normalize()
+     // Frame the apparition on the unoccupied shoulder of the attack.
+     // Lock its side once, so crossing the aim line cannot flip it mid-cast.
+     heading.subVectors(player,at);heading.y=0
+     if(heading.lengthSq()<.01){heading.subVectors(mouth,end);heading.y=0}
+     heading.normalize()
      side.set(heading.z,0,-heading.x)
+     const flank=castState.flank??=((mouth.x-at.x)*side.x+(mouth.z-at.z)*side.z>0?-1:1)
+     // Broad wings, horns and tentacles extend past the collision cylinder.
+     const extra=e.id==='rimewing'?2.05:e.id==='sporeheart'?1.3:e.id==='pyreking'?.85:0
+     const clearance=min(5.9,2.7+.39*e.h)+extra
      const lunge=calm?0:smoothstep(u,.63,1)
-     echo.position.copy(at).addScaledVector(side,2.75-.55*lunge).addScaledVector(heading,.4+.43*lunge)
-     echo.position.y+=2.48+(calm?0:.92*(1-lunge)-.65*(1-fade))
-     echo.rotation.set(.12+.3*lunge,Math.atan2(heading.x,heading.z)-.88,second?-.12:.12,'YXZ')
-     echo.scale.setScalar((calm?2:3.14)*(.63+.37*u))
+     echo.position.copy(at).addScaledVector(side,flank*(clearance+.59*(1-lunge))).addScaledVector(heading,-.76+.33*lunge)
+     echo.position.y+=min(4.4,1.8+e.h*.34)+(calm?0:.92*(1-lunge)-.65*(1-fade))
+     echo.rotation.set(.12+.3*lunge,Math.atan2(heading.x,heading.z)-flank*1.06,second?-.12:.12,'YXZ')
+     echo.scale.setScalar((calm?1.65:2.46)*(.63+.37*u))
      echo.material.uniforms.strength.value=smoothstep(u,.21,.58)*fade*(calm?.56:1)
      echo.material.uniforms.phase.value=calm?0:age
    }

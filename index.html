@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="./pack.css">
 <link rel="stylesheet" href="./court.css">
 <link rel="stylesheet" href="./castle-editor.css">
+<link rel="stylesheet" href="./wayfinding.css">
 </head><body>
 <canvas id="view"></canvas>
 <div id="overlay" hidden>
@@ -30,14 +31,14 @@
   <span id="region">Lantern Mire</span>
   <span id="almanac"></span>
  </button>
- <div id="compass"><canvas id="dial" width="900" height="104"></canvas><small id="distance"></small></div>
+ <div id="compass"><canvas id="dial" width="900" height="104"></canvas><button id="distance" title="Edit route · M" hidden></button></div>
  <section id="quest"><button id="questJournal" data-key="KeyJ" title="Open quest journal · J"><span class="eyebrow">Crown quest</span><strong></strong><span id="objective"></span></button>
-  <div class="questControls"><button id="guideToggle" aria-pressed="true">Arrow on</button><button id="roamToggle" aria-pressed="false">Free roam</button></div>
+  <div class="questControls"><button id="guideToggle" aria-pressed="true">Arrow on</button><button id="roamToggle" aria-pressed="false">Free roam</button><button id="questMap" title="Open atlas · M">Map</button></div>
  </section>
  <div id="guideArrow" aria-hidden="true" hidden>
   <svg viewBox="0 0 24 80"><path d="M12 2 L22 77 12 71 2 77Z" fill="#ffbf45" stroke="#372110" stroke-width="2" stroke-linejoin="round"/><path fill="#fff3b6" d="M12 5V71L3.4 75Z"/></svg>
  </div>
- <div id="target" hidden><span></span><div><i></i></div><small></small></div>
+ <div id="target" hidden><span><span></span></span><div><i></i></div><small></small></div>
  <nav id="actions" aria-label="Game menus"></nav>
  <button id="provisions" data-key="KeyI" title="Travel pack · I"></button>
  <button id="gearShortcut" data-key="KeyU" aria-label="Armory · U"></button>
@@ -76,6 +77,7 @@
   </svg>
   <h1>Mudtopia</h1>
   <div class="subtitle">The Mudwater Crown</div>
+  <div id="startMode" role="group" aria-label="Journey mode"><button value="story">Story</button><button value="free">Free roam</button><small></small></div>
   <nav id="homeMenu" aria-label="Main menu">
    <button class="primary" id="play"><span>Begin Journey</span></button>
    <button id="slots"><span>Save Slots</span></button>

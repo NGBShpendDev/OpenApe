@@ -1,3 +1,4 @@
+import {surfaceLimit} from './biomes.js'
 import {transact} from './wallet.js'
 import {LineSegments,LineBasicMaterial,BufferGeometry,Float32BufferAttribute} from 'three'
 import {glow} from './scene.js'
@@ -155,7 +156,7 @@ export function createRunners({model,scene,ecology,p,floor,sites,save,hud,fx,per
  }
  function tick(t,dt,front,skip){
   let closest
-  if(!skip&&p.x<800)for(const s of wild){
+  if(!skip&&p.x<surfaceLimit)for(const s of wild){
     const d=distance(s)
     if(memo.caught[s.i]!==today(save)&&d<36&&(!closest||distance(closest)>d))closest=s
   }
@@ -164,7 +165,7 @@ export function createRunners({model,scene,ecology,p,floor,sites,save,hud,fx,per
    current=closest;stray.body.visible=false
   }
   if(current)roam(current,t,dt,front)
-  if(skip||p.x>800){if(mission)end(t)}
+  if(skip||p.x>surfaceLimit){if(mission)end(t)}
   else rescue(t,dt)
  }
  return {tick,catchRunner,get mission(){return mission}}

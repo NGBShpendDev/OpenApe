@@ -1,3 +1,5 @@
+import {readRoute,heading as compassHeading,stones,surveyed,lengthLabel,marchAt,discoveries} from './outlands.js'
+import {surfaceLimit} from './biomes.js'
 import {packPanel} from './pack.js'
 import {tiers,homeCost} from './homestead.js'
 import {roost} from './roost.js'
@@ -30,7 +32,7 @@ const supplies=[['logs','Cypress logs','Cut cypresses'],['herbs','Marsh herbs','
 const portrait=key=>key==='pearls'?icon('skills'):key==='kills'?icon('play'):'<img alt="" src="art/hud/'+key+'.png">'
 export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],persist){
  const dial=$('dial').getContext('2d')
- const map=createMinimap($('minimap'),p,enemies,sites.filter(s=>s.type==='merchant'),sites,save)
+ const map=createMinimap($('minimap'),p,enemies,sites.filter(s=>s.type==='merchant'),sites,save,persist)
  const gear=gearHud(save,equip,skills.equipment)
  let inspection
  const stock=supplies.filter(([key])=>key!=='kills'&&key!=='meals'&&key!=='pearls')
@@ -39,7 +41,15 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  $('provisions').insertAdjacentHTML('beforeend','<span id="hudMint" title="Mudmarks · I"><img src="art/hud/mudmark.webp" alt="Mudmarks"><b></b></span>')
  const mint=$('hudMint').querySelector('b')
  let lastCoins=-1
- let ceremony,current,pin
+ let ceremony,current,travel,waypoints=readRoute(save)
+ function setRoute(points){
+   waypoints=points
+   save.waypoints=points
+   persist()
+ }
+ const display=$('distance')
+ display.onclick=()=>handle('KeyM')
+ $('questMap').onclick=()=>{$('questMap').blur();handle('KeyM')}
  function toast(msg,duration=2800){
   const log=$('toast'),row=document.createElement('div')
   if(log.lastElementChild?.textContent===msg)log.lastElementChild.remove()
@@ -79,10 +89,17 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  $('overlay').querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{btn.blur();handle(btn.dataset.key)})
  $('close').onclick=()=>panel.close()
  let route
- const quest=()=>route?.()??(p.x>800?vaultGoal(save,depthIndex(p.x)):objective(save,tracking(save)))
+ const quest=()=>route?.()??(p.x>surfaceLimit?vaultGoal(save,depthIndex(p.x)):objective(save,tracking(save)))
  const story=save.story??={},arrow=$('guideArrow'),guide=$('guideToggle'),roam=$('roamToggle')
  let bearing=0
- guide.onclick=()=>{story.arrow=story.arrow===false;persist();compass(bearing);guide.blur()}
+ guide.onclick=()=>{
+   if(story.roam&&!waypoints.length&&p.x<=surfaceLimit){
+     const closest=stones.filter(a=>!surveyed(save,a)).sort((a,b)=>dist(p,a.x,a.z)-dist(p,b.x,b.z))[0]
+     if(!closest)return handle('KeyM')
+     story.arrow=true;setRoute([[closest.x,closest.z]]);toast('Marked · '+closest.name)
+   }else{story.arrow=story.arrow===false;persist()}
+   compass(bearing);guide.blur()
+ }
  roam.onclick=()=>{
    story.roam=!story.roam
    if(story.roam)story.resume=tracking(save)
@@ -95,20 +112,30 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  function compass(yaw){
   bearing=yaw
   const free=!!story.roam,enabled=story.arrow!==false
-  guide.disabled=free
-  guide.setAttribute('aria-pressed',String(enabled&&!free))
+  const inside=depthIndex(p.x)
+  if(inside<0&&waypoints.length&&dist(p,...waypoints[0])<4){
+    setRoute(waypoints.slice(1));toast(waypoints.length?'Waypoint reached · Next stop marked':'Waypoint reached')
+  }
+  const pin=inside<0&&waypoints[0],leading=Boolean(pin&&free)
+  const scout=free&&!pin&&inside<0
+  guide.disabled=free&&inside>=0
+  guide.setAttribute('aria-pressed',String(enabled&&!guide.disabled&&!scout))
   roam.setAttribute('aria-pressed',String(free))
-  guide.textContent=enabled&&!free?'Arrow on':'Arrow off'
+  guide.textContent=scout?(discoveries(save)<24?'Scout':'Atlas'):enabled&&!guide.disabled?'Arrow on':'Arrow off'
+  guide.title=scout?'Pin the nearest unsurveyed landmark':'Toggle direction arrow'
   roam.textContent=free?'Resume quest':'Free roam'
   const [title,x,z,category,heading]=quest()
-  const inside=depthIndex(p.x),town=villageAt(p.x,p.z),chapter=inside>=4?10:inside>=0?7:tracking(save)
+  const town=villageAt(p.x,p.z),chapter=inside>=4?10:inside>=0?7:tracking(save)
   $('quest').querySelector('.eyebrow').textContent=free?'Exploration':category||['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults','Ferry route','Outer islands','Island guilds'][chapter]
   $('quest').querySelector('strong').textContent=free?'Free roam':heading?heading:chapter===5?(save.story?.ending==='share'?'Keeper of the Dawn':save.story?.ending==='bind'?'Sovereign of the Sun':'King Ape of Mudtopia'):pageNames[chapter]
-  $('objective').textContent=free?'Open journal · J':title+'  ·  '+Math.round(dist(p,x,z))+' m'
-  arrow.hidden=free||!enabled||dist(p,x,z)<3
-  if(!arrow.hidden)arrow.style.transform='rotate('+(Math.atan2(x-p.x,p.z-z)-yaw)+'rad)'
-  const shore=coastAt(p.x,p.z)
-  $('region').textContent=(shore&&dist(p,...shore.camp)<27?ports[shore.i].village:shore?.name)||(inside>=0?interior(inside).name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0])
+  const region=marchAt(p.x,p.z),shore=coastAt(p.x,p.z)
+  const [gx,gz]=leading?pin:[x,z]
+  const pinText=pin?'Waypoint · '+compassHeading(pin[0]-p.x,pin[1]-p.z)+' · '+lengthLabel(dist(p,...pin))+(waypoints.length>1?'  +'+(waypoints.length-1):''):''
+  $('objective').textContent=free?(region?discoveries(save,region.points)+' / 3 surveyed in '+region.name:'High road · '+discoveries(save)+' / 24 surveyed'):title+'  ·  '+lengthLabel(dist(p,x,z))
+  arrow.hidden=scout||guide.disabled||!enabled||dist(p,gx,gz)<3
+  arrow.classList.toggle('teal',leading)
+  if(!arrow.hidden)arrow.style.transform='rotate('+(Math.atan2(gx-p.x,p.z-gz)-yaw)+'rad)'
+  $('region').textContent=region?.name||(shore&&dist(p,...shore.camp)<27?ports[shore.i].village:shore?.name)||(inside>=0?interior(inside).name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0])
   const g=dial.createLinearGradient(0,0,900,0)
   for(const [s,c] of [[0,'#fff1ce00'],[.2,'#ffeaca'],[.8,'#ffeaca'],[1,'#fff1ce00']])g.addColorStop(s,c)
   dial.clearRect(0,0,900,104);dial.fillStyle=g;dial.fillRect(0,66,900,2)
@@ -128,8 +155,9 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
    dial.strokeStyle=color;dial.lineWidth=3;dial.strokeRect(-11,-11,22,22);dial.fillStyle=color;dial.fillRect(-5,-5,10,10);dial.restore()
   }
   if(!free)mark(x,z,'#ffce75')
-  $('distance').textContent=inside>=0?'':pin?'◆  Waypoint · '+Math.round(dist(p,...pin))+' m':''
-  if(inside<0&&pin){if(dist(p,...pin)<3){pin=null;toast('Waypoint reached')}else mark(...pin,'#7efbe7')}
+  display.hidden=!pin
+  display.textContent=pin?'◆  '+pinText:''
+  if(pin)mark(...pin,'#7efbe7')
   map(yaw,free?null:x,z,pin)
  }
  function prompt(label,progress=0,k='E'){
@@ -157,8 +185,11 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   }
   if(e?.burn&&!ailment.textContent)ailment.textContent='Burning  '+Math.max(0,e.burn.until-time).toFixed(1)+'s'
   ailment.classList.toggle('ice',chilled)
-  const a=$('target');a.hidden=!e;a.classList.toggle('boss',!!(e?.boss||e?.seal))
-  if(e){a.firstChild.textContent=(e.locked?'◇  ':'')+e.name+(e.phase>1?'   ·   '+['','I','II','III'][e.phase]:'')
+  $('overlay').classList.toggle('inCombat',!!e)
+  const a=$('target');a.hidden=!e;a.classList.toggle('boss',!!(e?.boss||e?.seal||e?.captain))
+  if(e){a.firstChild.firstChild.textContent=(e.locked?'◇  ':'')+e.name+(e.phase>1?'   ·   '+['','I','II','III'][e.phase]:'')
+    const vitality=a.querySelector('output')||a.firstChild.appendChild(document.createElement('output'))
+    vitality.textContent='  '+Math.ceil(e.hp/e.max*100)+'%'
     const warning=a.querySelector('small')
     const cast=e.attack,open=e.openUntil>time
     const cracked=e.brokenUntil>time
@@ -223,7 +254,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
     timers[i].textContent=remaining>.15&&i!==0?remaining.toFixed(1):''
   })
  }
- function open(code,dragon){
+ function open(code,dragon,preview){
   const loot=code==='Loot'
   if(loot)code='KeyI'
   const local=sites.find(s=>s.type==='merchant'&&s.region&&dist(p,s.x,s.z)<s.range)?.region||0
@@ -270,7 +301,10 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   const title={KeyM:'Atlas of Mudtopia',KeyI:'Travel pack',KeyH:'Field guide'}[code]
   sheet.innerHTML='<div class="eyebrow">Mudtopia &nbsp; ✧ &nbsp; '+(save.crowned?'King Ape':'Crown seeker')+'</div><h2 id="panelTitle">'+title+'</h2>'
   if(code==='KeyM'){
-   drawAtlas(sheet,p,save,quest(),pin,pos=>pin=pos,sites)
+   drawAtlas(sheet,p,save,preview?.goal||quest(),waypoints,setRoute,sites,index=>{
+     if(!travel(index))return false
+     panel.close();return true
+   },preview&&(()=>{panel.close();preview.back()}))
   }else if(code==='KeyI'){
    const stock=supplies.map(([key,name,tip])=>'<div>'+portrait(key)+'<span>'+name+'<small>'+tip+'</small></span><b data-supply="'+key+'">'+save[key]+'</b></div>').join('')
    const mounts=beasts.map((b,i)=>{
@@ -334,5 +368,5 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
    }).join('')
    if(content!==lastPowers){powers.innerHTML=content;lastPowers=content}
  }
- return {route:fn=>route=fn,pinHome:()=>{pin=[0,32]},setPowers,open,toast,stats,reveal,prompt,target,compass,cycleGear:gear.cycle,inspectDrop:id=>inspection=id}
+ return {route:fn=>route=fn,setRoute,travel:fn=>travel=fn,pinHome:()=>setRoute([[0,32]]),setPowers,open,toast,stats,reveal,prompt,target,compass,cycleGear:gear.cycle,inspectDrop:id=>inspection=id}
 }

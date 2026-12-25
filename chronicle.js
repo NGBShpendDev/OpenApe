@@ -1,3 +1,4 @@
+import {surfaceLimit} from './biomes.js'
 import {transact} from './wallet.js'
 import {trails,witness,countMarks} from './pilgrimage.js'
 import {vaults} from './depths.js'
@@ -108,10 +109,10 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
   if(c.focus.startsWith('trail:'))return api.journeys.objective()
   if(c.focus==='echo'&&c.loss){
    const {x,z}=c.loss
-   if((x>800)!==(p.x>800))return
+   if((x>surfaceLimit)!==(p.x>surfaceLimit))return
    return ['Recover your light',x,z,'Last stand',c.loss.name]
   }
-  if(p.x>800)return
+  if(p.x>surfaceLimit)return
   if(c.focus==='first'){
    if(!c.first&&!save.seals&&!save.story?.heardSage){
     const bell=sites.find(s=>s.type==='court')
@@ -269,7 +270,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
    if(e.boss||e.seal)body='<p class="quarry">Alternate attacks, parry or dodge late to break guard. Call your dragon with L between two hits for a Twin strike.</p>'
    const yieldText=item?'Signature drop · '+item.name:low>=180?'14 Mudmarks · Elite loot':high>=180?'6–14 Mudmarks · Field & elite loot':'6 Mudmarks · Field loot'
    body+='<div class="beastFacts"><b>'+(low===high?low:low+'–'+high)+' HP</b> · '+yieldText+'</div>'
-   if(quarry&&p.x<800)body+='<p class="quarry">Nearest sighting · '+Math.round(dist(quarry))+' m</p>'
+   if(quarry&&p.x<surfaceLimit)body+='<p class="quarry">Nearest sighting · '+Math.round(dist(quarry))+' m</p>'
    const gone=!!((e.seal||e.boss)&&count(e))
    const echo=gone||e.trial
    footer=btn(e.trial?'Trial options':gone?'Challenge echo':'Track '+title.split(',')[0],'follow')
@@ -302,7 +303,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
    img=portrait(foes.find(e=>e.name===order[0]).id)
    body='<p>Hunt in order for '+gold+' Mudmarks. Finish unhurt for '+(gold+Math.ceil(gold/2))+' Mudmarks.</p><p class="quarry">Menus pause the clock. Defeat, leaving the game or switching objectives ends the contract.</p>'
    if(run)body+='<p>Active · '+routes[run.index][0]+' · '+run.step+' slain · '+minutes(run.elapsed)+'</p>'
-   footer=btn(run?'Abandon contract':'Accept contract','follow',!run&&(p.x>800||api.trials.active))
+   footer=btn(run?'Abandon contract':'Accept contract','follow',!run&&(p.x>surfaceLimit||api.trials.active))
    ops.follow=()=>{if(run){cancel();return pages(tab,index)}run={index,elapsed:0,step:0,clean:true};pin('race')}
   }else{
    title='Letters from home';tag=save.story.ending?'Epilogue':'Your story so far'

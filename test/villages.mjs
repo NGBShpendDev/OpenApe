@@ -1,3 +1,4 @@
+import {vaultCenter} from '../biomes.js'
 // Run directly with Node. Chrome gets a temporary profile. Only its copy of
 // main.js has the travel shortcuts and frame counter.
 import test from 'node:test'
@@ -82,7 +83,7 @@ test('Village rumours, four vaults, shrine locks, relic rewards and checkpoint r
     assert.ok((await state(i)).known)
     await interact('vaultDoor',i);await act(0)
     assert.ok((await state(i)).entered)
-    const x=1000+i*240
+    const x=vaultCenter(i)
     await page.keyboard.down('w');await frames(12);await page.keyboard.up('w')
     assert.ok(await page.evaluate(()=>qa.p.z<-1.15))
     if(process.env.QA_SHOTS)await page.waitForSelector('#reveal:empty')

@@ -1,4 +1,8 @@
-export const radius=780
+// Keep every interior outside both the playable circle and the streaming margin.
+export const radius=1480
+export const surfaceLimit=radius+320
+export const firstVault=surfaceLimit+400
+export const vaultCenter=i=>firstVault+i*240
 export function weights(x,z){
  const fade=Math.max(0,Math.min(1,(Math.hypot(x,z)-143)/52))
  const f=fade*fade*(3-2*fade)

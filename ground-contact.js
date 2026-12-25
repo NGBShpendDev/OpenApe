@@ -1,3 +1,4 @@
+import {surfaceLimit} from './biomes.js'
 import * as T from 'three'
 import {villageAt} from './depths.js'
 import {weights} from './biomes.js'
@@ -78,7 +79,7 @@ export function groundContact(scene,hero,surface,actors,foes){
        if(gap<plant){plant=gap;px=x;pz=z}
        if(gap<.42)mark(x,z,.49,.78,.78*(1-gap/.42),yaw)
      }
-     if(contact&&plant<.1&&px<800&&villageAt(px,pz)<0){
+     if(contact&&plant<.1&&px<surfaceLimit&&villageAt(px,pz)<0){
        const [ash,snow]=weights(px,pz)
        prints.push({x:px,z:pz,yaw,t,fade:.31+snow*.19+ash*.05})
        if(prints.length>22)prints.shift()

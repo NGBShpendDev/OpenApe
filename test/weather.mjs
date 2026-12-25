@@ -1,3 +1,4 @@
+import {vaultCenter} from '../biomes.js'
 // Run directly on a local server. A fresh profile keeps the demo slot separate.
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -52,7 +53,7 @@ test('Clock, weather, rain, village light and sheltered interiors',{
   ['golden',16.5,0,12],['front',16.5,0,12,0,.08,3.4,true],['trail',12.8,0,12,0,.42],
   ['sill',16.5,0,12,0,.035],['moon',22.75,0,9,-1.72,-.17,4.6],['forge',16.5,-172,1,-Math.PI/2],['snowtown',13,172,0,Math.PI/2],['grove',.9,0,172,Math.PI],['watch',.95,0,-172],
   ['dusk',17.8,0,9,0,-.045],['mist',5.5,0,12],['storm',20.7,0,12],['night',.9,0,9,0,-.065],
-  ['rain',9,0,11],['snow',21,172,0,Math.PI/2],['ash',21,-172,1,-Math.PI/2],['vault',21,1000,-10],['noon',13,0,12]
+  ['rain',9,0,11],['snow',21,172,0,Math.PI/2],['ash',21,-172,1,-Math.PI/2],['vault',21,vaultCenter(0),-10],['noon',13,0,12]
  ]){
    await page.evaluate(args=>checkSky.go(...args),[h*hour,...args])
    await frames()

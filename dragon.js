@@ -1,3 +1,4 @@
+import {surfaceLimit} from './biomes.js'
 import {companionFlight} from './dragon-companion.js'
 import {companionFx} from './companion-fx.js'
 import {concords,planBeats,resolveBeat} from './concord.js'
@@ -348,7 +349,7 @@ export function createDragon({enemies,handle,model,breath,echo,concordModel,conc
    // Fold the wings on a village visit, as in interiors. Mounted travel stays full size.
    const radius2=p.x*p.x+p.z*p.z
    const visiting=ride<0&&radius2>438**2&&radius2<482**2&&solids.some(a=>a.islander&&(a.x-p.x)**2+(a.z-p.z)**2<49)
-   const young=max(0,1-(grown.metres-1)/3),vault=p.x>800||root.userData.indoors||visiting
+   const young=max(0,1-(grown.metres-1)/3),vault=p.x>surfaceLimit||root.userData.indoors||visiting
    const size=vault?min(.32,grown.metres/height):grown.metres/height
    let air=0,bank=0,speed=0
    if(intro){
@@ -416,7 +417,7 @@ export function createDragon({enemies,handle,model,breath,echo,concordModel,conc
      const h=breathFrame(time-ritual.start,ritual.contact)
      if(h<.93)stream.draw(b.Breath.getWorldPosition(origin),end,h)
      else stream.hide()
-     echoes.cast(ritual,time,origin,end)
+     echoes.cast(ritual,time,origin,end,p)
    }else echoes.idle(time,point,burstAt,radius)
    trails(ritual,time,p)
    if(shot)stream.draw(b.Breath.getWorldPosition(origin),end,time-shot.start)

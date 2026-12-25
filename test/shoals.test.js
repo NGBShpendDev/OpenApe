@@ -2,11 +2,11 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {coasts,chartGoal,seaHeight,coastAt,litCount} from '../shoals.js'
-import {radius} from '../biomes.js'
+import {radius,firstVault} from '../biomes.js'
 import {finished,tracking,objective} from '../frontier.js'
 
 test('The outer roads join every camp and beacon above water, inside the surface boundary',()=>{
- assert.ok(radius>=760&&radius<800)
+ assert.ok(radius>=1480&&radius<firstVault-60)
  for(const d of coasts){
    for(const pt of [d.camp,d.trial,d.spire,d.den]){
      assert.ok(Math.hypot(...pt)<radius)
@@ -19,7 +19,7 @@ test('The outer roads join every camp and beacon above water, inside the surface
    const a=i*Math.PI/1800
    assert.ok(seaHeight(585*Math.cos(a),585*Math.sin(a))>0)
  }
- assert.equal(coastAt(1000,-40),null)
+ assert.equal(coastAt(firstVault,-40),null)
 })
 test('Free exploration can earn a mirror first and the journal can then route islands in any order',()=>{
  const save={story:{track:9,roam:true}}

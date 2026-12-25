@@ -1,3 +1,4 @@
+import {vaultCenter} from './biomes.js'
 import {coasts} from './shoals.js'
 export const portTitle='Keepers of the Coast'
 // Dialogue, jobs, vault plans and rewards share the same stable island index.
@@ -36,7 +37,7 @@ export const ports=[
  ['find','East plate','West plate'],'Watchers’ Stair','Aro, Last Horn','Fern Diadem','+2 stamina per second','stamina',2,['Leaf','Seed'],[1,1],'Before the first leaf, a seed sleeps beneath the soil.',0x5fecbf]
 ].map(([village,npc,role,vendor,scout,quest,intro,ending,job,name,warden,relic,gift,skill,bonus,wing,branches,clue,hue],i)=>{
  const d=coasts[i],{at,side}=d,first=[0,1,0,0,1,0,1,1][i]
- const cx=1960+i*240,cells=[],shrines=[]
+ const cx=vaultCenter(i+4),cells=[],shrines=[]
  for(let j=0;j<=6;j++){
    cells.push([0,-12*j])
    if(j>=4)cells.push([-12,-12*j],[12,-12*j])

@@ -1,3 +1,4 @@
+import {surfaceLimit,radius} from './biomes.js'
 // Mudtopia. Heights in metres. The same triangulated field drives water,
 // character movement, vegetation roots and the map's dry routes.
 import {crossings} from './crossing.js'
@@ -169,7 +170,7 @@ function sample(a,x,z) {
     a[k+n+1]*(u+v-1)+a[k+n]*(1-u)+a[k+1]*(1-v)
 }
 export function trailValue(x,z) { return x*x+z*z<346**2?sample(paths,x,z):max(sample(paths,x,z),seaTrail(x,z)) }
-export function height(x,z) { if(x>800)return 1.6
+export function height(x,z) { if(x>surfaceLimit)return 1.6
   const old=sample(field,x,z)
   return x*x+z*z<344**2?old:max(old,seaHeight(x,z)) }
 
@@ -209,7 +210,7 @@ function terrain(scene,tex,player,weather,low,coast,clock) {
   g.setAttribute('region',new T.BufferAttribute(sectors,4,true))
   const m=terrainMaterial(tex,player,weather,low)
   const reeds=breeze(new T.MeshLambertMaterial({map:tex.reed,side:T.DoubleSide,alphaTest:.48}),clock,player)
-  const updateBanks=banks(scene,m,coast,low,fronds(),reeds)
+  const updateBanks=banks(scene,m,coast,low,fronds(),reeds,player)
   // Share the attribute buffers but split indices for frustum culling.
   const tiles=[]
   const tile=53
@@ -323,7 +324,7 @@ function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
         #include <fog_fragment>
       }`
   }
-  const water=new Reflector(new T.PlaneGeometry(2200,2200),{shader,textureWidth:448,textureHeight:300,multisample:0})
+  const water=new Reflector(new T.PlaneGeometry(2*(radius+480),2*(radius+480)),{shader,textureWidth:448,textureHeight:300,multisample:0})
   water.rotation.x=-Math.PI/2
   water.material.fog=true
   Object.assign(water.material.uniforms,{regions:{value:tint},depths:{value:depths},eddy:{value:tex.eddy},noiseMap:{value:tex.mud},actor:player,tick:clock,sunDirection,conditions})
@@ -840,7 +841,7 @@ export async function createWorld(scene,load) {
   estuary(outdoor,tex,clock,player,low,sunDirection,conditions)
   const {solids,refresh,tree}=landscape(outdoor,models,tex,clock,player,low,star?.children[0].geometry)
   return {coast,solids,tree,update(dt,time,position){
-    outdoor.visible=position.x<=800
+    outdoor.visible=position.x<=surfaceLimit
     if(!outdoor.visible)return
     const sky=scene.userData
     conditions.value.set(sky.wetness||0,sky.night||0,sky.cloudCover||0,sky.rain||0)

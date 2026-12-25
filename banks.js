@@ -1,12 +1,30 @@
+import {radius} from './biomes.js'
 import * as T from 'three'
 import {finish} from './art/world/detail.js'
 import {seaHeight,seaTrail,coasts,bearing} from './shoals.js'
 
 // Stream an annulus of two-metre cells. The original island still has its
 // finer grid. Distant patches release their GPU buffers as the player moves.
-export function banks(parent,soil,kit,low,fronds,reeds){
+export function banks(parent,soil,kit,low,fronds,reeds,player){
  const tiles=new Map(),span=96,reach=low?225:276
  const rock=finish(new T.MeshStandardMaterial({vertexColors:true,roughness:.83}),1.4,.83)
+ // Coastal trees and crystals are instanced decoration. Cut a soft sightline
+ // from the camera to the player's shoulders without per-instance CPU tests.
+ const decorate=rock.onBeforeCompile
+ rock.customProgramCacheKey=()=>'coastal-cutaway'
+ rock.onBeforeCompile=shader=>{
+   decorate(shader)
+   shader.uniforms.shorePlayer=player
+   shader.fragmentShader='uniform vec3 shorePlayer;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+     #include <clipping_planes_fragment>
+     if(vViewPosition.z<18.0){
+       vec3 shoulder=(viewMatrix*vec4(shorePlayer+vec3(0.,1.4,0.),1.)).xyz;
+       float t=clamp(dot(-vViewPosition,shoulder)/max(dot(shoulder,shoulder),.001),0.,1.);
+       float gap=length(vViewPosition+shoulder*t);
+       float alpha=smoothstep(1.25,2.2,min(gap,length(vViewPosition)*.75));
+       if(alpha<1. && alpha<=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583)))))discard;
+     }`)
+ }
  const colors=[0xa3a2fb,0x88ccff,0x85eaff,0xffb864,0x72f6af,0xf68e43,0xc088ed,0xb4ef67]
  // Local reed clusters reuse the original marsh wind shader. Snap to
  // fixed patches so movement never causes the plants to reshuffle.
@@ -106,9 +124,11 @@ export function banks(parent,soil,kit,low,fronds,reeds){
      }
    }
    if(Math.hypot(x0,z0)<278-reach)return
-   for(let i=-9;i<9;i++)for(let j=-9;j<9;j++){
-     const x=(i+.5)*span,z=(j+.5)*span,r=x*x+z*z,key=18*i+j
-     if(r<278**2||r>840**2||(x0-x)**2+(z0-z)**2>=reach**2||tiles.has(key))continue
+   // Bound tile selection by view distance, independent of world size.
+   const ix=Math.floor(x0/span),iz=Math.floor(z0/span),count=Math.ceil(reach/span)
+   for(let i=ix-count;i<=ix+count;i++)for(let j=iz-count;j<=iz+count;j++){
+     const x=(i+.5)*span,z=(j+.5)*span,r=x*x+z*z,key=64*i+j
+     if(r<278**2||r>(radius+span)**2||(x0-x)**2+(z0-z)**2>=reach**2||tiles.has(key))continue
      const o=tile(x,z)
      detail(o,(x0-x)**2+(z0-z)**2)
      o.geometry.computeBoundingSphere()

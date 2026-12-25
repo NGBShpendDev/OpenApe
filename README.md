@@ -1,6 +1,6 @@
 # Mudtopia · The Mudwater Crown
 
-A single-player, desktop Three.js action RPG. Five mainland regions and eight outlying islands span a world 1,560 m across. The original abbey and home plot are in the central mire. Progress is stored in this browser at this origin. The game works offline once served locally.
+A single-player, desktop Three.js action RPG. Five mainland regions, eight islands and eight high road regions span a world 2,960 m across. The original abbey and home plot are in the central mire. Progress is stored in this browser at this origin. The game works offline once served locally.
 
 ![Vulkran in the Ashen Caldera](previews/borrowed-sun-west.jpg)
 
@@ -18,15 +18,15 @@ Use **Pause** or **Space** to pause and resume. Click **1×** to cycle through 2
 
 Use **Space** to pause or resume the run. Click **Stop** or press **Esc** to take control at the current location. You can restart from the pause menu whenever you like. Each start checks your current progress, including anything you did manually.
 
-![Main menu over an in-game capture of Lantern Mire](previews/mudtopia-title.jpg)
+![Main menu over an in-game capture of Lantern Mire](previews/outlands/title.jpg)
 
-Choose **Begin Journey** or **Continue** with the mouse or arrow keys and Enter. **Save Slots** lets you choose one of three independent journeys. Your original save is in slot 01. Starting in an empty slot preserves your other journeys. Use the same browser, hostname and port to see your saves.
+Select **Story** for quest guidance or **Free roam** to explore. You can switch on the quest panel during play. Choose **Begin Journey** or **Continue** with the mouse or arrow keys and Enter. **Save Slots** lets you choose one of three independent journeys. Your original save is in slot 01. Starting in an empty slot preserves your other journeys. Use the same browser, hostname and port to see your saves.
 
 Open **Settings** before playing or from the pause menu. Audio, camera speed, reduced motion and the compact HUD apply immediately. Performance graphics take effect the next time the world loads. The title uses a [HUD-free screenshot](art/lantern-mire.jpg) taken in the game with a low, offset camera. The color grade, shading and fireflies are separate CSS effects.
 
 The [loading screen](previews/mudtopia-loading.jpg) cycles through five in-game views every six seconds. Each region has two gameplay tips. The opening view changes between launches. The game starts automatically when ready. To browse at your own pace, use **← / →** while loading, then **Enter** to play. **Reduce motion** switches off panning and fades.
 
-On the [game HUD](previews/mudtopia-hud.jpg), the minimap points north. Red dots show nearby enemies, the gold diamond tracks your quest and a turquoise diamond marks your waypoint. Click the map to set a pin in the atlas. Underground, the minimap follows the rooms of the current vault. Click the supply strip to open the [travel pack](previews/mudtopia-pack.jpg).
+On the [game HUD](previews/outlands/pass.jpg), the minimap points north. Scroll over it to switch between three ranges. Red dots show nearby enemies, the gold diamond tracks your quest and a turquoise diamond marks your waypoint. Click the map to set a pin in the atlas. Underground, the minimap follows the rooms of the current vault. Click the supply strip to open the [travel pack](previews/mudtopia-pack.jpg).
 
 Click the tracked quest to open the [journal](previews/mudtopia-journal.jpg). The navigation bar switches between the journal, map, skills, dragon, pack and field guide while the world stays paused. Hover over a spell to see current damage, cost and cooldown. Use **Esc** to close a menu, cancel work, release a target or pause when free. The **Menu** button always opens pause. **Return to title** saves progress and ends the current session after confirmation.
 
@@ -130,6 +130,21 @@ The table links to Chrome gameplay captures. More views include [Tarn at the for
 
 Underground, use **M** to find the two shrine wings. Defeat each sentinel and press **E** at its shrine. When both are lit, follow the central hall through the raised gate, defeat the warden and claim the relic. Shrine progress and collected relics persist across visits.
 
+## The high road
+
+Continue outwards past any island beacon. Eight paths connect to a circuit that runs through Moonwake, Hoarfrost Vale, Pearl Banks, Ochre Downs, Briar Basin, Cinder Steps, Hushwater and Hartwood. No quest unlock is required.
+
+![The atlas and its eight new regions](previews/outlands/atlas.jpg)
+
+- **Scout** in free roam points to the nearest unsurveyed landmark when you have no waypoint. Use **E** to survey an orrery, pass or lantern for 25 Mudmarks. Find all three in a region for two wards.
+- **M → Travel** lists unlocked bell passages, coastal camps and orreries. Confirm a destination to set your return point. Land, dismount and leave combat first.
+- **M → Landmarks / Places** lets you search by name. Drag to pan, use the wheel to zoom, or focus the map and use arrows, plus and minus. Click to mark a stop. Use **Add stop** or **Shift + click** to plan a [five-stop route](previews/outlands/route.jpg). Lines show direct bearings. Use the terrain to choose a dry path. Arrival advances the route. Select a stop to centre it or use × to remove it.
+- **Esc** shows survey progress, with a shortcut to the atlas. **H** searches controls and tips. Settings can disable automatic HUD decluttering in combat.
+
+The three shared [waystones](previews/outlands/waystones.jpg) are built with `blender -b --factory-startup -P blender/outlands/build.py`. After changing terrain, run `node tools/bake-atlas.mjs` with the server and Puppeteer set up. Only opening the atlas loads its relief image. The minimap samples a local patch of terrain.
+
+Run `node test/outlands.mjs` and `FULL=1 node test/outlands.mjs` to check both modes. The isolated test walks through the old boundary, uses travel shortcuts between sites, surveys all 24, checks route editing, tests combat restrictions and reloads a save.
+
 ## Keepers of the Coast
 
 Open **J → Keepers of the Coast** to [choose a village](previews/island-journal.jpg). Follow an errand or mark its dungeon directly. Each island's coastal log unlocks a return trip. Villagers offer discounts after an errand. The halls remain open during free roam and seals stay lit if you leave.
@@ -169,7 +184,7 @@ See the [Blender preview](previews/court-blender.png) and [rebuild instructions]
 
 [Watch the arena preview](previews/borrowed-sun.mp4) · 18 seconds of silent in-engine footage with staged travel between encounters.
 
-Press **J** to choose a chapter. **M** opens the terrain atlas. Click to set a compass pin, then zoom to that pin or clear it to zoom to your position. Follow the four roads out of the mire. Speak to a keeper with **E** to open a bell passage. Travel from the journal while on foot outside combat. Travel also changes your return point.
+Press **J** to choose a chapter. **Show on map** previews its destination. Select **Journal** there to return without changing quests. **M** opens the terrain atlas. Follow the four roads out of the mire. Speak to a keeper with **E** to open a bell passage. Travel from the journal while on foot outside combat. Travel also changes your return point.
 
 | Destination | Story | Guardian |
 | --- | --- | --- |
