@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {threshold} from '../talents.js'
 
 test('Spellbook, reactions, empowered Stormcall and delayed Starfall', {
   timeout:90000,skip:process.env.NODE_TEST_CONTEXT?'Run directly with node test/magic.mjs':false
@@ -27,7 +28,7 @@ test('Spellbook, reactions, empowered Stormcall and delayed Starfall', {
       const dummy=enemies.find(e=>e.seal===1)
       window.qa={
         train(){
-          skills.award('magic',6000)
+          skills.award('magic',${threshold(21)})
           skills.toggle()
           for(const id of [0,1,2,3,4,5]){
             document.querySelector('[data-knot="'+id+'"]').click()
@@ -89,25 +90,25 @@ test('Spellbook, reactions, empowered Stormcall and delayed Starfall', {
     await capture('bolt')
     const marked=await step(320)
     assert.deepEqual(marked.learned,[0,1,2,3,4,5])
-    assert.equal(marked.hp,2942)
+    assert.equal(marked.hp,2948)
     assert.ok(marked.mark>4.5)
     assert.match(marked.label,/Marked/)
     await capture('mark')
     await step(200,2)
     await capture('fire')
     const burst=await step(440)
-    assert.equal(burst.hp,2714)
+    assert.equal(burst.hp,2743)
     assert.equal(burst.combo,3)
     assert.ok(burst.fire>0&&burst.fire<1.1)
     await capture('detonate')
     const storm=await step(380,5)
-    assert.equal(storm.hp,2415)
+    assert.equal(storm.hp,2474)
     assert.equal(storm.combo,0)
     assert.ok(storm.pending)
     await capture('storm')
     await step(380)
     await capture('star')
-    assert.equal((await step(300)).hp,2331)
+    assert.equal((await step(300)).hp,2398)
     const drain=await step(500,3)
     assert.equal(drain.health,74)
     assert.ok(Math.abs(drain.mana-(100-65*.75-22.5+10+9*2.61))<3)
@@ -119,7 +120,7 @@ test('Spellbook, reactions, empowered Stormcall and delayed Starfall', {
     assert.match(frozen.label,/Shatter/)
     await capture('freeze')
     const shatter=await step(660,2)
-    assert.equal(shatter.hp,frozen.hp-304)
+    assert.equal(shatter.hp,frozen.hp-274)
     assert.equal(shatter.frozen,false)
     await capture('shatter')
     const expired=await step(3900)

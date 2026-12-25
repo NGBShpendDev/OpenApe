@@ -8,7 +8,7 @@ import {routes,windowSeconds} from './combat-links.js'
 import {bookNav} from './ui.js'
 import {magicTraits,spellbook,spellNotes} from './magic.js'
 import {createEquipment} from './equipment.js'
-import {bonuses,branches,parents,progression,skillNames as names,talentCount} from './talents.js'
+import {talentBonus,branches,parents,progression,skillNames as names,talentCount} from './talents.js'
 const arts = {
   dragon: ['breath damage','bond growth','Petting restores 12 health.', 'Kindred', 'Hot Breath', 'Fang', 'Affinity', 'Comfort', 'Skyfire'],
   magic: ['spell damage', 'cast speed', 'Spells cost 25% less mana.', 'Spark', 'Witchfire', 'Spellstorm', 'Quickdraw', 'Still Mind', 'Starfall'],
@@ -110,7 +110,7 @@ export function createSkills(save, onChange) {
       else if(i===8)text=branches[k][4]
       else if(i===9)text='+50% '+title(k)+' XP from every activity.'
       else{
-        text=i===3?(magic?'':'+30% '+a[1]+' and +25% '+title(k)+' XP.'):i===4?a[2]:'+'+Math.round(bonuses[i]*100)+'% '+a[0]+'.'
+        text=i===3?(magic?'':'+30% '+a[1]+' and +25% '+title(k)+' XP.'):i===4?a[2]:'+'+Math.round(talentBonus(k,i)*100)+'% '+a[0]+'.'
         if(magic)text+=' '+magicTraits[i]
       }
       return [a[i+3],symbol,text]

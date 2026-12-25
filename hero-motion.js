@@ -1,6 +1,6 @@
 import {Euler,MathUtils,Quaternion,Vector3} from 'three'
 import {concordPose} from './concord-motion.js'
-import {combatPose} from './technique-motion.js'
+import {combatPose,carryMotion} from './technique-motion.js'
 import {shoulderRig} from './art/hero/shoulders.js'
 import {traversalPose,handContacts,releaseBlend} from './parkour-pose.js'
 import {saddleMotion,saddleHands} from './saddle-motion.js'
@@ -113,7 +113,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
   const armChain=['pelvis','spine_01','spine_03','spine_05','upperarm_r','lowerarm_r','hand_r']
   const pelvis=rig.bones.pelvis,base=pelvis.position.clone()
   const sides=['l','r']
-  const fightingPose=combatPose()
+  const fightingPose=combatPose(),castingMotion=carryMotion()
   const plant=handContacts(rig),release=releaseBlend(rig)
   const riding=saddleMotion(),hold=saddleHands(rig,root)
   let stow=0,returnStaff=0
@@ -177,6 +177,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     // the projectile samples the new hand position.
     if(cast>lastCast+.12){
       interrupted=lastCast>0 ? previousSpell : null
+      if(interrupted)castingMotion.capture()
       if(state.spell===1){
         arc=t-lastBolt<.88 ? (arc+1)%3 : 0
         lastBolt=t
@@ -186,7 +187,9 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     if(interrupted&&age<releaseTime){
       const mix=smoothstep(age,0,releaseTime)
       for(const key in spell)spell[key]=lerp(interrupted[key],spell[key],mix)
+      for(const key of ['guide','spiral','bank','recoil'])spell[key]+=castingMotion.offset(key,age,releaseTime)
     }
+    if(cast)castingMotion.sample(previousSpell,spell,dt)
     previousSpell=spell
     lastCast=cast
     const evade=state.ride ? 0 : pulse(1-dodge,0,.24,.76,1)

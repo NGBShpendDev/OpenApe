@@ -1,9 +1,10 @@
+import {ultimateWakes,wakeMaterial} from './ultimate-wakes.js'
 import {strikeFlow} from './strike-flow.js'
 import {comboMaterial,createFinishers} from './combo-fx.js'
 import {weaponTrail} from './weapon-trail.js'
 import * as T from 'three'
 import {height} from './world.js'
-import {glow} from './scene.js'
+import {glow,load} from './scene.js'
 import {strikeFx} from './strikefx.js'
 import {spells} from './magic.js'
 import {tint} from './styles.js'
@@ -110,7 +111,8 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      cached.material.opacity=0
      return cached
    }
-   const material=g.userData.combo||g.userData.flow?comboMaterial(color,impacts.atlas):
+   const material=g.userData.wake?wakeMaterial(color,impacts.atlas):
+     g.userData.combo||g.userData.flow?comboMaterial(color,impacts.atlas):
      g===short||g===wide?edgeMaterial(color,impacts.atlas):
      new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,vertexColors:!!g.attributes.color,side:T.DoubleSide})
    material.forceSinglePass=true
@@ -216,7 +218,9 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      q.scale.setScalar((i===3?.36:.26)*fade(u))
    })
  }
- const flow=strikeFlow(flowForms,p,batch,low,reduced)
+ // Stream the optional final beat without holding up entry to the world.
+ const wakes=ultimateWakes(load('ultimate-wakes'),batch,low,reduced)
+ const flow=strikeFlow(flowForms,p,batch,low,reduced,wakes)
  const finishLink=createFinishers(comboForms,p,batch,low,reduced)
  function spires(at,c,r,scale,dir){
    const origin=at.clone()

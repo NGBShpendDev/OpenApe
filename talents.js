@@ -22,6 +22,10 @@ export function levelForXP(xp){
  return l
 }
 export const bonuses=[.1,.15,.15,0,0,.2,.15,0,0,0]
+// Magic's first branch also gains cooldown refunds, faster casts and Starfall.
+// Keep those payoffs intact and budget the passive spell damage separately.
+const spellBonuses=[.08,.10,.10,0,0,.12]
+export const talentBonus=(key,i)=>(key==='magic'?spellBonuses[i]:undefined)??bonuses[i]??0
 
 export function progression(save,onChange){
  const data=save.skills??={}
@@ -57,7 +61,7 @@ export function progression(save,onChange){
    onChange()
    return level(k)-before
  }
- const strength=k=>1+(level(k)-1)*.02+(k==='vitality'&&has(k,10)||k==='taming'&&has(k,18)?.15:0)+data[k].learned.reduce((v,i)=>v+(bonuses[i]??0),0)
+ const strength=k=>1+(level(k)-1)*.02+(k==='vitality'&&has(k,10)||k==='taming'&&has(k,18)?.15:0)+data[k].learned.reduce((v,i)=>v+talentBonus(k,i),0)
  const speed=k=>1+(has(k,3)?.3:0)+(has(k,7)?.2:0)+(trade(k)&&has(k,10)?.15:0)
  return {equip:(k,i)=>(k==='dragon'||k==='magic')&&equipUltimate(data[k],i,onChange),data,level,reward,progress,has,points,available,learn,award,strength,speed}
 }

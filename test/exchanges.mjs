@@ -3,6 +3,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {threshold} from '../talents.js'
+import {milestones} from '../styles.js'
 
 test('Combat timing, sustained damage, enemy reactions and telegraphs',{
  timeout:120000,skip:process.env.NODE_TEST_CONTEXT?'Run directly with node test/exchanges.mjs':false
@@ -30,9 +32,10 @@ test('Combat timing, sustained damage, enemy reactions and telegraphs',{
        e.hp=e.max=30000;e.cd=100;e.stunned=t+60
        cool.fill(0);hp=80;quiet=100;mana=stamina=100
        save.skills.magic.learned=trained?[0,1,2,3,4,5]:[]
-       save.skills.magic.xp=trained?6000:0
+       // Six talent points in every school. Use the level 7 threshold for each track.
+       save.skills.magic.xp=trained?${threshold(7)}:0
        for(const data of Object.values(book.data)){
-         data.xp=trained?660:0
+         data.xp=trained?${milestones[6]}:0
          data.learned=trained?[0,1,2,3,4,5]:[]
        }
        yaw=-Math.PI/6
@@ -162,7 +165,7 @@ test('Combat timing, sustained damage, enemy reactions and telegraphs',{
        scores.push(r.harm)
      }
      // Wide enough for frame rounding, narrow enough to catch a runaway
-     // rotation. Compare fresh saves and fully trained characters separately.
+     // rotation. Compare fresh saves and six-talent builds separately.
      assert.ok(Math.max(...scores)/Math.min(...scores)<(trained?1.25:1.4))
    }
    const cases=[
@@ -173,7 +176,7 @@ test('Combat timing, sustained damage, enemy reactions and telegraphs',{
      ['magic',[[0,1],[.16,2],[.4,3],[.68,5]],[1,2,3,5]]
    ]
    const damage={staff:[35,22,22,92],elements:[21,36,122],warden:[138],sky:[31,36,39,110],magic:[29,114,43,149]}
-   for(const fps of [30,60]){
+   for(const fps of [30,60,120]){
      for(const [id,events,expected] of cases){
        const r=await page.evaluate((...args)=>exchange.chain(...args),id,events,fps)
        console.log(fps,id,r)

@@ -6,7 +6,7 @@ const ease=u=>1-(1-u)**3
 const flare=u=>.32+.68*sin(PI*u)**.58
 const spellForms=['bolt','fire','drain','ice','storm']
 
-export function strikeFlow(model,p,batch,low,reduced){
+export function strikeFlow(model,p,batch,low,reduced,wakes){
  const parts={}
  model.traverse(o=>{
    if(!o.isMesh||o.name==='Splinter')return
@@ -99,6 +99,7 @@ export function strikeFlow(model,p,batch,low,reduced){
  function technique(a,victims,c){
    const at=contact(a,victims)
    if(!at)return
+   if(a.m.ultimate&&wakes(a,at,c))return
    const {dir,m,beat,chain}=a
    release(at,atan2(dir.x,dir.z),m.form,c,(chain+beat)%2?-1:1,beat,m.ultimate,m.variant)
  }

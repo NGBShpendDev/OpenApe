@@ -18,7 +18,16 @@ export function techniqueProfile(a,bonus){
  const {form}=a.m,last=a.beat===a.beats.length-1
  const side=['cut','cross','spin','wheel','glide','wing','gale'].includes(form)?
    (a.beat+a.chain)%2?-1:1:0
- return strikeProfile(form,last&&(a.m.ultimate||bonus),side)
+ const profile=strikeProfile(form,last&&(a.m.ultimate||bonus),side)
+ // Read the delivered beat, not just the action's name. A Quake Bell
+ // downswing and a Reed Cyclone sweep share the same damage form.
+ if(form==='wheel'&&last&&a.m.variant!==18){profile.slam=true;profile.side=0}
+ if(form==='volcano'){
+   profile.slam=a.m.variant===18||!a.m.variant&&!a.beat
+   if(!profile.slam)profile.lift=last?.42:.25
+ }
+ if(form==='orrery'&&a.m.variant===19)profile.slam=true
+ return profile
 }
 
 // Stability decays between exchanges. Never cancel a guardian's telegraph,
@@ -45,9 +54,16 @@ function rigFor(e){
  pivot.name='Recoil'
  for(const child of [...e.o.children])if(child!==e.mark)pivot.add(child)
  e.o.add(pivot)
- for(const [names,amount] of [[['Spine','spine','neck0'],.46],[['Spine02','Spine2','neck1'],.33],[['Head','head','neck2'],.31]]){
+ // Delays are in simulation seconds. Include the ape and long-neck rigs.
+ for(const [names,amount,delay] of [
+   [['Spine','spine','spine_01','neck0','body'],.36,0],
+   [['Spine01','spine_03','neck1'],.17,.007],
+   [['Spine02','Spine2','spine_05','neck2'],.26,.013],
+   [['neck','neck_01'],.09,.019],
+   [['Head','head'],.33,.024]
+ ]){
    const bone=names.map(n=>pivot.getObjectByName(n)).find(o=>o?.isBone)
-   if(bone)joints.push({bone,amount,base:bone.quaternion.clone()})
+   if(bone)joints.push({bone,amount,delay,base:bone.quaternion.clone(),bend:V(),prior:V()})
  }
  return {pivot,joints,applied:false}
 }
@@ -60,45 +76,69 @@ const rotation=new T.Quaternion(),local=new T.Quaternion(),axis=V()
 function pose(e,s){
  const {pivot,joints}=s.rig
  const {hit,age}=s, u=age/s.duration
- // At contact, hips yield first and the head follows a fraction later.
- const load=smoothstep(age,0,hit.slam?.057:.038)
+ const {lean,loadTime,turn}=s.response
+ const load=smoothstep(age,0,loadTime)
  const force=s.strength*load*(1-smoothstep(u,.18,1))
  const recoil=force*(1-1.33*smoothstep(u,.22,.77))
- const twist=hit.side*.19*recoil
- const lean=hit.slam?-.23:.16
+ const twist=turn*recoil
  const yaw=e.o.rotation.y
  const x=s.dx*cos(yaw)-s.dz*sin(yaw),z=s.dz*cos(yaw)+s.dx*sin(yaw)
- const hop=s.lift*4*u*(1-u)
+ // Solve the fall from the current height. Another strike inherits
+ // vertical speed without resetting the victim to the floor.
+ const air=min(age,s.flight)
+ const hop=age<s.flight?max(0,s.height+air*(s.vy-.5*s.gravity*air)):0
+ s.velocity=age<s.flight?s.vy-s.gravity*air:0
+ // Fold through the torso when a launch lands. Keep the planted pivot at
+ // ground level and scale the catch by the actual downward speed.
+ const land=age-s.flight
+ const catchBend=s.catchAngle*smoothstep(land,0,.036)*(1-smoothstep(land,.036,.15))
  const carry=s.previous?1-smoothstep(age,0,.082):0
- const offset=min(.28,e.h*.09)*force
+ const offset=min(.28,e.h*.09)*force*s.response.push
  pivot.position.set(x*offset,hop-(hit.slam?.034*force*e.h:0),z*offset)
- pivot.rotation.set(z*lean*recoil,twist,-x*lean*recoil,'YXZ')
+ const pitch=lean*recoil-catchBend
+ pivot.rotation.set(z*pitch,twist,-x*pitch,'YXZ')
  if(carry){
-   pivot.position.lerp(s.previous.position,carry)
+   pivot.position.x=T.MathUtils.lerp(pivot.position.x,s.previous.position.x,carry)
+   pivot.position.z=T.MathUtils.lerp(pivot.position.z,s.previous.position.z,carry)
+   pivot.position.y+=min(0,s.previous.position.y)*carry
    pivot.quaternion.slerp(s.previous.rotation,carry)
  }
  if(!joints.length)return
  // Convert the world-space blow into each joint's parent frame. Imported
  // skins have different bind axes, so a fixed local Euler offset won't work.
- axis.set(s.dz*lean,hit.side*.29,-s.dx*lean)
- // Carry the outgoing torso deflection in world space through rapid
- // reversals. Never accumulate offsets on top of the sampled clip.
- const lag=smoothstep(age,.009,.055)
- axis.multiplyScalar(recoil*lag)
- if(carry)axis.lerp(s.previous.bend,carry)
- s.bend.copy(axis)
- const magnitude=axis.length()
- if(!magnitude)return
- axis.normalize()
  for(const j of joints){
-   const {bone,base,amount}=j
+   const {bone,base,amount,delay,bend,prior}=j
    base.copy(bone.quaternion)
+   const elapsed=max(0,age-delay)
+   const travel=elapsed/(s.duration-delay)
+   const drive=smoothstep(elapsed,0,loadTime)*(1-smoothstep(travel,.16,1))
+   const spring=1-1.42*smoothstep(travel,.24,.78)
+   bend.set(s.dz*lean,turn*1.5,-s.dx*lean).multiplyScalar(s.strength*drive*spring)
+   bend.x-=s.dz*catchBend
+   bend.z+=s.dx*catchBend
+   if(carry)bend.lerp(prior,carry)
+   const magnitude=bend.length()
+   if(!magnitude)continue
+   axis.copy(bend).divideScalar(magnitude)
    bone.parent.getWorldQuaternion(local).invert()
    rotation.setFromAxisAngle(axis,magnitude*amount)
    rotation.premultiply(local).multiply(local.invert())
    bone.quaternion.premultiply(rotation)
  }
  s.rig.applied=true
+}
+
+// Visual response is independent of the stagger and damage budgets.
+function response(h){
+ const side=h.side*.19
+ if(h.slam)return {lean:-.23,loadTime:.057,turn:side,push:.76}
+ if(h.form==='drain'||h.form==='orrery')return {lean:-.17,loadTime:.073,turn:-.105,push:-.64}
+ if(h.form==='bash'||h.form==='toll'||h.form==='dome'||h.form==='return')
+   return {lean:.21,loadTime:.048,turn:-.054,push:1.24}
+ if(h.lift)return {lean:.24,loadTime:.046,turn:side,push:.78}
+ if(h.form==='storm'||h.form==='fork')return {lean:.13,loadTime:.023,turn:.16,push:.52}
+ if(h.form==='thrust'||h.form==='bolt')return {lean:.2,loadTime:.031,turn:.052,push:1.04}
+ return {lean:.16,loadTime:.038,turn:side,push:1}
 }
 
 export function createReactions(scene,combat,origin,reduced,feedback,chip){
@@ -139,11 +179,19 @@ export function createReactions(scene,combat,origin,reduced,feedback,chip){
    const rig=rigs.get(e)||rigFor(e)
    rigs.set(e,rig)
    const prev=active.get(e)
-   const previous=prev?{position:rig.pivot.position.clone(),rotation:rig.pivot.quaternion.clone(),bend:prev.bend}:null
-   const startHeight=max(0,previous?.position.y||0)
-   const lift=braced||e.h>4||h.slam||reduced()?0:max(0,h.lift*.72-startHeight*.42)
-   const duration=lift>.3?.55:.24+.22*weight
-   active.set(e,{rig,age:0,hit:h,strength,previous,bend:V(),dx:x+swing*z,dz:z-swing*x,lift,duration})
+   const previous=prev?{position:rig.pivot.position.clone(),rotation:rig.pivot.quaternion.clone()}:null
+   if(prev)for(const j of rig.joints)j.prior.copy(j.bend)
+   const height=max(0,previous?.position.y||0)
+   const canLift=!braced&&e.h<=4&&!reduced()&&!h.slam
+   const gravity=h.slam?42:20
+   const speed=canLift?Math.sqrt(2*gravity*max(0,.72*h.lift-height*.65)):0
+   const inherited=height?prev.velocity:0
+   const vy=h.slam&&height?min(-3.6,inherited):speed?max(speed,inherited*.67):inherited
+   const flight=(vy+Math.sqrt(vy*vy+2*gravity*height))/gravity
+   const catchAngle=flight&&!reduced()?min(.105,(gravity*flight-vy)*.014):0
+   const duration=max(.24+.22*weight,flight+.15)
+   active.set(e,{rig,age:0,hit:h,strength,previous,response:response(h),dx:x+swing*z,dz:z-swing*x,
+     height,vy,velocity:vy,gravity,flight,catchAngle,duration})
    e.flash=max(e.flash||0,.085+weight*.105)
    if(len<36){
      const pos=e.pos.clone().add(V(-x,0,-z).multiplyScalar(min(.95,.2*e.h)))

@@ -70,7 +70,10 @@ test('Five fighting styles, 25 regular moves, 15 ultimate animations and transie
          const a=fighting.action
          if(!a?.m.ultimate||(a.m.variant||null)!==variant)throw Error('Wrong selection '+id)
          testSteps(Math.ceil((a.beats.at(-1)+.13)/.025))
-         if(!flows().length)throw Error('Missing contact '+a.m.name)
+         const wake=flows().filter(o=>o.geometry.userData.wake)
+         if(wake.length!==1)throw Error('Expected one final impact for '+a.m.name)
+         const expected={staff:'Burr',magic:'Meridian',sky:'Remige',elements:variant===19?'Thermal':'Fissure',warden:'Sanctum'}
+         if(wake[0].geometry.userData.wake!==expected[id])throw Error('Wrong final impact for '+a.m.name)
          const particles=scene.getObjectByName('Elemental impacts')
          if(!particles.visible||!particles.count)throw Error('Missing impact for '+a.m.name)
          if(variant&&id!=='elements'&&!batches().some(o=>strikeParts.has(o.geometry)))
@@ -92,7 +95,20 @@ test('Five fighting styles, 25 regular moves, 15 ultimate animations and transie
          return {name:a.m.name,harm:e.max-e.hp,forms:batches().length,
            calls:renderer.info.render.calls,ms:times.sort((a,b)=>a-b)[1]}
        },
-       settle(){testSteps(108);return [batches().length,!!fighting.action,falling]},
+       aftermath(){
+         testSteps(7)
+         testDraw=true
+         frame(last+16)
+         return flows().some(o=>o.geometry.userData.wake&&o.instanceMatrix.array.every(Number.isFinite))
+       },
+       settle(){
+         testSteps(108)
+         // Caldera produces fresh burn puffs for four seconds. Require its
+         // weapon meshes to be gone first, then check the last ember too.
+         if(flows().length)throw Error('Strike mesh survived recovery')
+         if(targetDummy.burn)testSteps(84)
+         return [batches().length,!!fighting.action,falling]
+       },
        crowd(){
          const mesh=scene.getObjectByName('Elemental impacts')
          for(let i=0;i<50;i++)spellFx.impacts.burst(i%2?'fire':'ice',p,5)
@@ -126,6 +142,8 @@ test('Five fighting styles, 25 regular moves, 15 ultimate animations and transie
        assert(r.harm>0)
        if(v)assert(r.forms>0)
        if(process.env.QA_SHOTS)await page.screenshot({path:join(process.env.QA_SHOTS,id+'-'+(v||0)+'.jpg'),quality:92})
+       assert(await page.evaluate(()=>strikes.aftermath()),r.name+' ended before follow-through')
+       if(process.env.QA_SHOTS)await page.screenshot({path:join(process.env.QA_SHOTS,id+'-'+(v||0)+'-late.jpg'),quality:92})
        assert.deepEqual(await page.evaluate(()=>strikes.settle()),[0,false,false])
      }
    }

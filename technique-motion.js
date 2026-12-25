@@ -498,8 +498,30 @@ const guards={
  warden:{twist:-.32,roll:-.72,sink:.068,left:-.7,right:-.45},
  sky:{lean:.17,bank:-.13,pitch:-.72,roll:-.43,open:.48,sink:.045}
 }
+// Carry the outgoing angular velocity into the next windup. The Hermite
+// tangent fades to zero with zero slope, leaving the contact pose exact.
+// Clamp the extrapolation after a frame hitch or an interrupted spin.
+export function carryMotion(){
+ const speed={},tangent={}
+ function capture(){
+   for(const key in speed)tangent[key]=speed[key]
+ }
+ function sample(previous,current,elapsed){
+   if(!previous||elapsed<=0)return
+   for(const key in current){
+     const delta=current[key]-previous[key]
+     const angle=key==='turn'||key==='flip'?Math.atan2(sin(delta),Math.cos(delta)):delta
+     speed[key]=MathUtils.clamp(angle/elapsed,-9,9)
+   }
+ }
+ function offset(key,time,duration){
+   if(time>=duration)return 0
+   return (tangent[key]||0)*time*(1-time/duration)**2
+ }
+ return {capture,sample,offset}
+}
 export function combatPose(){
- const stance={...rest}
+ const stance={...rest},carry=carryMotion()
  let last=null,previous=null,from=null,time=0,duration=0
  return (state,dt)=>{
    const relaxed=state.technique||state.dodge||state.cast||state.parry||state.work||state.parkour||
@@ -508,6 +530,7 @@ export function combatPose(){
    const a=state.technique
    if(last!==a&&previous&&(last||from&&a)){
      from=previous
+     carry.capture()
      time=0
      duration=a?Math.min(.135,a.m.contact*.82):.095
    }
@@ -532,9 +555,15 @@ export function combatPose(){
        let value=from[k]
        if(k==='turn'||k==='flip')value=Math.atan2(sin(value),Math.cos(value))
        out[k]=MathUtils.lerp(value,out[k],alpha)
+       // Preserve the foot solve and the exact displacement of planted hips.
+       // Keep some follow-through when a combo ends in guard. Cancel the
+       // extra travel during a dodge, parry or other immediate interruption.
+       if((a||!relaxed)&&(k==='right'||k==='left'||k==='pitch'||k==='roll'||k==='lean'||k==='bank'||k==='twist'||k==='open'))
+         out[k]+=carry.offset(k,time,duration)*(a?1:.55)
      }
      if(time>=duration)from=null
    }
+   carry.sample(previous,out,dt)
    previous=out
    return out
  }
