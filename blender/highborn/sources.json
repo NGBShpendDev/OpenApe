@@ -1,0 +1,50 @@
+[
+  {
+    "species": "owl",
+    "file": "meshy-5b3caaf1.glb",
+    "meshy": "01a2af77-3a2c-7166-b16a-e6355b3caaf1",
+    "higgsfield": "5a929cad-870d-49ff-9d3e-634b4a6095e5"
+  },
+  {
+    "species": "fox",
+    "file": "meshy-b23d7791.glb",
+    "meshy": "01a2af77-a2e2-7261-a458-5587b23d7791",
+    "higgsfield": "0dd79498-0d05-43fe-b6f5-a71802061ce0"
+  },
+  {
+    "species": "kraken",
+    "file": "meshy-7a6f4a3c.glb",
+    "meshy": "01a2af77-51cc-7583-8656-075b7a6f4a3c",
+    "higgsfield": "aa186325-2e0a-49e5-80ad-b9e223511e31"
+  },
+  {
+    "species": "scarab",
+    "file": "meshy-49c3c561.glb",
+    "meshy": "01a2af77-739d-72e2-8d8c-b83c49c3c561",
+    "higgsfield": "ecd0f7dc-ad57-478b-9436-19247823309b"
+  },
+  {
+    "species": "grove",
+    "file": "meshy-539e5d65.glb",
+    "meshy": "01a2af77-6210-752b-9920-8371539e5d65",
+    "higgsfield": "5f05dfb0-f3c5-44da-94cb-3e3a3ad360a0"
+  },
+  {
+    "species": "bat",
+    "file": "meshy-f9a8a58a.glb",
+    "meshy": "01a2af77-89cf-74f9-9830-679af9a8a58a",
+    "higgsfield": "c0f85063-b6d4-4cbb-97b3-5982387ce3c5"
+  },
+  {
+    "species": "otter",
+    "file": "meshy-e6a438f8.glb",
+    "meshy": "01a2af77-0e83-71dc-a52d-e4d5e6a438f8",
+    "higgsfield": "7b354d81-fd31-42c8-a80b-3b310d1fa1fa"
+  },
+  {
+    "species": "raven",
+    "file": "meshy-10c89374.glb",
+    "meshy": "01a2af77-221a-74ea-887f-04b110c89374",
+    "higgsfield": "3750d2e5-fc73-4c2b-b5ec-558c6f8037df"
+  }
+]

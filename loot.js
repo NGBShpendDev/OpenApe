@@ -49,8 +49,9 @@ export function createLoot(scene,p,equipment,fx,hud,persist,handle,floor){
   let model,shown=0
   load('armory/loot').then(root=>model=root).catch(()=>{model=new T.Group()})
   function spawn(e){
-    const {coins,drops}=equipment.spoils(e)
-    equipment.rewards.kill(e,drops.length>1)
+    const {coins,drops,boss,bonus}=equipment.spoils(e)
+    equipment.rewards.kill(e,boss)
+    if(bonus)hud.toast('Hunt complete · Bonus gear dropped')
     // Resolve simultaneous pickups in signature-first order.
     for(let i=drops.length-1;i>=0;i--){
       const origin=e.pos.clone()

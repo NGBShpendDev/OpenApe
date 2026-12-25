@@ -12,7 +12,7 @@
 #saga article p:first-of-type{font:21px/1.52 Georgia,serif;color:#f6e8cf}
 #saga p{color:#cbd8d0;margin:10px 0 18px}
 #saga .chapters{display:grid;grid-template-columns:31% 1fr;border-block:1px solid #c0a67550;min-height:312px}
-#saga .chapters nav{display:grid;grid-template-rows:repeat(11,1fr);border-right:1px solid #c0a67550;margin-right:15px}
+#saga .chapters nav{display:grid;grid-auto-rows:1fr;border-right:1px solid #c0a67550;margin-right:15px}
 #saga .chapters nav button{background:none;border:none;text-align:left;display:flex;align-items:center;gap:10px;color:#c5d6cf;padding:11px 9px;font:600 14px/1.35 Cinzel}
 #saga .chapters nav button[aria-pressed=true],#saga .chapters nav button:hover{background:linear-gradient(90deg,#aa9e672b,transparent);color:var(--gold)}
 #saga nav b{color:var(--gold);min-width:14px;text-align:center}
@@ -86,7 +86,7 @@
 @media(max-width:820px){.questControls button{font-size:11px;padding:6px}.questControls{flex-wrap:wrap}}
 
 .portRelic{width:70px;height:70px;float:left;margin:-6px 14px 0 0}
-.portCollection{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
-.portCollection>div{display:flex;align-items:center;background:#130f0a5c;padding:6px;color:#efd49e}
-.portCollection img{width:54px;height:54px;margin-right:6px}
-.portCollection small{display:block;color:#c6cabb}
+:is(.portCollection,.charmCollection){display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+:is(.portCollection,.charmCollection)>div{display:flex;align-items:center;background:#130f0a5c;padding:6px;color:#efd49e}
+:is(.portCollection,.charmCollection) img{width:54px;height:54px;margin-right:6px}
+:is(.portCollection,.charmCollection) small{display:block;color:#c6cabb}

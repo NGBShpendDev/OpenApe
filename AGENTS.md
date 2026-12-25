@@ -1,5 +1,9 @@
 # OpenApe and Mudtopia
 
+## Video approval
+
+Ask the user and wait for their approval before making a video or spending credits on video production. Use still screenshots and movement tests for routine game checks.
+
 ## Art direction and Blender
 
 Use Blender for 3D work where it improves the final game. Inspect the existing source and a gameplay frame first. Match the established stylized shapes, scale, materials and lighting. Judge the result from the player's camera as well as up close.

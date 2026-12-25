@@ -4,7 +4,7 @@ Run with -- /tmp/flow.png to render the light masks. Local X follows travel,
 """
 from pathlib import Path
 from math import sin,cos,pi,tau
-import sys
+import sys,runpy
 import bpy
 from mathutils import Vector
 
@@ -35,6 +35,7 @@ def profile(file,axis,across):
     return width
 
 # Inferno 83027239b78e, Glacier 8e713db04199, kite shield 384a8a978f9a
+orb=profile('source/eclipse',0,2)
 fire=profile('source/inferno',0,2)
 ice=profile('source/glacier',2,0)
 shield=profile('meshy-8a978f9a',2,0)
@@ -48,14 +49,14 @@ def save(name):
     tex=m.uv_layers.new()
     for loop in m.loops: tex.data[loop.index].uv=uv[loop.vertex_index]
     attr=m.color_attributes.new(name='Radiance',domain='POINT',type='BYTE_COLOR')
-    for value,(v,a) in zip(attr.data,mask): value.color=(v,v,v,a)
+    for value,channels in zip(attr.data,mask): value.color=channels
     obj=bpy.data.objects.new(name,m);bpy.context.collection.objects.link(obj)
     objects.append(obj)
     print(name,len(faces)*2,'triangles')
     vertices.clear();faces.clear();mask.clear();uv.clear()
 
 # Sweep an asymmetric bevel with a central reflection and a translucent lip.
-def trail(path,w,source,n=24):
+def trail(path,w,source,n=24,phase=0,flex=0):
     for j in range(n+1):
         t=j/n
         center=Vector(path(t))
@@ -67,7 +68,7 @@ def trail(path,w,source,n=24):
                                       (.06,.26,1,1),(.21,.06,.64,.78),(.36,0,.13,0)]):
             i=len(vertices)
             vertices.append(center+width*(x*across+y*depth))
-            mask.append((v,a))
+            mask.append((v,phase,flex*t*t,a))
             uv.append((t,k/5))
             if j and k: faces.append((i-7,i-6,i,i-1))
 
@@ -97,12 +98,13 @@ for j in range(5):
     w=(.035+sin(pi*t)**.81)*(.52+.76*ice(t))
     for i in range(4):
         vertices.append((w*cos(i*pi/2),1-2*t,w*sin(i*pi/2)))
-        mask.append(((.23+.77*t)*(.68 if i%2 else 1),.24+.76*t))
+        mask.append(((.23+.77*t)*(.68 if i%2 else 1),)*3+(.24+.76*t,))
         uv.append((t,i/3))
         if j:
             a=j*4+i;b=j*4+(i+1)%4
             faces.append((a-4,b-4,b,a))
 save('Splinter')
+runpy.run_path(str(base/'contact_facets.py'))['sculpt'](trail,save,fire,ice,shield,orb)
 bpy.ops.export_scene.gltf(filepath=str(base.parent/'art/strike-flow.glb'),export_format='GLB',
     export_materials='NONE',export_normals=False,export_vertex_color='ACTIVE',export_all_vertex_colors=True,
     export_meshopt_compression_enable=True,export_meshopt_extension='EXT_meshopt_compression')
@@ -112,17 +114,19 @@ if '--' in sys.argv:
         nodes=mat.node_tree.nodes
         emit=nodes.new('ShaderNodeEmission')
         rgb=nodes.new('ShaderNodeVertexColor');rgb.layer_name='Radiance'
-        emit.inputs[0].default_value=(*[(1,.49,.07),(1,.18,.02),(.17,.57,1),(.07,.86,.58),(.36,.46,1),(1,.78,.4)][i],1)
+        emit.inputs[0].default_value=(*[(1,.49,.07),(1,.18,.02),(.17,.57,1),(.07,.86,.58),(.36,.46,1),(1,.78,.4),(1,.15,.02),(.16,.7,1),(.36,.81,1),(1,.71,.14),(1,.5,.18),(.6,.29,1)][i],1)
         mult=nodes.new('ShaderNodeMath');mult.operation='MULTIPLY';mult.inputs[1].default_value=3
         for out,inp in [(rgb.outputs[0],mult.inputs[0]),(mult.outputs[0],emit.inputs[1]),(emit.outputs[0],nodes.get('Material Output').inputs[0])]:
             mat.node_tree.links.new(out,inp)
         obj.data.materials.append(mat)
         obj.location=((i%3-1)*2.6-(.48 if i in (1,2) else 0),0,1.13 if i<3 else (-1.54 if i==3 else -1))
+        if i>=6:
+            obj.location=((i%3-1)*2.6-(.48 if i!=11 else 0),0,-3.1 if i<9 else -4.78)
         if i==5: obj.rotation_euler.z=1.1;obj.scale=(.14,1,.15)
-    bpy.ops.object.camera_add(location=(0,-15,1),rotation=(1.505,0,0))
+    bpy.ops.object.camera_add(location=(0,-15,-.86),rotation=(1.505,0,0))
     scene=bpy.context.scene;scene.camera=bpy.context.object
     scene.camera.data.type='ORTHO';scene.camera.data.ortho_scale=8
     scene.render.engine='CYCLES';scene.cycles.samples=3;scene.cycles.use_denoising=False
-    scene.render.resolution_x=780;scene.render.resolution_y=444;scene.render.resolution_percentage=100
+    scene.render.resolution_x=780;scene.render.resolution_y=752;scene.render.resolution_percentage=100
     scene.render.filepath=sys.argv[sys.argv.index('--')+1]
     bpy.ops.render.render(write_still=True)

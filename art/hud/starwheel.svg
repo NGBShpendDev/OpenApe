@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-300 -300 600 600" fill="none" stroke="#ffdfa1">
+<defs>
+ <linearGradient id="gilt" x2=".55" y2="1">
+  <stop stop-color="#f8c383"/><stop offset=".3" stop-color="#fff4ce"/><stop offset=".64" stop-color="#c99857"/><stop offset="1" stop-color="#fceec2"/>
+ </linearGradient>
+ <path id="star" d="M0 -14 3 -3 10 0 3 3 0 14 -3 3 -10 0 -3 -3Z" fill="url(#gilt)" stroke="none"/>
+ <g id="petal">
+  <path d="M0 -293 -17 -256 0 -221 17 -256Z M0 -286 -12 -256 0 -230 12 -256Z M0 -242V-184 M-5 -212 0 -191 5 -212" stroke-width=".9"/>
+  <use href="#star" y="-257"/>
+  <path d="M-110 -231Q-37 -252 -20 -271L0 -297 20 -271Q37 -252 110 -231M-92 -230Q-54 -243 -31 -258M92 -230Q54 -243 31 -258"/>
+  <path d="M0 -223Q44 -115 164 -152Q121 -38 203 50" stroke-width=".8" opacity=".65"/>
+  <circle cx="-102" cy="-245" r="4" fill="#f9c57b"/>
+ </g>
+ <g id="quarter"><use href="#petal"/><use href="#petal" transform="rotate(45)"/></g>
+</defs>
+<g stroke="url(#gilt)">
+ <circle r="267"/><circle r="257" stroke-width="2"/>
+ <circle r="249" stroke-dasharray="1 6.45" stroke-width="7"/>
+ <circle r="238"/><circle r="224" stroke-width="1.4"/>
+ <circle r="217" stroke-dasharray="1 4.68"/><circle r="166" opacity=".55"/>
+ <path d="M0 -225 225 0 0 225 -225 0Z M-159 -159H159V159H-159Z" opacity=".65"/>
+ <circle r="116" opacity=".44"/><circle r="122" stroke-dasharray="2 16" stroke-width="5"/>
+</g>
+<use href="#quarter"/><use href="#quarter" transform="rotate(90)"/><use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+</svg>

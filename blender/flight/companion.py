@@ -19,7 +19,7 @@ for kind,poses in json.loads(Path(sys.argv[-1]).read_text()).items():
     sample=max(range(len(poses)),key=lambda i:poses[i]['glide'])
     for i,pose in enumerate(poses):
         for name,rot in pose['angles'].items():
-            rig.pose.bones[name].matrix_basis=Euler(rot,'ZYX').to_matrix().to_4x4() @ Matrix.Diagonal((*pose['scale'].get(name,[1,1,1]),1))
+            rig.pose.bones[name].matrix_basis=Matrix.Translation(pose.get('offsets',{}).get(name,(0,0,0))) @ Euler(rot,'ZYX').to_matrix().to_4x4() @ Matrix.Diagonal((*pose['scale'].get(name,[1,1,1]),1))
         bpy.context.view_layer.update()
         data=mesh.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
         xyz=np.empty(len(data.vertices)*3,dtype=np.float32)

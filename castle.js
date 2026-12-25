@@ -1,44 +1,50 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {hour,readTime} from './calendar.js'
+import {thresholds} from './court-plans.js'
 import {masonry} from './masonry.js'
-import {building,structure,lookout,blocks,inside,local,plot} from './architecture.js'
+import {level as craftLevel} from './construction.js'
+import {guild,finishState,building,structure,lookout,blocks,inside,local,plot} from './architecture.js'
 import {wall} from './parkour.js'
-import {transform,collection,originals,deck,levels,lift,towers,available,confine,repeatable,presets,rug,hanging,invalid} from './castle-layout.js'
+import {transform,palaceFurniture,collection,originals,deck,levels,lift,towers,available,confine,repeatable,presets,rug,hanging,invalid} from './castle-layout.js'
 import {dialog} from './ui.js'
 
 const entry={type:'estate',key:'Lift',x:lift.x,z:lift.z,label:'Sun lift · Choose a floor'}
 const names=['West','East','West watch','East watch']
 const {abs,hypot,min,max}=Math
 const mandatory=(type)=>['Bed','Hearth'].includes(type)
-export async function castle({load,scene,save,world,low,stops,pieces}){
- const data=save.homestead,asset=await load('home/atelier'),objects=new Map(),kit=new Map()
+export async function castle({load,scene,save,world,low,stops,pieces,craft}){
+ const [asset,courts]=await Promise.all([load('home/atelier'),load('home/courts')])
+ const data=save.homestead,objects=new Map(),kit=new Map()
  const detail=new T.Group(),floors=new T.Group(),disk=asset.getObjectByName('Lift')
  scene.add(detail,floors,disk)
  const placed=new Map(),barriers=[[],[],[]],defaults=new Map()
  let level=0,ride=null,merged,rows=[],cut=0
  const access=()=>save.house===3
  const rear=()=>available(data,'Sanctum')
- const enabled=type=>!!save.house&&(structure(type)||mandatory(type)||collection[type]||available(data,originals[type]?.[0]))
+ const enabled=type=>!!save.house&&(!guild[type]||craftLevel(save)>=guild[type][5])&&(structure(type)||mandatory(type)||collection[type]||available(data,originals[type]?.[0]))
  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.58,metalness:.075,side:T.DoubleSide})
  // Center the independent assets at the foot of each piece, retaining the old
  // anchor for saves made before free placement was available.
- for(const m of [...asset.children]){
+ for(const m of [...asset.children,...courts.children.filter(o=>Object.hasOwn(palaceFurniture,o.name))]){
    const id=m.name
    m.castShadow=!low;m.receiveShadow=true;m.material=metal
    if(m===disk)continue
    if(!originals[id]&&!collection[id]){floors.add(m);continue}
-   const g=m.geometry.clone();g.computeBoundingBox()
+   const g=m.geometry.clone();g.deleteAttribute('uv');g.computeBoundingBox()
    const c=g.boundingBox.getCenter(new T.Vector3()),s=g.boundingBox.getSize(new T.Vector3())
    const base=g.boundingBox.min.y
    g.translate(-c.x,-base,-c.z);g.computeBoundingSphere()
    kit.set(id,{name:collection[id]||originals[id][1],geometry:g,w:s.x,d:s.z,h:s.y,x:c.x,z:c.z+38,y:base})
  }
- const stonework=await masonry({load,low,kit,disk,metal,pieces,floors})
- const wings=new Map(),grounds=new T.Group()
+ const stonework=await masonry({load,craft,courts,low,kit,disk,metal,pieces,floors})
+ const stations=[],clockwork=[],wings=new Map(),grounds=new T.Group()
  scene.add(grounds)
- let tower=null,nearTower=null
+ let tower=null,nearTower=null,links=[]
  function here(p){
-   if(p.y<5.15)for(const {o} of wings.values())if(inside(o,p,.04))return o
+   if(p.y>=5.15)return
+   for(const {o} of wings.values())if(inside(o,p,.04))return o
+   for(const link of links)if(inside(link,p,.04))return link.room
  }
  const make=(type,key=type)=>({...kit.get(type),type,key,level:0,stored:false,a:0})
  for(const type of ['Guardian','Silk']){
@@ -52,14 +58,16 @@ export async function castle({load,scene,save,world,low,stops,pieces}){
    const key='keep'+i
    defaults.set(key,{...make(type,key),x,z,a,level:l,y})
  }
- function layout(){
+ function layout(source=data.layout){
    const overrides=new Map()
-   for(const o of data.layout||[]){
+   for(const o of source||[]){
      if(!o||typeof o.key!=='string'||!kit.has(o.type)||![o.x,o.y,o.z,o.a].every(Number.isFinite))continue
      if(abs(o.x)>plot.half||o.z<plot.min||o.z>plot.max||o.y<-.2||o.y>6||!Number.isInteger(o.level)||deck[o.level]==null)continue
      if(defaults.get(o.key)?.type!==o.type&&!(o.key.startsWith('copy')&&repeatable(o.type)))continue
      const {x,y,z,a,level,stored}=o
-     overrides.set(o.key,{...make(o.type,o.key),x,y,z,a,level,stored:!!stored})
+     const row={...make(o.type,o.key),x,y,z,a,level,stored:!!stored}
+     if(o.finish&&building(o.type))row.finish=finishState(o.finish)
+     overrides.set(o.key,row)
    }
    const result=[]
    for(const [key,row] of defaults){
@@ -76,7 +84,7 @@ export async function castle({load,scene,save,world,low,stops,pieces}){
    m.updateMatrix();m.updateMatrixWorld()
  }
  function piece(o){
-   const m=structure(o.type)?stonework.create(o.type):o.model?o.model.clone():new T.Mesh(o.geometry,metal)
+   const m=structure(o.type)?stonework.create(o.type,o.finish):o.model?o.model.clone():new T.Mesh(o.geometry,metal)
    m.traverse(c=>{c.name=o.key;c.castShadow=!low;c.receiveShadow=true})
    move(o,m);return m
  }
@@ -88,26 +96,36 @@ export async function castle({load,scene,save,world,low,stops,pieces}){
    }
  }
  function bake(){
-   wings.clear();grounds.clear()
+   stations.length=clockwork.length=0;wings.clear();grounds.clear()
    if(merged){scene.remove(merged);merged.children.find(m=>m.name==='batch')?.geometry.dispose()}
    merged=new T.Group();scene.add(merged)
    for(const o of rows)if(!o.level&&!o.stored&&(o.model||structure(o.type))){
      const m=piece(o)
      if(structure(o.type))grounds.add(m)
      else merged.add(m)
+     if(guild[o.type])stations.push({x:o.x,z:o.z,type:'estate',key:o.type,label:o.name+' · '+guild[o.type][6],mesh:m})
+     if(o.type==='Horloge'||o.type==='Cascade')clockwork.push(...m.children.filter(c=>/Hand$|Spray/.test(c.userData.role)))
      if(building(o.type))wings.set(o.key,{o,m})
    }
    const geo=rows.filter(o=>!o.stored&&!o.level&&!o.model&&!structure(o.type)).map(o=>{
      const m=new T.Mesh(o.geometry);move(o,m)
      return o.geometry.clone().applyMatrix4(m.matrix)
    })
+   links=thresholds(rows,save.house)
+   if(links.length){
+     const stone=stonework.create('Pavers').children[0].geometry
+     for(const link of links){
+       const g=stone.clone();g.deleteAttribute('uv')
+       geo.push(g.scale(link.w/2,1,link.d/2).rotateY(link.a).translate(link.x,deck[0],link.z))
+     }
+   }
    if(!geo.length)return
    const batch=new T.Mesh(mergeGeometries(geo),metal);batch.name='batch';batch.castShadow=!low;batch.receiveShadow=true;merged.add(batch)
  }
  const position=id=>objects.get(id)
  function refresh(){
-   stonework.style(data.style)
    rows=layout();objects.clear()
+   stonework.style(data.style,rows)
    // Changes to a wing or spire must never strand a placed object in the air.
    for(const row of rows){
      if(row.stored)continue
@@ -139,6 +157,31 @@ export async function castle({load,scene,save,world,low,stops,pieces}){
    }
    bake();show(rows,level)
    if(tower)tower=position(tower.key)||null
+ }
+ function station(p){
+   if(level||ride)return null
+   let best=null,r=2.75
+   for(const s of stations){
+     const d=hypot(p.x-s.x,p.z-s.z)
+     if(d<r){best=s;r=d}
+   }
+   return best
+ }
+ function animateStations(t,reduce){
+   if(!grounds.visible)return
+   const angle=readTime(save.worldTime)*Math.PI*2/hour
+   for(const node of clockwork){
+     const role=node.userData.role
+     if(role==='Spray'){if(!reduce)node.rotation.y=t*.36}
+     else node.rotation.z=role==='HourHand'?angle/12:angle
+   }
+   if(reduce)return
+   for(const s of stations){
+     const spin=s.mesh.children[1]
+     if(!spin)continue
+     if(s.key==='Mill')spin.rotation.z=t*.53
+     else spin.rotation.y=t*.62
+   }
  }
  function height(){return ride?ride.y:deck[level]}
  function reset(){tower=nearTower=null;level=0;ride=null;cut=0;show(rows,0)}
@@ -210,7 +253,9 @@ export async function castle({load,scene,save,world,low,stops,pieces}){
    grounds.visible=visible
    const room=p&&here(p)
    for(const {m,o} of wings.values()){
-     stonework.cut(m,tower?.key===o.key?'lookout':room===o?'inside':'outside',o,camera)
+     // Keep adjacent joined wings from hiding the player through a doorway.
+     const near=!!p&&!level&&(room||open)&&[.35,.65].some(u=>inside(o,{x:p.x+(camera.x-p.x)*u,z:p.z+(camera.z-p.z)*u}))
+     stonework.cut(m,tower?.key===o.key?'lookout':room===o||near?'inside':'outside',o,camera)
    }
    const index=ride&&ride.time>ride.duration*.5?ride.to:level
    if(cut!==index){cut=index;show(rows,index)}
@@ -223,7 +268,7 @@ export async function castle({load,scene,save,world,low,stops,pieces}){
    return tower?0:index
  }
  function editorView(list,index,camera,style,exterior){
-   stonework.style(style)
+   stonework.style(style,list)
    grounds.visible=false
    if(merged)merged.visible=false
    detail.visible=true
@@ -236,7 +281,7 @@ export async function castle({load,scene,save,world,low,stops,pieces}){
    grounds.visible=true;cut=level;show(rows,level);detail.visible=!!level
    if(merged)merged.visible=!level
  }
- return {wings,here,get tower(){return tower},refresh,reset,near,advance,travel,height,visible,floorView,editorView,finishEdit,position,kit,make,move,placed,detail,
+ return {fromLayout:layout,piece,station,animateStations,wings,here,get tower(){return tower},refresh,reset,near,advance,travel,height,visible,floorView,editorView,finishEdit,position,kit,make,move,placed,detail,
    get layout(){return rows},get level(){return level},get moving(){return !!ride},
    get above(){return level>0||!!ride},
    location(p){if(tower)return tower.name+' lookout';const i=towers.findIndex(([x,z],i)=>(i<2||rear())&&hypot(p.x-x,p.z-z)<2)

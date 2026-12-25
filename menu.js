@@ -22,7 +22,7 @@ const chooser=document.createElement('section')
 chooser.id='dragonChoice'
 chooser.setAttribute('aria-label','Dragon companion')
 $('titleScreen').append(chooser)
-let element,roam
+let element
 function choose(id){
  element=id
  const picked=elementOf({element})
@@ -32,7 +32,6 @@ function choose(id){
 function select(n){
  slot=n
  const save=read(slot)
- roam=!!save?.story?.roam
  const current=elementOf(save?.dragon)
  const choices=Object.values(elements)
  if(current.id==='cinder'||save?.dragon?.marsh===true)choices.unshift({...elementOf({element:'cinder'}),type:'Marsh'})
@@ -43,14 +42,7 @@ function select(n){
  choose(current.id)
  $('play').querySelector('span').innerHTML=save?'Continue<small>'+returnPoint(save)+' · Slot 0'+slot+'</small>':'Begin Journey'+(slot===1?'':'<small>Slot 0'+slot+'</small>')
  $('slots').title='Active slot 0'+slot
- const modes=$('startMode')
- function switchMode(free){
-   roam=free
-   for(const b of modes.querySelectorAll('button'))b.setAttribute('aria-pressed',String((b.value==='free')===free))
-   modes.querySelector('small').textContent=free?'Explore freely · Resume quests anytime':save?returnPoint(save)+' · '+pageNames[tracking(save)]:'Follow the quest arrow · Switch anytime'
- }
- for(const b of modes.querySelectorAll('button'))b.onclick=()=>switchMode(b.value==='free')
- switchMode(roam)
+ $('journeySummary').querySelector('strong').textContent=save?pageNames[tracking(save)]:'The borrowed sun'
 }
 select(slot)
 function progressStamp(data){
@@ -144,12 +136,19 @@ async function enter(autoplay,trial=false){
    history.replaceState(null,'',url)
  }
  try{
-   await stage('Opening the passage',8)
-   const {start}=await import('./main.js')
+   // Start the height field and long asset transfers alongside module loading.
+   // Don't wait on optional prefetch. Required loads share the same cache
+   // and will retry normally if a speculative transfer failed.
+   import('./scene.js').then(({preload})=>Promise.all([
+     'hero/ape','ruins/Abbey','home/atelier','home/masonry','razz','sage'
+   ].map(preload))).catch(console.warn)
+   const [{start}]=await Promise.all([
+     import('./main.js'),stage('Opening the passage',8),import('./terrain-ready.js')
+   ])
    await start(slot,async (label,percent)=>{
      await stage(label,percent)
      if(percent===100)await tour.finish()
-   },autoplay,element,trial,roam)
+   },autoplay,element,trial)
    $('overlay').hidden=false
    $('titleScreen').classList.add('depart')
    setTimeout(()=>{

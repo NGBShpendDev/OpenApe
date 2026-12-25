@@ -75,6 +75,6 @@ test('Each dragon retains its chosen ultimate and Fire, Ice and Dark upgrades ch
 
 test('Trade specializations reward precise work without requiring perfect timing',()=>{
  assert.deepEqual(workRewards('construction',()=>false,false),{xp:0,gains:{},mana:0,stamina:0})
- assert.deepEqual(workRewards('fishing',()=>true,true),{xp:35,gains:{fish:2,herbs:2,meals:1,pearls:3},mana:15,stamina:20})
+ assert.deepEqual(workRewards('fishing',()=>true,true),{xp:55,gains:{fish:2,herbs:2,meals:1,pearls:3},mana:15,stamina:20})
  assert.equal(workRewards('construction',()=>true,false).gains.ward,1)
 })

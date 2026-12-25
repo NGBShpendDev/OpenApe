@@ -1,0 +1,13 @@
+{
+  "name": "mudtopia-regalia-tools",
+  "private": true,
+  "scripts": {
+    "pack": "cd ../.. && node blender/regalia/pack.cjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "meshoptimizer": "1.2.0",
+    "sharp": "0.35.6"
+  }
+}

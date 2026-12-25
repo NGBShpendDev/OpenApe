@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {modules,building,lookout,inside,blocks,finishState} from '../architecture.js'
+import {guild,modules,building,lookout,inside,blocks,finishState} from '../architecture.js'
 import {invalid,transform} from '../castle-layout.js'
 import {initHome} from '../homestead.js'
 
@@ -44,11 +44,17 @@ test('Finishes survive saves, unknown options fall back, and old saves keep thei
 test('Every architecture option has a mesh, pigment data and catalog art',()=>{
  const read=f=>readFileSync(new URL('../art/home/'+f,import.meta.url))
  const b=read('masonry.glb'),g=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)))
- const ids=new Set(g.nodes.map(n=>n.name))
+ const extra=read('courts.glb'),palace=JSON.parse(extra.subarray(20,20+extra.readUInt32LE(12)))
+ const ids=new Set([...g.nodes,...palace.nodes].map(n=>n.name))
+ for(const name of ['Solar','Lunar','Thorn','HourHand','MinuteHand','Spray'])assert.ok(ids.has(name),name)
+ const file=read('guild.glb')
+ const workshop=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)))
+ const yard=new Set(workshop.nodes.map(n=>n.name))
+ for(const id of ['Scaffold','Rotor','Orbit'])assert.ok(yard.has(id))
  for(const key of Object.keys(modules)){
    const required=building(key)?['Floor_F0','Floor_F1','Floor_F2','Front','Back','Left','Right','Roof']:['']
    if(lookout(key))required.push('Deck')
-   for(const part of required)assert.ok(ids.has(key+part),key+part)
+   for(const part of required)assert.ok((guild[key]?yard:ids).has(key+part),key+part)
    assert.equal(read('atelier/'+key+'.webp').toString('ascii',8,12),'WEBP')
  }
  for(const name of ['Cabin','Hall','Roost','Arcade','Keep']){

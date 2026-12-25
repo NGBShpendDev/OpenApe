@@ -92,6 +92,7 @@ export async function buildVaults({scene,world,load,site,save}){
  const tracker=add(scene,new T.PointLight(0xffcd85,9,9))
  const accent=add(scene,new T.PointLight(0xfbb95a,40,18))
  const keyLight=add(scene,new T.PointLight(0xf8b05f,48,16))
+ tracker.visible=accent.visible=keyLight.visible=false
  for(const [i,d] of vaults.entries()){
    const state=discovery(save,i),{cx,cells,shrines,wing}=layout(i)
    const modules=under.clone(),tint=simple(d.hue,d.hue,1.95)

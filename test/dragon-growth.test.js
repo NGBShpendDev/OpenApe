@@ -8,7 +8,7 @@ test('Hatch at half player height, grow continuously to nine times hatch size',(
  assert.equal(growth(0).metres,1)
  assert.equal(growth(30).metres,1)
  let previous=1
- for(let xp=31;xp<=threshold(cap);xp++){
+ for(let xp=31;xp<=threshold(21);xp++){
    const {size,metres}=growth(xp)
    assert.ok(metres>previous&&metres-previous<.007)
    assert.equal(size,xp<threshold(5)?'Small':xp<threshold(12)?'Medium':'Large')
@@ -17,6 +17,7 @@ test('Hatch at half player height, grow continuously to nine times hatch size',(
  assert.equal(growth(threshold(5)).metres,3)
  assert.equal(growth(threshold(12)).metres,6)
  assert.equal(previous,9)
+ assert.equal(growth(threshold(cap)).metres,9)
  assert.equal(growth(99999).metres,9)
  assert.equal(restHeight({traverse(fn){
    for(const y of [3.4,.02,1])fn({isSkinnedMesh:true,geometry:{boundingBox:{min:{y:0},max:{y}}}})

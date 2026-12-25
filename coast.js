@@ -48,12 +48,12 @@ export function createCoast({setTrack,world,realm,scene,p,save,hud,talk,finish,c
    o.position.set(x,height(x,z),z);o.scale.setScalar(size);o.visible=false
    scene.add(o);return o
  }
- function spawn(d,[x,z],rank){
+ function spawn(d,[x,z],rank,custom){
    const captain=rank==='guardian',hunt=rank==='hunt'
    const {form,element}=d
    const mat=materials[d.i]??=surface(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.47,metalness:.24,
      color:[0xbb9aff,0x8df4ff,0xe6eaff,0xff9554,0x73ff9b,0xff6931,0xe47aff,0xc3fa65][d.i]}),2,.48)
-   const o=creature(form,mesh,mat),scale=captain?2.17:hunt?1.29:rank==='warden'?1.7:rank==='sentinel'?1.12:1
+   const o=custom??creature(form,mesh,mat),scale=captain?2.17:hunt?1.29:rank==='warden'?1.7:rank==='sentinel'?1.12:1
    const h=scale*({Stag:3,Ray:2.1,Moth:2.42,Crab:1.42})[form],hp=captain?780:hunt?210+17*d.i:104+9*d.i
    const ring=realm.enemies[0].ring.clone()
    ring.visible=o.visible=false;scene.add(o,ring)

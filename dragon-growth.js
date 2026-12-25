@@ -1,6 +1,6 @@
 import {elementOf} from './dragon-elements.js'
 import {dragonState} from './dragon-bond.js'
-import {cap,threshold} from './talents.js'
+import {threshold,talentLimit} from './experience.js'
 
 // Stored alongside the slot's other skills while active. Keep the inactive
 // records separate so equipment, talents and level reads all use the same XP.
@@ -18,9 +18,11 @@ export function chooseDragon(save,choice){
 export const sizes=[['Small',1],['Medium',5],['Large',12]]
 // Growth is continuous between thresholds. Hatching awards 30 XP before
 // the first step. The ape stands about 2 m tall, including the hood.
-const stops=[[30,1],[threshold(5),3],[threshold(12),6],[threshold(cap),9]]
+// Keep the full-size mount accessible during the campaign.
+const fullSizeXP=threshold(talentLimit+1)
+const stops=[[30,1],[threshold(5),3],[threshold(12),6],[fullSizeXP,9]]
 export function growth(xp){
- const total=Math.max(30,Math.min(threshold(cap),xp||0))
+ const total=Math.max(30,Math.min(fullSizeXP,xp||0))
  const i=total<stops[1][0]?0:total<stops[2][0]?1:2
  const [start,height]=stops[i],[end,next]=stops[i+1]
  const metres=height+(next-height)*(total-start)/(end-start)

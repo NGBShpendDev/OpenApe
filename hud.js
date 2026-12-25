@@ -11,7 +11,9 @@ import {spells,manaCost,spellNotes,cooldown,damageFor} from './magic.js'
 import {major} from './battlecraft.js'
 import {landmarks,beasts} from './realm.js'
 import {coastAt} from './shoals.js'
-import {objective,tracking,finished,pageNames,territories} from './frontier.js'
+import {progress,toggleGuide} from './fieldwork.js'
+import {objective,tracking,pageNames,territories} from './frontier.js'
+import {districts,record} from './marches.js'
 import {ports,portState} from './ports.js'
 import {interior,vaults,villageAt,depthIndex,vaultGoal} from './depths.js'
 import {drawAtlas} from './atlas.js'
@@ -89,7 +91,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  $('overlay').querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{btn.blur();handle(btn.dataset.key)})
  $('close').onclick=()=>panel.close()
  let route
- const quest=()=>route?.()??(p.x>surfaceLimit?vaultGoal(save,depthIndex(p.x)):objective(save,tracking(save)))
+ const quest=()=>p.x>surfaceLimit?vaultGoal(save,depthIndex(p.x)):route?.()??objective(save,tracking(save))
  const story=save.story??={},arrow=$('guideArrow'),guide=$('guideToggle'),roam=$('roamToggle')
  let bearing=0
  guide.onclick=()=>{
@@ -101,12 +103,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
    compass(bearing);guide.blur()
  }
  roam.onclick=()=>{
-   story.roam=!story.roam
-   if(story.roam)story.resume=tracking(save)
-   else{
-     if(story.resume!=null&&!finished(save,story.resume))story.track=story.resume
-     delete story.resume
-   }
+   toggleGuide(save)
    persist();compass(bearing);roam.blur()
  }
  function compass(yaw){
@@ -123,11 +120,11 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   roam.setAttribute('aria-pressed',String(free))
   guide.textContent=scout?(discoveries(save)<24?'Scout':'Atlas'):enabled&&!guide.disabled?'Arrow on':'Arrow off'
   guide.title=scout?'Pin the nearest unsurveyed landmark':'Toggle direction arrow'
-  roam.textContent=free?'Resume quest':'Free roam'
+  roam.textContent=free?'Resume quest':'Explore'
   const [title,x,z,category,heading]=quest()
-  const town=villageAt(p.x,p.z),chapter=inside>=4?10:inside>=0?7:tracking(save)
-  $('quest').querySelector('.eyebrow').textContent=free?'Exploration':category||['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults','Ferry route','Outer islands','Island guilds'][chapter]
-  $('quest').querySelector('strong').textContent=free?'Free roam':heading?heading:chapter===5?(save.story?.ending==='share'?'Keeper of the Dawn':save.story?.ending==='bind'?'Sovereign of the Sun':'King Ape of Mudtopia'):pageNames[chapter]
+  const town=villageAt(p.x,p.z),chapter=inside>=12?11:inside>=4?10:inside>=0?7:tracking(save)
+  $('quest').querySelector('.eyebrow').textContent=free?'Fieldwork · Journal [J]':category||['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults','Ferry route','Outer islands','Island guilds','High road'][chapter]
+  $('quest').querySelector('strong').textContent=free?'Hunts '+progress(save,'hunts')+' · Trades '+progress(save,'trades'):heading?heading:chapter===5?(save.story?.ending==='share'?'Keeper of the Dawn':save.story?.ending==='bind'?'Sovereign of the Sun':'King Ape of Mudtopia'):pageNames[chapter]
   const region=marchAt(p.x,p.z),shore=coastAt(p.x,p.z)
   const [gx,gz]=leading?pin:[x,z]
   const pinText=pin?'Waypoint · '+compassHeading(pin[0]-p.x,pin[1]-p.z)+' · '+lengthLabel(dist(p,...pin))+(waypoints.length>1?'  +'+(waypoints.length-1):''):''
@@ -135,7 +132,8 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   arrow.hidden=scout||guide.disabled||!enabled||dist(p,gx,gz)<3
   arrow.classList.toggle('teal',leading)
   if(!arrow.hidden)arrow.style.transform='rotate('+(Math.atan2(gx-p.x,p.z-gz)-yaw)+'rad)'
-  $('region').textContent=region?.name||(shore&&dist(p,...shore.camp)<27?ports[shore.i].village:shore?.name)||(inside>=0?interior(inside).name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0])
+  const district=region&&districts[region.i]
+  $('region').textContent=(district&&dist(p,...district.home)<26?district.village:region?.name)||(shore&&dist(p,...shore.camp)<27?ports[shore.i].village:shore?.name)||(inside>=0?interior(inside).name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0])
   const g=dial.createLinearGradient(0,0,900,0)
   for(const [s,c] of [[0,'#fff1ce00'],[.2,'#ffeaca'],[.8,'#ffeaca'],[1,'#fff1ce00']])g.addColorStop(s,c)
   dial.clearRect(0,0,900,104);dial.fillStyle=g;dial.fillRect(0,66,900,2)
@@ -154,11 +152,11 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
    dial.save();dial.translate(u,67);dial.rotate(Math.PI/4);dial.fillStyle='#32281c';dial.fillRect(-11,-11,22,22)
    dial.strokeStyle=color;dial.lineWidth=3;dial.strokeRect(-11,-11,22,22);dial.fillStyle=color;dial.fillRect(-5,-5,10,10);dial.restore()
   }
-  if(!free)mark(x,z,'#ffce75')
+  mark(x,z,'#ffce75')
   display.hidden=!pin
   display.textContent=pin?'◆  '+pinText:''
   if(pin)mark(...pin,'#7efbe7')
-  map(yaw,free?null:x,z,pin)
+  map(yaw,x,z,pin)
  }
  function prompt(label,progress=0,k='E'){
   const a=$('prompt');a.hidden=!label
@@ -222,9 +220,12 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   charge.style.setProperty('--chain',remaining*100+'%')
   for(const [k,n] of [['health',hp],['mana',mp],['stamina',st]]){
     const value=Math.max(0,Math.min(n,100)),meter=$(k)
-    meter.style[k==='stamina'?'width':'height']=value+'%'
+    meter.style.width=value+'%'
     const max=k==='health'?100*skills.power('vitality'):100
     const amount=String(Math.ceil(value*max/100-1e-6))
+    const limit=String(Math.round(max))
+    if(meter.nextElementSibling.dataset.max!==limit)meter.nextElementSibling.dataset.max=limit
+    if(k==='health')meter.parentNode.classList.toggle('critical',value<=25)
     if(meter.nextElementSibling.textContent!==amount)meter.nextElementSibling.textContent=amount
   }
   if(lastCoins!==save.gold){
@@ -315,6 +316,8 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
    const cost=homeCost(save.house,skills.has('construction'))
    sheet.innerHTML+='<div class="supplies">'+stock+'</div><h3 class="eyebrow">Companions · '+save.tamed.length+' / 3</h3><div class="mountList">'+mounts+'</div>'+
    '<button class="homestead">'+icon('home')+'<span>Cypress Rise · '+tiers[save.house]+'<small>House plans & yard · Shift H</small></span><b>'+save.logs+' / '+cost+' logs ›</b></button>'
+   const charms=districts.filter(d=>record(save,d.i).taken)
+   if(charms.length)sheet.insertAdjacentHTML('beforeend','<h3 class="eyebrow">High road charms · '+charms.length+' / 8 active</h3><div class="charmCollection">'+charms.map(d=>'<div><img src="art/marches/'+d.i+'.webp" alt=""><span>'+d.relic+'<small>'+d.gift+' · '+d.village+'</small></span></div>').join('')+'</div>')
    const relics=ports.filter(d=>portState(save,d.i).taken)
    if(relics.length)sheet.insertAdjacentHTML('beforeend','<h3 class="eyebrow">Island relics · '+relics.length+' / 8 active</h3><div class="portCollection">'+relics.map(d=>'<div><img src="art/ports/relic'+d.i+'.webp" alt=""><span>'+d.relic+'<small>'+d.gift+' · '+d.village+'</small></span></div>').join('')+'</div>')
    sheet.querySelector('.homestead').onclick=()=>{panel.close();handle('Home')}

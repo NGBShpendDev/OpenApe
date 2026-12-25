@@ -1,3 +1,4 @@
+import {regalia} from './art/world/regalia.js'
 import {orchidGallery} from './arcade.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -120,7 +121,8 @@ function mill(parent,x,y,z){
 // Local X is transverse to the road. Local +Z points out from Lantern Mire.
 // The central 7m and the two crossing lanes are reserved for the keeper,
 // patrolling residents, their benches and the player's mount.
-export async function buildVillages({scene,world,load,site}){
+export async function buildVillages({scene,world,load,site,heraldry}){
+  heraldry??=regalia(await load('world/regalia'))
   const low=new URLSearchParams(globalThis.location?.search).get('low')==='1'
   if(!low)finish(aged,1.21,1.12,.42)
   const assets=['world/arcade','world/wayhouse','world/streets','world/b_shop','world/b_sign','world/b_fence','b_shack','b_lodge','b_camp','b_shrooms','p_brazier']
@@ -128,11 +130,13 @@ export async function buildVillages({scene,world,load,site}){
   // The four plazas are mutually distant. Reuse a single unshadowed lantern
   // for faces within the bell's reach and let the street halos do the rest.
   const keeperLight=new T.PointLight(0xffd195,0,10)
-  keeperLight.visible=false
+  // Switching the light count recompiles every lit shader in sight.
+  // The lantern stays in the light list and fades to zero outside town.
   scene.add(keeperLight)
   const villages=territories.map((r,i)=>{
     const town=new T.Group(),near=new T.Group(),animations=[],detailed=[]
     town.name=vaults[i].village
+    town.userData.village=true
     town.position.set(r.x*180,1.6,r.z*180)
     const yaw=town.rotation.y=atan2(r.x,r.z)
     scene.add(town);town.add(near);town.visible=false
@@ -173,6 +177,13 @@ export async function buildVillages({scene,world,load,site}){
       world.solids.push(wall(...pos(x,z),w,d,1.6+h,yaw))
       shadow(x,z,w,d)
     }
+    const width=[3.62,4.14,3.95,3.87][i],zGate=[-8.19,-7.86,-7.7,-8.1][i]
+    const light=heraldry.pair(town,i,width,zGate,1)
+    for(const side of [-1,1]){
+      solid(side*width,zGate,.54,.54,4.05)
+      fire(side*width,2.95,zGate,r.color,2.67)
+    }
+    animations.push(t=>light.value=1.5+.19*sin(t*2.1+i)+.5*(scene.userData.night||0))
     // Collect fence spans as local transforms. Both the sculpted close
     // mesh and the base mesh share the same two draw calls per village.
     const rails=[]
@@ -443,7 +454,6 @@ export async function buildVillages({scene,world,load,site}){
         const [x,z]=pos(1.32,-2.59)
         keeperLight.position.set(x,5.19,z)
         keeperLight.intensity=(1.2+12.8*(scene.userData.night||0))*(1-T.MathUtils.smoothstep(d,19,32))
-        keeperLight.visible=true
       }
       near.visible=d<(low?38:54)
       if(!low&&near.visible&&(p.x-oldX)**2+(p.z-oldZ)**2>.64){
@@ -458,7 +468,7 @@ export async function buildVillages({scene,world,load,site}){
     }
   })
   return (t,p)=>{
-    keeperLight.visible=false
+    keeperLight.intensity=0
     if(p)for(const tick of villages)tick(t,p)
   }
 }

@@ -1,7 +1,8 @@
 import {firstVault,vaultCenter} from './biomes.js'
 import {chamber} from './pilgrimage.js'
 import {ports,hallGoal} from './ports.js'
-export const interior=i=>i>=4?ports[i-4]:vaults[i]
+import {districts,trialGoal} from './marches.js'
+export const interior=i=>i>=12?districts[i-12]:i>=4?ports[i-4]:vaults[i]
 // The four vaults sit on isolated patches of level ground outside the exterior
 // circle. Only the active interior is rendered. Coordinates are in metres.
 export const vaults=[
@@ -24,12 +25,12 @@ export const vaults=[
 ]
 export function depthIndex(x){
  const i=Math.round((x-firstVault)/240)
- return i>=0&&i<4+ports.length&&Math.abs(x-vaultCenter(i))<60?i:-1
+ return i>=0&&i<4+ports.length+districts.length&&Math.abs(x-vaultCenter(i))<60?i:-1
 }
 export function layout(i){
  if(i>=4){
    // A port's wing holds the two seal names, not a mainland side chamber.
-   const {cx,cells,shrines}=ports[i-4]
+   const {cx,cells,shrines}=interior(i)
    return {cx,cells,shrines}
  }
  const d=vaults[i],cx=vaultCenter(i)
@@ -55,6 +56,7 @@ export const dungeonFoes=vaults.flatMap((d,i)=>{
 })
 export function discovery(save,i){return save.depths?.[i]||{}}
 export function vaultGoal(save,i){
+ if(i>=12)return trialGoal(save,interior(i))
  if(i>=4)return hallGoal(save,i-4)
  const d=vaults[i],{cx,shrines}=layout(i),s=discovery(save,i)
  if(s.taken)return ['Return to '+d.village,cx,3.7]
@@ -82,7 +84,7 @@ export const villageAt=(x,z)=>vaults.findIndex((_,i)=>Math.hypot(x-[-180,180,0,0
 // the segment between them clears both corners of the opening.
 export function visibleInVault(e,p){
  const cx=vaultCenter(e.vault)
- if(Math.abs(p.x-cx)>33)return false
+ if(Math.abs(p.x-cx)>(e.vault>=12?43:33))return false
  const limit=e.guard===2?-42:0
  const x=p.x-cx,u=e.pos.x-cx
  if(e.guard===2){

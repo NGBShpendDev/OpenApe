@@ -1,5 +1,9 @@
+import {levels} from './art/stream/abbey-lod.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {regalia} from './art/world/regalia.js'
 import {actor} from './court-cast.js'
 import {thornCrown} from './art/monsters/rootbound.js'
+import {vespers} from './art/world/vespers.js'
 import {procession} from './art/world/procession.js'
 import {createEstate} from './cypress.js'
 import {buildVillages} from './villages.js'
@@ -14,7 +18,7 @@ import {decorate} from './landmarks.js'
 import {wall,trainingLine} from './parkour.js'
 import {buildCourse} from './parkour-stone.js'
 import {height} from './world.js'
-import {fit,load,glow} from './scene.js'
+import {fit,load,preload,glow} from './scene.js'
 import {prepareRootbound,bindRootbound} from './rootbound-motion.js'
 export const beasts=[
   {id:'mosshorn',name:'Mosshorn',mode:'Land',x:-5,z:2,h:2.45,seat:1.27,food:'herbs',cost:2},
@@ -38,11 +42,16 @@ export const enemyDefs=[
  ['spider','Star Widow',85,117,3.8,240]
 ]
 export const floor=(x,z)=>Math.max(-.52,height(x,z))
+export function warmRealm(){
+ const assets=['world/regalia','sage','monsters/rootbound','world/procession','world/vespers','home/cypress','home/atelier','home/Guardian','home/Silk','story/t_granny','b_shrooms','b_skiff','b_camp','p_lantern','p_brazier','ruins/Abbey','kings-throne',...beasts.map(b=>b.id),...enemyDefs.map(e=>e[0])]
+ assets.push('glowtoad','zipwing','ashfang','ferry-heart','pyreloup','monsters/archer','monsters/imp','monsters/ghoul','monsters/golem','monsters/bloat','monsters/brute','monsters/cultist','monsters/heron')
+ assets.push('home/guild','home/courts','home/masonry','world/streets','world/wayhouse','world/arcade','ruins/Underkeep','ruins/Votives','pilgrimage/wayside','story/bench')
+ return Promise.all([...new Set(assets)].map(preload))
+}
 export async function furnish(scene,world,save){
  const low=new URLSearchParams(location.search).get('low')==='1'
  const props=[],sites=[],enemies=[],lights=[],mounts=[]
- const assets=['sage','monsters/rootbound','world/procession','home/cypress','home/atelier','home/Guardian','home/Silk','story/t_granny','b_shrooms','b_skiff','b_camp','p_lantern','p_brazier','ruins/Abbey','kings-throne',...beasts.map(b=>b.id),...enemyDefs.map(e=>e[0])]
- await Promise.all([...new Set(assets)].map(load))
+ await warmRealm()
  async function prop(id,x,z,h,yaw=0,r=0,y=height(x,z)-.07,prepare=null){
    const model=await load(id)
    const obj=fit(prepare?prepare(model):model,h,yaw)
@@ -65,7 +74,13 @@ export async function furnish(scene,world,save){
  }
  // Blender exports metres in glTF axes. Batch linked stone by shared geometry.
  const abbey=await load('ruins/Abbey')
+ const bellTick=vespers(scene,await load('world/vespers'),abbey,save,low)
  const processionTick=procession(scene,abbey,await load('world/procession'),low)
+ // The flight volumes begin above the walkable passage. Registering them
+ // as ordinary walls would close the arch to the player and ground mounts.
+ const belfry=[{...wall(0,-79.9,5.9,.6,21.3),bottom:5.7},
+   {...wall(0,-79.9,2.6,2.45,14.1),bottom:8.35},
+   ...[-1,1].map(side=>({...wall(8.3*side,-81,3.55,.46,17.1,side*.28),bottom:8.2}))]
  const course=trainingLine(floor)
  world.solids.push(...course)
  const training=await buildCourse(course,load)
@@ -94,14 +109,32 @@ export async function furnish(scene,world,save){
       }
     }
  })
+ await MeshoptDecoder.ready
+ const distanceToDetail=low?33:54
  for(const [geo,{mat,items}] of batches){
     mat.side=T.FrontSide;mat.envMapIntensity=.26
     mat.map.anisotropy=8;mat.normalMap.anisotropy=4
-    const batch=new T.InstancedMesh(geo,mat,items.length)
-    batch.castShadow=batch.receiveShadow=true
-    items.forEach((o,i)=>{o.updateMatrix();batch.setMatrixAt(i,o.matrix)})
-    scene.add(batch)
-    nearby.push({batch,items})
+    const kind=items[0].userData.module
+    const range=kind==='Scree'?39:['Keep Drum','Crowned Spire','Pinnacle'].includes(kind)?206:134
+    const make=(geometry,cast)=>{
+      const b=new T.InstancedMesh(geometry,mat,items.length)
+      b.castShadow=cast;b.receiveShadow=true
+      b.count=0;b.visible=false;scene.add(b)
+      return b
+    }
+    const batch=make(geo,true)
+    let far
+    if(range>distanceToDetail&&levels[kind]){
+      const [n,src]=levels[kind]
+      const index=new Uint16Array(n)
+      MeshoptDecoder.decodeIndexBuffer(new Uint8Array(index.buffer),n,2,Uint8Array.from(atob(src),c=>c.charCodeAt(0)))
+      const lod=new T.BufferGeometry()
+      for(const [key,attr] of Object.entries(geo.attributes))lod.setAttribute(key,attr)
+      lod.setIndex(new T.BufferAttribute(index,1))
+      far=make(lod,false)
+    }
+    for(const o of items)o.updateMatrix()
+    nearby.push({batch,far,items,range:range*range})
  }
  for(const s of [-1,1]){
    await prop('p_brazier',s*3,-68,2,0,.48);fire(s*3,-68,1.7)
@@ -142,7 +175,8 @@ export async function furnish(scene,world,save){
    const o=await prop(b.id,b.x,b.z,b.h,b.id==='turtle'?0:-Math.PI/2,0,Math.max(-.3,height(b.x,b.z)))
    mounts.push(o);site('taming',b.x,b.z,'Befriend '+b.name,{beast:b})
  }
- const context={world,scene,site,load,save}
+ const insignia=await load('world/regalia'),heraldry=regalia(insignia)
+ const context={world,scene,site,load,save,heraldry}
  save.depths??={}
  for(const i of vaults.keys())save.depths[i]??={}
  const scenery=await decorate(context)
@@ -152,7 +186,7 @@ export async function furnish(scene,world,save){
  const stonesTick=await trailStones(context,sites)
  const {createMonster}=await import('./monsters.js')
  const extraDefs=[...invaders,...dungeonFoes]
- const added=await Promise.all(extraDefs.map(([id,name,x,z,h])=>createMonster(id,h,load)))
+ const added=await Promise.all(extraDefs.map(([id,name,x,z,h])=>createMonster(id,h,load,insignia)))
  const thorns=[]
  let index=0
  for(const [id,name,x,z,h,hp,seal=0,boss=0,vault,guard] of [...enemyDefs,...extraDefs]){
@@ -169,21 +203,26 @@ export async function furnish(scene,world,save){
    enemies.push({id,name,x,z,h,hp,max:hp,seal,boss,o,ring,dungeon,vault,guard,cd:1.3,wind:0,dead:o.visible?0:Infinity,pos:o.position})
    if(seal===1)bindRootbound(enemies.at(-1))
  }
+ scene.combatants=enemies
  let lastX=Infinity,lastZ=Infinity
- return {estate,sites,enemies,mounts,build,training,tick(t,p){
+ return {heraldry,estate,sites,enemies,mounts,build,training,belfry,tick(t,p){
   for(const pulse of thorns)pulse(t)
-  processionTick(t,p);scenery(t,p);villageTick(t,p);villagersTick(t,p);vaultTick(t,p);stonesTick(t,p)
+  bellTick(t,p);processionTick(t,p);scenery(t,p);villageTick(t,p);villagersTick(t,p);vaultTick(t,p);stonesTick(t,p)
   if(p&&Math.hypot(p.x-lastX,p.z-lastZ)>4){
     lastX=p.x;lastZ=p.z
-    for(const {batch,items} of nearby){
-      let count=0
+    for(const {batch,far,items,range} of nearby){
+      batch.count=0
+      if(far)far.count=0
       for(const o of items){
-        const k=o.userData.module
-        const range=k==='Scree'?39:['Keep Drum','Crowned Spire','Pinnacle'].includes(k)?206:134
-        if(o.position.distanceToSquared(p)<range*range)batch.setMatrixAt(count++,o.matrix)
+        const d=o.position.distanceToSquared(p)
+        if(d>=range)continue
+        const target=far&&d>distanceToDetail**2?far:batch
+        target.setMatrixAt(target.count++,o.matrix)
       }
-      batch.count=count;batch.visible=count>0;batch.instanceMatrix.needsUpdate=true
-      if(count)batch.computeBoundingSphere()
+      for(const b of [batch,far])if(b){
+        b.visible=b.count>0
+        if(b.visible){b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere()}
+      }
     }
   }
   if(p)for(const o of props){

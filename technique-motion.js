@@ -458,9 +458,30 @@ export function techniquePose(a){
    const span=Math.min(.235,(a.beats[beat+1]??d)-at)
    if(age<=0||age>=span)return pose
    const pulse=(peak,stop)=>s(age,0,peak)*(1-s(age,peak,stop))
-   const check=pulse(.038,span*.77),brace=pulse(.083,span)
    const side=(chain+beat)%2?-1:1
-   const hard=f==='smash'||f==='toll'||f==='dive'||f==='comet'||f==='wheel'&&beat===3
+   const hard=f==='smash'||f==='toll'||f==='dive'||f==='comet'||f==='wheel'&&beat===3&&m.variant!==18
+   // Short cuts glance off. A committed blow loads the grip for longer
+   // before springing back. Make room for both halves of a double strike.
+   const quick=f==='cut'||f==='wing'||f==='bash'||f==='thrust'
+   const peak=hard?.052:quick?.028:.039
+   const check=pulse(peak,span*(quick?.57:hard?.88:.74))
+   const brace=pulse(hard?.105:quick?.063:.084,span)
+   const rebound=s(age,peak*1.5,span*.66)*(1-s(age,span*.66,span))
+   if(!m.ultimate){
+     if(a.id==='staff'){
+       pose.roll+=side*.088*rebound
+       pose.reach+=(f==='thrust'?.074:.042)*rebound
+     }else if(a.id==='warden'){
+       pose.open+=.117*rebound
+       pose.lean+=.052*rebound
+     }else if(a.id==='sky'){
+       pose.bank+=side*.069*rebound
+       pose.open-=.136*rebound
+     }else{
+       pose.left+=(f==='wave'||f==='hail'?.12:-.12)*rebound
+       pose.reach+=.067*rebound
+     }
+   }
    if(a.id==='staff'){
      pose.reach-=(hard?.19:.13)*check
      pose.roll-=side*.19*check
@@ -532,7 +553,10 @@ export function combatPose(){
      from=previous
      carry.capture()
      time=0
-     duration=a?Math.min(.135,a.m.contact*.82):.095
+     // Allow the torso more time to decelerate after a heavy move.
+     // A fast follow-up still has its entire contact window available.
+     const heavy=last&&(last.m.ultimate||last.m.form==='smash'||last.m.form==='toll'||last.m.form==='dive')
+     duration=a?Math.min(heavy?.166:.135,a.m.contact*.82):heavy&&!relaxed?.142:.095
    }
    last=a
    const pose=techniquePose(a)
@@ -549,16 +573,17 @@ export function combatPose(){
      time=a?a.age:time+dt
      const base=s(time,0,duration),feet=s(time,0,duration*.76)
      const hands=s(time,duration*.12,duration)
+     const reach=s(time,duration*.06,duration*.92)
      for(const k in from){
        const alpha=k==='hipTurn'||k==='hipX'||k==='hipZ'||k==='plant'||k==='spreadFeet'?feet:
-         k==='pitch'||k==='roll'||k==='right'||k==='left'?hands:base
+         k==='pitch'||k==='roll'||k==='right'||k==='left'?hands:k==='reach'?reach:base
        let value=from[k]
        if(k==='turn'||k==='flip')value=Math.atan2(sin(value),Math.cos(value))
        out[k]=MathUtils.lerp(value,out[k],alpha)
        // Preserve the foot solve and the exact displacement of planted hips.
        // Keep some follow-through when a combo ends in guard. Cancel the
        // extra travel during a dodge, parry or other immediate interruption.
-       if((a||!relaxed)&&(k==='right'||k==='left'||k==='pitch'||k==='roll'||k==='lean'||k==='bank'||k==='twist'||k==='open'))
+       if((a||!relaxed)&&(k==='right'||k==='left'||k==='pitch'||k==='roll'||k==='lean'||k==='bank'||k==='twist'||k==='open'||k==='reach'))
          out[k]+=carry.offset(k,time,duration)*(a?1:.55)
      }
      if(time>=duration)from=null

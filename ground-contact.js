@@ -54,7 +54,7 @@ export function groundContact(scene,hero,surface,actors,foes){
    dummy.scale.set(w,1,d);dummy.updateMatrix()
    batch.setMatrixAt(i,dummy.matrix);opacity.setX(i,a);batch.count++
  }
- return function update(p,t,contact,mounted){
+ return function update(p,t,contact,mounted,dragon){
    batch.count=0
    const near=(x,z)=>Math.hypot(x-p.x,z-p.z)<24
    for(const a of villagers)if(near(a.x,a.z))mark(a.x,a.z,1.38,1.2,.59)
@@ -68,6 +68,16 @@ export function groundContact(scene,hero,surface,actors,foes){
    if(lift<3){
      const span=(mounted?2.7:1.46)+lift*.52
      mark(p.x,p.z,span,span,.46/(1+lift))
+   }
+   // Reuse the contact batch. Fade each shadow as its pad rolls up
+   // and let the central body shadow remain while the dragon takes off.
+   if(dragon?.root.visible){
+     const size=dragon.root.scale.x
+     for(const foot of dragon.feet){
+       if(foot.weight<.04)continue
+       const {x,z}=foot.target
+       mark(x,z,size*(foot.w*2+.25),size*(foot.h*2+.27),foot.weight*.74,dragon.root.rotation.y)
+     }
    }
    if(!mounted&&lift<.6){
      const yaw=hero.root.rotation.y

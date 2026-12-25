@@ -4,6 +4,7 @@ import {Person} from './art/story/person.js'
 import {height} from './world.js'
 import {wrecks,territories,bells,newBosses} from './frontier.js'
 import {glow} from './scene.js'
+import {corona} from './art/world/corona.js'
 import {finish} from './art/world/detail.js'
 const {sin,cos,PI}=Math,tau=PI*2,V=(...args)=>new T.Vector3(...args)
 const lit=(color,power=1)=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:power,roughness:.46})
@@ -45,7 +46,7 @@ function pendulum(parent,metal){
  wheel(parent,alloy,.5,.027,0,-.18,0).rotation.x=PI*.5
  wheel(parent,alloy,.2,.049,0,.75,0)
 }
-export async function decorate({world,scene,site,load,save}){
+export async function decorate({world,scene,site,load,save,heraldry}){
  if(new URLSearchParams(globalThis.location?.search).get('low')!=='1'){
    finish(alloy,1.5,1.12,.26)
    finish(iron,1.3,1.26)
@@ -202,6 +203,20 @@ export async function decorate({world,scene,site,load,save}){
    g.rotation.y=Math.atan2(-r.x,-r.z)
    const color=lit(r.color,1.8)
    const base=i===1?crystal:i===0?basalt:stone
+   // Set the twin watchfires outside the combat circle. The same crest
+   // glows on the way in and goes quiet when its sovereign falls.
+   const power=heraldry.pair(g,i,7.7,18.82,1.88)
+   const watch=[]
+   for(const s of [-1,1]){
+     const xx=s*7.7,zz=18.82
+     world.solids.push({x:x-xx*r.z-zz*r.x,z:z-zz*r.z+xx*r.x,h:g.position.y+7.8,r:1.13})
+     watch.push(add(g,glow(r.color,5),xx,5.52,zz))
+   }
+   track(g,t=>{
+     const lit=!(save.bosses&(1<<i))
+     power.value=lit?2.2+.56*cos(t*1.82):.12
+     for(const halo of watch)halo.material.opacity=lit?.31*power.value:0
+   })
    for(let j=0;j<12;j++){
       const a=j*tau/12
       if(j<2||j===11)continue
@@ -270,13 +285,13 @@ export async function decorate({world,scene,site,load,save}){
      add(top,glow(0x62ffe3,32),0,22,7)
    }else{
      const eclipse=add(top,new T.Group(),0,28,-4)
-     mesh(eclipse,orb,new T.MeshBasicMaterial({color:0x0e0616}),0,0,0,11,11,2.4)
+     mesh(eclipse,orb,new T.MeshBasicMaterial({color:0x0e0616}),0,0,-.6,10.9,10.9,.8)
      for(const [rad,t,m] of [[11.1,.48,gold],[12,.12,color],[13.7,.28,alloy],[14.4,.09,gold]])wheel(eclipse,m,rad,t,0,0,0)
      for(let j=0;j<36;j++){
        const a=j*tau/36
        mesh(eclipse,gem,j%3?alloy:gold,15*sin(a),15*cos(a),0,.35,j%3?1.6:4,.5).rotation.z=-a
      }
-     batch(eclipse);track(g,t=>{eclipse.rotation.z=t*.034;eclipse.visible=save.story?.ending!=='share'})
+     batch(eclipse);track(g,corona(eclipse,scene,save))
      for(const s of [-1,1]){
         ruin(top,'Broken Arch',s*23,-6,2,3.4,basalt).rotation.z=s*.24
         ruin(top,'Keep Drum',s*21,-6,-6,1.84,basalt)

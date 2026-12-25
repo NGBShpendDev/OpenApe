@@ -53,7 +53,8 @@ function upland(x,z,r,i,u,v,road){
  const fork=abs(across-(v-1090)*.96)*.72+max(0,1090-v,v-1260)
  const crest=abs(across+(v-1090)*.29)*.94+max(0,1090-v,v-1390)
  const ridge=abs(across-163+(v-1260)*250/130)*.47+max(0,1260-v,v-1390)
- const path=min(approach+max(0,v-1090),abs(r-meet),fork,crest,ridge)
+ const square=hypot(v-1090,u)
+ const path=min(max(0,square-8),approach+max(0,v-1090),abs(r-meet),fork,crest,ridge)
  if(road)return fade((5-path)/3.5)
  const a=sin(.026*x+.014*z+i)*cos(.034*z-.007*x),b=cos(.061*x+.042*z)+sin(.083*z-.013*x)
  const [width,skew,ridgeHeight,v0,u0,vr,ur]=headlands[i]
@@ -61,7 +62,7 @@ function upland(x,z,r,i,u,v,road){
  const shore=min(inlet*.63,1-hypot((v-1134)/(302+13*(i%3)),(u-(v-1134)*skew-52*a)/width)
    +.11*sin(.021*v+i)*cos(.023*u)+.074*a+.022*b)
  const slope=fade((v-792)/250)*fade((1445-v)/96)
- const site=min(hypot(v-1090,u),hypot(v-1260,across-163),hypot(v-1390,across+87))
+ const site=min(max(0,square-16),hypot(v-1260,across-163),hypot(v-1390,across+87))
  const away=fade((site-12)/26)
  const roadBed=1.22+9*slope+away*(1.25*sin(.03*r)+.53*b)*slope
  const crag=fade((path-8)/54)*away*(ridgeHeight*max(0,.34+a+.19*b)+3.3*b)

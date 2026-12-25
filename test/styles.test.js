@@ -27,11 +27,12 @@ test('Legacy Magic progression survives and styles keep separate XP and prerequi
    assert.equal(book.train(id,1),false)
    assert.equal(book.train(id,0),true)
    assert.equal(book.train(id,0),false)
-   book.earn(id,900)
+   book.earn(id,615)
    assert.equal(book.rank(id),6)
-   for(const i of [3,4])assert.equal(book.train(id,i),true)
-   assert.equal(book.train(id,5),false)
-   for(const i of [1,2,5])assert.equal(book.train(id,i),true)
+   // The shared foundation now opens the center branch immediately.
+   assert.equal(book.train(id,5),true)
+   assert.equal(book.train(id,16),false)
+   for(const i of [3,4,1,2])assert.equal(book.train(id,i),true)
    assert.equal(book.points(id),0)
    assert.equal(book.earn(id,1),false)
  }

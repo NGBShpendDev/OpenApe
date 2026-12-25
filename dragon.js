@@ -1,3 +1,4 @@
+import {caparison} from './art/world/regalia.js'
 import {surfaceLimit} from './biomes.js'
 import {companionFlight} from './dragon-companion.js'
 import {companionFx} from './companion-fx.js'
@@ -10,7 +11,9 @@ import {vitality,dragonGauge} from './dragon-vitals.js'
 import {dragonAura} from './dragon-aura.js'
 import {elementOf} from './dragon-elements.js'
 import {dragonBreath} from './dragon-fx.js'
+import {dragonFooting} from './dragon-footing.js'
 import {dragonMotion} from './dragon-motion.js'
+import {mastered} from './paths.js'
 import {growth,restHeight} from './dragon-growth.js'
 import * as T from 'three'
 import {glow} from './scene.js'
@@ -23,7 +26,7 @@ const vector=()=>new T.Vector3()
 const delta=(a,b)=>atan2(sin(b-a),cos(b-a))
 
 // Blender's bone axes are +Y along the spine and +Z up, inside a Y-up GLB.
-export function drake(model){
+export function drake(model,heraldry){
  const root=new T.Group(),b={}
  root.add(model)
  model.rotation.y=PI
@@ -40,7 +43,13 @@ export function drake(model){
    }
  })
  const kind=['fire','ice','dark'].find(key=>model.getObjectByName(key))||'cinder'
+ const inlay=heraldry&&caparison(heraldry,kind,b.Skull,model)
  const sample=dragonMotion(kind)
+ // The GLB root carries the axis conversion. Compose local hip rotation
+ // with the bind transform and always measure joint glide from rest.
+ const pelvis=b.Root??b.Barrel,bind=pelvis?.quaternion.clone()
+ const origin={},offset=vector()
+ for(const leg of ['ForeL','ForeR','HindL','HindR'])origin[leg]=b[leg]?.position.clone()
  // Store the extreme wing vertices in bind space. Use the weighted skin
  // each frame, since some starter wingtips sit across two finger groups.
  const tips={}
@@ -64,10 +73,13 @@ export function drake(model){
  model.rotation.order='YXZ'
  function pose(...args){
    const frame=sample(...args)
+   inlay?.(args[6]||0,args[9])
    model.position.y=frame.bob
    model.rotation.x=frame.pitch
    model.rotation.z=-frame.bank
    for(const name in frame.angles)b[name]?.rotation.fromArray(frame.angles[name])
+   if(bind&&frame.angles[pelvis.name])pelvis.quaternion.premultiply(bind)
+   for(const name in frame.offsets)if(origin[name])b[name].position.copy(origin[name]).add(offset.fromArray(frame.offsets[name]))
    for(const name in frame.scale)b[name]?.scale.fromArray(frame.scale[name])
    return frame
  }
@@ -124,10 +136,11 @@ function emberEgg(model,element){
  }}
 }
 
-export function createDragon({enemies,handle,model,breath,echo,concordModel,concordReward,impacts,onRelease,scene,p,save,skills,heal,hud,fx,persist,floor,aim,blocked,damage,reduced}){
+export function createDragon({heraldry,enemies,handle,model,breath,echo,concordModel,concordReward,impacts,onRelease,scene,p,save,skills,heal,hud,fx,persist,floor,aim,blocked,damage,reduced}){
  const state=save.dragon=dragonState(save.dragon)
  const element=elementOf(state),{name,tint,core}=element
- const {root,pose,b,tip}=drake(model),follow=companionFlight(),origin=vector(),end=vector(),landing=vector()
+ const {root,pose,b,tip}=drake(model,heraldry),follow=companionFlight(),origin=vector(),end=vector(),landing=vector()
+ const footing=dragonFooting(element.id,root,model,b,floor)
  const slipstream=companionFx(scene,element,b,tip)
  scene.add(root)
  let intro=!state.hatched,age=0,time=0,egg,caption,ready=0,meal=0,affection=0,pet=0
@@ -276,6 +289,7 @@ export function createDragon({enemies,handle,model,breath,echo,concordModel,conc
    if(feed){meal=time+6;save.meals--;life.feed()}else pet=time+12
    affection=time+2.2;sound('chirp')
    if(!feed&&skills.has('dragon',4))heal(12)
+   if(!feed&&skills.level('dragon')>=12)life.heal(10)
    if(!feed&&knows(13))life.heal({fire:25,ice:30,dark:20}[kind])
    if(feed&&knows(17))heal({fire:20,ice:35,dark:45}[kind])
    train(feed?40:20)
@@ -290,7 +304,7 @@ export function createDragon({enemies,handle,model,breath,echo,concordModel,conc
    if(ready>time)return fail(name+' needs '+Math.ceil(ready-time)+'s to breathe again')
    if(!e||e.dead||p.distanceTo(e.pos)>30)return fail('Face a target within 30 m')
    if(blocked(e))return fail(blocked(e))
-   assist=null;shot={e,start:time,hit:false,manual};ready=time+(skills.has('dragon',8)?3.5:5)
+   assist=null;shot={e,start:time,hit:false,manual};ready=time+(skills.has('dragon',8)?3.5:5)-(mastered(knows)?.75:0)
    sound('breath')
  }
  function combat(alt){
@@ -321,6 +335,7 @@ export function createDragon({enemies,handle,model,breath,echo,concordModel,conc
        shot.hit=true
        impact(end,min(3,e.h*.62+.9))
        fx.flash(end,tint,1.8)
+       if(skills.level('dragon')>=7)life.heal(5)
        train(12)
        damage(e,8,1,{amount:breathDamage(),label:name,color:tint})
      }
@@ -343,7 +358,7 @@ export function createDragon({enemies,handle,model,breath,echo,concordModel,conc
    if(!intro&&(ride<0||ride===3)){
      const moved=ride===3?Math.hypot(travel,alt-lastAlt):travel
      training.trail=(training.trail||0)+min(moved,dt*40)
-     if(training.trail>=60){training.trail-=60;train(15)}
+     if(training.trail>=60){training.trail-=60;train(skills.level('dragon')>=3?25:15)}
    }
    lastAlt=ride===3?alt:0
    // Fold the wings on a village visit, as in interiors. Mounted travel stays full size.
@@ -395,6 +410,7 @@ export function createDragon({enemies,handle,model,breath,echo,concordModel,conc
    if(flight)flight.wind=scene.userData.wind||0
    const pressure=max(firing,flight?.fire||0)
    const frame=pose(dt,t,speed,air,bank,nuzzle,pressure,young,flight,life.resting,flinch,ritual)
+   footing.update(dt,frame,air,flight,intro||!!root.userData.homeGoal)
    if(reduced()||vault||life.resting||root.userData.homeGoal)slipstream.clear()
    else slipstream.update(dt,flight,frame,root.scale.x,pressure)
    gauge.update(t,mounted,special(),meter.charge,meter.remaining(t),ritual,linkedMove())
@@ -440,7 +456,7 @@ export function createDragon({enemies,handle,model,breath,echo,concordModel,conc
    skip();reset=true;meter.reset();echoes.hide();trails(null);ritual=shot=assist=null;stream.hide();burstAt=rewardAt=-10;halo.hide();blast.hide()
  }
  const breathDamage=()=>Math.round((12+Math.floor(state.bond*.22))*skills.power('dragon'))
- return {link,get concordCast(){return ritual?.combo?ritual:null},get concord(){return ritual?.combo??linkedMove()},get casting(){return !!ritual},castUltimate,empower,knows,kind,get ultimate(){return special()},get charge(){return meter.charge},root,element,life,hurt,impact,breath,breathDamage,tick,camera,skip,recall,care,command,earn,train,
+ return {feet:footing.legs,link,get concordCast(){return ritual?.combo?ritual:null},get concord(){return ritual?.combo??linkedMove()},get casting(){return !!ritual},castUltimate,empower,knows,kind,get ultimate(){return special()},get charge(){return meter.charge},root,element,life,hurt,impact,breath,breathDamage,tick,camera,skip,recall,care,command,earn,train,
    get growth(){return grown},
    mouth(out){return b.Breath.getWorldPosition(out)},
    tip,

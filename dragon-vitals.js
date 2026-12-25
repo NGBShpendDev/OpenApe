@@ -2,7 +2,7 @@
 // wounds into a different journey or changes a companion's training record.
 export function vitality(level){
  let now=0,guard=0,regen=0,wake=0
- const maximum=()=>60+4*(level()-1)
+ const maximum=()=>60+4*Math.min(20,level()-1)+Math.max(0,level()-21)
  let hp=maximum()
  function heal(amount){
    hp=Math.min(maximum(),hp+amount)

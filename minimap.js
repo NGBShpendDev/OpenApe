@@ -72,7 +72,7 @@ export function createMinimap(canvas,p,enemies,merchants=[],sites=[],save={},per
        dot(a.x,a.z,'#162231',4)
        continue
      }
-     if(a.kind==='port'&&inside<0&&['chief','trader','scout'].includes(a.part)){
+     if((a.kind==='port'||a.kind==='march')&&inside<0&&['chief','trader','scout'].includes(a.part)){
        if(Math.hypot(a.x-p.x,a.z-p.z)*k<143)dot(a.x,a.z,a.part==='chief'?'#94ffe4':a.part==='trader'?'#ffcb65':'#b6caff',7)
        continue
      }

@@ -6,7 +6,30 @@ import {studio} from './art/armory/studio.js'
 import {sound} from './foley.js'
 import {gearCatalog,maxForge,ids,slots} from './equipment.js'
 
-let viewer
+let viewer,observer
+// A single turntable follows the player between the pack and the armory.
+export function mountFigure(stage,show){
+  viewer??=studio()
+  viewer.then(v=>{
+    if(!stage.isConnected||stage.closest('dialog')?.open===false)return
+    observer?.disconnect()
+    stage.replaceChildren(v.canvas)
+    const resize=()=>{
+      if(!stage.isConnected||stage.closest('dialog')?.open===false){watch.disconnect();return}
+      v.resize(stage.clientWidth,stage.clientHeight)
+    }
+    const watch=new ResizeObserver(resize)
+    observer=watch
+    watch.observe(stage)
+    resize()
+    v.reset()
+    show(v)
+  }).catch(error=>{
+    console.error(error)
+    stage.textContent='Preview unavailable'
+    viewer=null
+  })
+}
 const list={...slots,ring2:slots.ring}
 const sequence=Object.keys(slotNames)
 export function cycleGear(data,slot,step){
@@ -21,7 +44,7 @@ export function gearHud(save,apply,equipment){
   let timer
   function update(gear,changed){
     const equipped=loadout(gear)
-    shortcut.innerHTML=portrait(equipped.weapon)+portrait(equipped.outfit)+'<kbd>U</kbd>'
+    shortcut.innerHTML=portrait(equipped.weapon)+portrait(equipped.outfit)+'<span id="portrait"><img alt="" src="art/ape.webp"></span><kbd>U</kbd>'
     shortcut.children[0].style.borderColor=gearCatalog[equipped.weapon.id].rarity.color
     shortcut.children[1].style.borderColor=gearCatalog[equipped.outfit.id].rarity.color
     shortcut.title=equipped.weapon.name+' · '+equipped.outfit.name+'\nU · Armory\n[ ] · Change weapon\nShift + [ ] · Change outfit'
@@ -290,23 +313,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
   }
   choose(slot)
   frame.focus({preventScroll:true})
-  viewer??=studio()
-  viewer.then(v=>{
-    if(!stage.isConnected)return
-    preview=v
-    stage.replaceChildren(v.canvas)
-    const observer=new ResizeObserver(()=>{
-      if(!stage.isConnected){observer.disconnect();return}
-      v.resize(stage.clientWidth,stage.clientHeight)
-    })
-    observer.observe(stage)
-    v.reset()
-    draw()
-  }).catch(error=>{
-    console.error(error)
-    stage.textContent='Preview unavailable'
-    viewer=null
-  })
+  mountFigure(stage,v=>{preview=v;draw()})
 }
 
 // Values reflect the whole loadout after exchanging only the selected slot.

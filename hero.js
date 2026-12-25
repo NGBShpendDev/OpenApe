@@ -1,3 +1,4 @@
+import {regalia} from './art/world/regalia.js'
 import {moonwood} from './art/hero/moonwood.js'
 import {kingfisher,fur} from './art/hero/kingfisher.js'
 import {orderByKey} from './tide.js'
@@ -290,7 +291,7 @@ function mantle(chest,weave,clasps,pins) {
   return {tailor,flutter}
 }
 
-function beacon(staff) {
+function beacon(staff,art) {
   const tip = new T.Group()
   tip.position.set(-.027,1.105,0)
   staff.add(tip)
@@ -309,12 +310,15 @@ function beacon(staff) {
   halo.needsUpdate=true
   const glow=new T.Sprite(new T.SpriteMaterial({map:halo,color:0x43ffda,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}))
   tip.add(glow)
-  const ring=mesh(tip,new T.TorusGeometry(.213,.003,8,64),new T.MeshBasicMaterial({color:0x79ffe1}))
-  ring.castShadow=false
+  const {o:ring,uniforms}=art.mount(tip,'Orrery',2)
+  const {o:ferrule}=art.mount(staff,'QuillGuard',2,-.026,.569,0)
   const palette=[0x43ffda,0x72faff,0xff8537,0xc495ff,0x80ccff,0xffdc64]
   const tint=new T.Color()
   function focus(item){
     tip.position.y=item.focus
+    ferrule.position.y=item.focus*.515
+    ferrule.scale.setScalar(item.set?.74:.95)
+    uniforms.enamel.value.setHex(item.color).multiplyScalar(.39)
     palette[0]=item.color
     gem.visible=item.id==='mire'
     ring.position.x=gem.visible?gem.position.x:0
@@ -323,7 +327,8 @@ function beacon(staff) {
     const charge=smoothstep(cast,.34,.83)
     tint.setHex(palette[spell]??palette[0])
     glow.material.color.setHex(palette[0]).lerp(tint,charge)
-    ring.material.color.copy(glow.material.color)
+    uniforms.fireglass.value.copy(glow.material.color)
+    uniforms.radiance.value=1.4+charge*2.8
     ring.visible=gem.visible||charge>.05
     ring.rotation.set(.52*sin(1.6*t),t*1.4-.63,.2)
     gem.rotation.y=t*.36+charge*3.6
@@ -379,7 +384,8 @@ function ward(body) {
 
 const weapons=new Map()
 export async function createHero(load,gear) {
-  const [model,stave,clasps,armor,kit,plumes,fittings,saddle] = await Promise.all([load('hero/ape'),load('hero/staff'),load('armory/clasps'),load('hero/heron'),loadKit(load),load('hero/kingfisher'),load('hero/moonwood'),load('hero/reedbound')])
+  const [model,stave,clasps,armor,kit,plumes,fittings,saddle,insignia] = await Promise.all([load('hero/ape'),load('hero/staff'),load('armory/clasps'),load('hero/heron'),loadKit(load),load('hero/kingfisher'),load('hero/moonwood'),load('hero/reedbound'),load('world/regalia')])
+  const art=regalia(insignia)
   const root=new T.Group(), body=new T.Group(), staff=new T.Group()
   root.add(body,saddle)
   saddle.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
@@ -451,6 +457,8 @@ export async function createHero(load,gear) {
       const edge=mesh(cuff,new T.CylinderGeometry(.069-y*.067,.069-y*.067,.017,16),brass)
       edge.position.y=y
     }
+    const jewel=art.mount(cuff,'Aegis',1,0,0,.062,.142)
+    jewel.o.rotation.z=s*1.57
     bracers.push(wrist)
     const ankle=socket('foot_'+side)
     footwear.push(ankle)
@@ -473,7 +481,7 @@ export async function createHero(load,gear) {
     const buckle=mesh(shaft,new T.CylinderGeometry(.087,.087,.022,14),brass)
     buckle.position.y=.1
   }
-  const {tip,flicker,focus}=beacon(staff)
+  const {tip,flicker,focus}=beacon(staff,art)
   const animate=heroMotion(rig,root,body,staff,cloak.flutter,flicker,ward(body))
   let active=stave,previous,orbits=[]
   function equip(data){

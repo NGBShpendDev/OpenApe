@@ -120,10 +120,10 @@ dialog::backdrop,#panel::backdrop,#saga::backdrop,#artBook::backdrop{background:
 #saga .chapters nav button{padding:9px;font-size:13px}
 #saga .passage{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
 #saga .passage button{flex:auto}
-#panel:has(canvas){width:min(94vw,840px)}
-#panel:has(canvas) .bookNav{margin-bottom:12px}
-#panel:has(canvas) .eyebrow{display:none}
-#panel:has(canvas) h2{text-align:center;font-size:24px;margin:0}
+#panel:has(.worldMap){width:min(94vw,840px)}
+#panel:has(.worldMap) .bookNav{margin-bottom:12px}
+#panel:has(.worldMap) .eyebrow{display:none}
+#panel:has(.worldMap) h2{text-align:center;font-size:24px;margin:0}
 #sheet canvas{max-width:min(calc(94dvh - 186px),650px);min-width:260px}
 .supplies{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
 .supplies>div,.homestead,#sheet .mountList button{display:flex;align-items:center;gap:14px;background:#07171d88;padding:14px 16px;border:1px solid var(--line);color:var(--cream);font-weight:600}

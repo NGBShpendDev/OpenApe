@@ -54,10 +54,11 @@ const contacts=[
 ]
 export function sound(event,spell){
  if(event==='ferry'){
+   const gain=spell??1
    for(const delay of [0,.22,.61]){
      const decay=delay>.5?1.9:.19
-     voice(1540,870,.07,.24,true,delay)
-     for(const [hz,level] of [[416,.17],[911,.086],[1682,.042]])voice(hz,hz*.997,decay,level,false,delay)
+     voice(1540,870,.07,.24*gain,true,delay)
+     for(const [hz,level] of [[416,.17],[911,.086],[1682,.042]])voice(hz,hz*.997,decay,level*gain,false,delay)
    }
  }
  if(event==='relic'){

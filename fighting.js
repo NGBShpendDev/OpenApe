@@ -1,3 +1,5 @@
+import {mastered} from './paths.js'
+import {createEchoes} from './milestones.js'
 import {createLinks} from './combat-links.js'
 import {Vector3,MathUtils} from 'three'
 import {schools,styles} from './styles.js'
@@ -49,7 +51,8 @@ export function steeringWeight(a){
 // Each action commits a direction on entry. Travel is fed to the regular
 // collision solver. Damage samples the resulting position on the contact frame.
 export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hit,fail,
-  target,blocked,strike,read,spend,restore,launch,notify,persist,resetCast,onFinisher}){
+  target,blocked,strike,read,spend,restore,launch,notify,persist,resetCast,onFinisher,onEcho}){
+ const echoes=createEchoes()
  const links=createLinks(),charge={},ready={}
  for(const id of schools){charge[id]=0;ready[id]=Array(5).fill(0)}
  let tide=0
@@ -57,7 +60,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
  const has=i=>book.has(save.style,i)
  function resetChain(){links.clear();chain=until=guard=answer=0;pending=null}
  function reset(){
-   tide=0;resetChain();action=null;visual.clear()
+   tide=0;echoes.reset();resetChain();action=null;visual.clear()
    for(const id of schools){charge[id]=0;ready[id].fill(0)}
  }
  function equip(id){
@@ -72,7 +75,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
  function cycle(step=1){
    equip(schools[(schools.indexOf(save.style)+step+schools.length)%schools.length])
  }
- function credit(id,bonus=false,slot){
+ function credit(id,bonus=false,slot,at,finisher=false){
    if(action?.m.ultimate&&action.id===id)return
    const before=charge[id]
    // Reward a completed combo or a timed defense. Free, repeatable attacks
@@ -88,8 +91,20 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
      }
      hit(p,tide?'Tidecall · '+tide+'/3':extra?'Storm · +35 charge':'Harbor','#9cffe0',2)
    }
-   charge[id]=min(100,before+gain+extra)
-   if(book.earn(id,bonus?24:15))notify(styles[id].name+' talent available   ·   K')
+   const level=book.level?.(id)??1
+   charge[id]=min(100,before+gain+extra+(level>=12?4:0))
+   book.earn(id,bonus?24:15)
+   const echo=at&&echoes.land(id,level,finisher)
+   if(echo){
+     if(mastered(i=>book.has(id,i)))charge[id]=min(100,charge[id]+8)
+     onEcho?.(id,echo,at)
+     for(const res of ['mana','hp','stamina'])if(echo[res])restore(res,echo[res])
+     for(const foe of enemies){
+       if(foe.dead||blocked(foe)||gap(foe.pos,at)>echo.radius||Math.abs(foe.pos.y-at.y)>echo.radius)continue
+       if(strike(foe,echo.power,echo.name,styles[id].color,strikeProfile(id==='staff'?'smash':'bolt'),id)
+          &&echo.freeze&&!foe.dead&&!(foe.frozen>now+echo.freeze))freeze(foe,echo.freeze)
+     }
+   }
    if(before<100&&charge[id]===100&&id===save.style)hit(p,'Z · '+book.moveFor(id,5).name,'#ffe7aa',2.52)
  }
  function parried(){
@@ -272,7 +287,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
      if(f==='toll')guard=now+1.6
      if(f==='dive')ready.sky[1]=0
    }
-   credit(id,!!branch||reacted||harvest||third||dive||primed,i)
+   credit(id,!!branch||reacted||harvest||third||dive||primed,i,victims[0].pos,!!branch)
    if(id==='staff'){
      if(f==='cut'){chain=third?0:a.chain+1;until=now+2}
      if(f==='smash'&&(branch||has(4))){chain=2;until=now+2}
@@ -333,7 +348,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
      if(answer>now)return 'Riposte · 3 · '+(answer-now).toFixed(1)+'s'
      if(guard>now)return 'Guard · '+(guard-now).toFixed(1)+'s'
    }
-   return ''
+   return echoes.hint(save.style)
  }
  return {cycle,equip,advance,resolve,press,reset,parried,block,credit,cancel,hint,
    get link(){return links.state(now)},
@@ -342,7 +357,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    spellHit(ticket,at,bonus,i){
      const branch=links.confirm(ticket,now)
      if(branch)visual.finishLink('magic',at,aim,branch,4.8)
-     credit('magic',bonus||!!branch,i)
+     credit('magic',bonus||!!branch,i,at,!!branch)
      return branch
    },
    clearBuffer(){pending=null},hurt(){links.clear();chain=answer=0;pending=null},

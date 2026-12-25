@@ -1,3 +1,4 @@
+import {marches} from './outlands.js'
 import {radius} from './biomes.js'
 import * as T from 'three'
 import {finish} from './art/world/detail.js'
@@ -88,6 +89,7 @@ export function banks(parent,soil,kit,low,fronds,reeds,player){
        const x=cx+(random()-.5)*span,z=cz+(random()-.5)*span,y=seaHeight(x,z)
        if(y<.28||seaTrail(x,z)>.02)continue
        const i=bearing(x,z),d=coasts[i]
+       if(marches[i].points.some(a=>(x-a.x)**2+(z-a.z)**2<(a.j?10:27)**2))continue
        if(Math.hypot(x-d.camp[0],z-d.camp[1])<25||[d.portal,d.survey,d.post,d.trial,d.den,d.spire].some(([a,b])=>Math.hypot(x-a,z-b)<12))continue
        const size=.55+random()**2*(type==='Grove'?1.7:4)
        dummy.position.set(x,y-.16,z)

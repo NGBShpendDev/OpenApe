@@ -54,6 +54,12 @@ test('Title, save isolation, menu navigation and settings', {
     await click('#optionsButton');await click('[name="compact"]')
     await press('Escape');await click('#resume')
     await page.waitForFunction(()=>document.querySelector('#health + output').textContent==='100')
+    assert(await page.evaluate(()=>{
+      const bounds=id=>document.getElementById(id).getBoundingClientRect()
+      const left=bounds('vitals'),right=bounds('abilities')
+      return left.width>0 && left.right<innerWidth*.35 && right.width>0 && right.left>innerWidth*.65 &&
+        left.top>innerHeight*.75 && right.top>innerHeight*.75
+    }),'Health and abilities leave the center clear')
     await click('#radar')
     await visible('#panel[open] canvas')
     await click('#panel canvas')
@@ -70,7 +76,17 @@ test('Title, save isolation, menu navigation and settings', {
     assert.match(await text('#spellTip'),/Arc Bolt.*mana/)
     await shot('hud')
     await click('#actions [data-key="Pause"]')
+    await visible('.pauseHero canvas')
     await shot('pause')
+    for(const [width,height] of [[390,844],[844,390]]){
+      await page.setViewport({width,height})
+      assert(await page.$eval('#resume',button=>{
+        const r=button.getBoundingClientRect()
+        return r.top>=0 && r.bottom<=innerHeight && r.width>0
+      }),'Resume stays reachable on compact screens')
+      await shot('pause-'+width)
+    }
+    await page.setViewport({width:1440,height:900})
     await click('.pauseParty [data-route="KeyK"]')
     await visible('[data-school=magic][aria-pressed=true]')
     await click('[data-knot="0"]')

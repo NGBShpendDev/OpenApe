@@ -4,11 +4,11 @@ const smooth=u=>(u=min(1,max(0,u)),u*u*(3-2*u))
 
 // Integral of the speed envelope across this tick. Keep the original
 // 12 m/s mean and 460 ms duration even when a slow frame crosses the end.
-export function rollRate(remaining,dt){
-  if(!dt)return 0
-  const start=min(1,remaining+dt/.46),end=max(0,remaining)
+export function rollRate(remaining,dt,duration=.46){
+  if(!dt||remaining>=1||remaining<=-dt/duration)return 0
+  const start=min(1,remaining+dt/duration),end=max(0,remaining)
   const path=u=>u-.43*sin(2*PI*u)/(2*PI)
-  return 12*.46*(path(start)-path(end))/dt
+  return 12*duration*(path(start)-path(end))/dt
 }
 
 export function steeringRate(vx,vz,x,z){
@@ -43,4 +43,20 @@ export function chase(){
     return f
   }
   return {tick,reset}
+}
+
+// Treat a giant's torso as a soft obstacle on the boom, even when the
+// player has broken lock and the giant is no longer the selected target.
+export function giantClearance(from,to,actor,height){
+ const dx=to.x-from.x,dz=to.z-from.z,length=Math.hypot(dx,dz)
+ if(length<.01)return 1
+ const x=actor.x-from.x,z=actor.z-from.z
+ const along=(x*dx+z*dz)/length
+ const width=height*.34,side=Math.abs(x*dz-z*dx)/length
+ if(along<=0||side>=width||along>length+width)return 1
+ const y=from.y+(to.y-from.y)*min(1,along/length)-actor.y
+ if(y>height+.4||y<-.2)return 1
+ const weight=(1-smooth((side/width-.57)/.43))*smooth(along/.9)
+ const stop=max(.9,along-Math.sqrt(width*width-side*side))
+ return 1-weight*max(0,1-stop/length)
 }

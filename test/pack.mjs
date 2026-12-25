@@ -91,7 +91,17 @@ test('Pack controls, specialty storage, bank and nearby loot persist in the sele
      await page.evaluate(()=>Promise.all([...document.querySelectorAll('.fieldPack img')].map(img=>img.decode())))
      await page.screenshot({path:join(process.env.QA_SHOTS,name+'.jpg'),quality:94})
    }
+   await page.waitForSelector('.mannequin canvas',{visible:true})
    await shot('guild-pack')
+   const beforePreview=(await read()).inventory.worn
+   await click('[data-stack=frost]')
+   const label=()=>page.$eval('.figureStatus',el=>el.textContent)
+   assert.match(await label(),/^Preview/)
+   await click('.tryGear')
+   assert.match(await label(),/^Equipped/)
+   await click('.tryGear')
+   assert.match(await label(),/^Preview/)
+   assert.deepEqual((await read()).inventory.worn,beforePreview)
    await click('[data-stack=logs]')
    await click('[aria-label="Select one"]')
    await click('[aria-label=Increase]')

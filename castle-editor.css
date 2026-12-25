@@ -89,3 +89,32 @@ body:has(#decorator[open]) #overlay{visibility:hidden}
 #decorator .editTray{max-width:100%}
 #decorator .editTray:has([data-op=west]:not([hidden])) .pieceActions{grid-template-columns:repeat(3,auto)}
 @media(max-height:800px){#decorator .finishes{gap:10px}#decorator aside{gap:8px;padding-top:14px}}
+#decorator [data-op=slots]{font-size:12px;padding:7px 10px;border-color:#cfa97763;color:#f0d8a2}
+#decorator .drawingSlots{display:grid;gap:6px}
+#decorator .drawingSlots div{display:flex;align-items:center;gap:4px;background:#0b2026;padding:5px}
+#decorator .drawingSlots span{flex:1;font-size:12px}
+#decorator .drawingSlots small{display:block;font:11px/1.35 Inter,sans-serif;color:#b6cfcb}
+#decorator .drawingSlots button{font-size:11px;padding:6px}
+#decorator aside{overflow:auto}
+#decorator .pieces{min-height:115px}
+#decorator .finishes{min-height:120px}
+@media(max-width:760px){#decorator .drawingSlots div{flex-wrap:wrap}}
+
+#decorator .catalogFilters{flex-wrap:wrap;gap:3px}
+#decorator .catalogFilters button{padding:6px 9px;font-size:11px;flex:1 0 auto}
+#decorator .finishes{align-content:start;grid-template-columns:minmax(0,1fr)}
+#decorator .finishes>strong{font:18px var(--serif);color:var(--gold)}
+#decorator .finishes>small{font:12px/1.45 Inter,sans-serif;color:#b4ccc7}
+#decorator .finishes .themeChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(94px,100%),1fr))}
+#decorator .themeChoices button{display:flex;align-items:center;gap:6px;text-align:left;background:#112e35}
+#decorator .themeChoices i{height:18px;width:18px;flex-shrink:0;border-radius:50%;box-shadow:0 0 0 1px #ffdea563}
+#decorator .badgeChoices button{display:grid;align-items:center;justify-items:center;flex:1}
+#decorator .badgeChoices img{width:34px;height:33px}
+#decorator .finishes .setCard{display:flex;align-items:center;text-align:left;gap:10px;padding:7px;background:linear-gradient(105deg,#214249,#0a222a);border:var(--rule)}
+#decorator .setCard img{width:28%;max-height:64px;object-fit:contain}
+#decorator .setCard span{font:15px var(--serif);color:var(--gold);flex:1}
+#decorator .setCard small{display:block;font:11px/1.4 Inter,sans-serif;color:#b9dfd8;margin-top:5px}
+#decorator .setCard:disabled small{color:#fbb699}
+#decorator .pieceActions{flex-wrap:wrap}
+#decorator .pieceActions button:is([data-op=paint],[data-op=dress],[data-op=extend],[data-op=row]){border-color:#77cbb493;color:#a7f2d8}
+@media(max-width:720px){#decorator .setCard img{display:none}#decorator .finishes .setCard{padding:5px}#decorator .pieceActions{justify-content:center}}

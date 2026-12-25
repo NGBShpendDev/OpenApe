@@ -8,17 +8,28 @@ const side=i=>i%2?1:-1
 
 // UV.x runs along each stroke. Reveal the baked rim through moving
 // wisps from the existing impact atlas, then let the core cool separately.
-export function comboMaterial(tint,atlas){
+export function comboMaterial(tint,atlas,contact=false){
  return new T.ShaderMaterial({
+   defines:contact?{CONTACT_STROKE:1}:{},
    vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,toneMapped:false,
    uniforms:{tint:{value:new T.Color(tint)},atlas:{value:atlas},progress:{value:0},fade:{value:0}},
    vertexShader:`
      varying vec4 lightMask;
      varying vec2 st;
+     uniform float progress;
+     varying float depth;
      void main(){
        lightMask=color;
        st=uv;
-       gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+       vec3 pos=position;
+       #ifdef CONTACT_STROKE
+         // The root stays on the hit. Only the tips of flexible strands move.
+         float wave=uv.x*6.4+color.g*4.-progress*7.5;
+         pos.yz+=color.b*vec2(.18*sin(wave),.13*cos(wave))*sin(3.14159*progress);
+       #endif
+       vec4 view=modelViewMatrix*instanceMatrix*vec4(pos,1.);
+       depth=-view.z;
+       gl_Position=projectionMatrix*view;
      }`,
    fragmentShader:`
      varying vec4 lightMask;
@@ -26,6 +37,7 @@ export function comboMaterial(tint,atlas){
      uniform vec3 tint;
      uniform sampler2D atlas;
      uniform float progress, fade;
+     varying float depth;
      void main(){
        float fog=texture2D(atlas,.04+.42*vec2(fract(st.x-progress*.52),st.y)).r;
        float dist=st.x-progress*1.65+.11*fog;
@@ -34,7 +46,19 @@ export function comboMaterial(tint,atlas){
        float core=pow(rim,4.)*(.28+.48*hot);
        vec3 light=tint*(.42+.66*rim+.36*fog)+vec3(core);
        float alpha=lightMask.a*fade*min(1.,.46+.34*fog+.54*rim+.25*hot);
-       gl_FragColor=vec4(light,alpha);
+       #ifdef CONTACT_STROKE
+         float age=progress-.12*lightMask.g;
+         float x=st.x+.095*(fog-.5);
+         float front=x-2.7*age;
+         float pulse=exp(-44.*front*front);
+         float reveal=1.-smoothstep(.05,.52,x-5.*age);
+         float cool=smoothstep(-.18,.21,x+.87-1.83*progress+.23*fog);
+         light+=pulse*(.24+.47*rim)*vec3(1.,.91,.83);
+         // Preserve the saturated outer lip as the hot core recedes.
+         light=mix(light,light*tint,lightMask.b*(1.-rim)*.77);
+         alpha*=reveal*cool*(1.-.61*lightMask.b*(1.-fog));
+       #endif
+       gl_FragColor=vec4(light,alpha*smoothstep(.84,2.18,depth));
        #include <colorspace_fragment>
      }`
  })

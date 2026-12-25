@@ -76,8 +76,9 @@ export function handContacts(rig){
     const wrist=rig.bones['hand_'+side]
     upper.getWorldPosition(a);lower.getWorldPosition(b);wrist.getWorldPosition(c)
     const len=a.distanceTo(b),fore=b.distanceTo(c)
-    const lateral=s*outward
-    palm.set(m.ax+m.fz*lateral+m.fx*depth,m.top+.008,m.az-m.fx*lateral+m.fz*depth)
+    const shift=(m.shimmy||0)*PI/.34
+    const lateral=s*outward+s*.096*sin(shift)
+    palm.set(m.ax+m.fz*lateral+m.fx*depth,m.top+.008+.06*max(0,s*sin(shift))**2,m.az-m.fx*lateral+m.fz*depth)
     goal.copy(palm)
     goal.x-=m.fx*.154;goal.z-=m.fz*.154;goal.y+=.014
     aim.subVectors(goal,a)

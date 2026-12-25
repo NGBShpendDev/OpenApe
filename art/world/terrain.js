@@ -9,7 +9,7 @@ export function terrainMaterial(tex,player,weather,low){
   m.customProgramCacheKey=()=>low?'fen-soil-low':'fen-soil'
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{
-      soil:{value:tex.mud},bedding:{value:tex.bedding},fracture:{value:tex.fracture},
+      setts:{value:tex.setts},courses:{value:tex.courses},soil:{value:tex.mud},bedding:{value:tex.bedding},fracture:{value:tex.fracture},
       walker:player,conditions:weather
     })
     s.vertexShader=`
@@ -24,7 +24,7 @@ export function terrainMaterial(tex,player,weather,low){
       vGround=normal;
     `)
     s.fragmentShader=`
-      uniform sampler2D soil,bedding,fracture;
+      uniform sampler2D setts,courses,soil,bedding,fracture;
       uniform vec3 walker;
       uniform vec4 conditions;
       varying vec4 vTerrain,vRegion;
@@ -81,10 +81,32 @@ export function terrainMaterial(tex,player,weather,low){
       }
       float gritMask=mix(.21,.72,path)+.28*cliff;
       diffuseColor.rgb*=max(.63,1.+(stones-.5)*gritMask);
+      // Follow the same field as the pathfinding and grass masks. Rotate
+      // the survey a little off grid and let the mire reclaim low joints.
+      vec2 paving=mat2(.993,-.118,.118,.993)*q*.258+drift*.041;
+      vec3 cut=texture2D(courses,paving).rgb;
+      float crown=cut.b;
+      float intact=smoothstep(.17,.64,path+.32*(bank-.48)+.52*(crown-.48));
+      float precinct=1.-smoothstep(4.6,7.1,length(q-vec2(0.,-68.)));
+      float roadEdge=1.-smoothstep(1.4,2.37,abs(q.x)+.75*(sward-.5));
+      float pilgrim=roadEdge*smoothstep(-5.,3.,q.y)*(1.-smoothstep(13.,21.,q.y));
+      float masonry=max(intact,max(precinct,pilgrim));
+      masonry*=dry*smoothstep(.72,.96,vUp)*(1.-snowCover*.86);
+      masonry*=1.-smoothstep(.03,.41,cliff);
+      float worn=smoothstep(.14,.48,crown+.19*(bank-.5)+.14*(grit-.5));
+      masonry*=mix(.46,1.,worn);
+      vec3 blocks=texture2D(setts,paving).rgb*vec3(.66,.72,.78);
+      blocks*=.73+.55*bank+.32*(loam-.48);
+      blocks=mix(blocks,moss*.57,(1.-worn)*.43);
+      blocks*=mix(vec3(1.),vec3(.55,.32,.31),vRegion.x);
+      blocks*=mix(vec3(1.),vec3(.53,.64,.78),vRegion.w);
+      blocks*=mix(vec3(1.),vec3(.46,.67,.68),vRegion.z);
+      diffuseColor.rgb=mix(diffuseColor.rgb,blocks,masonry);
       // Water fills the low patches of the road first, leaving individual
       // stones and the raised margins of mossy banks matte.
       float rainSoak=conditions.x*(1.-vRegion.x*.96)*(1.-snowCover*.84);
       float basin=.46*clods.r+.34*sward+.2*bank+.15*(stones-.5);
+      basin=mix(basin,.73*basin+.41*crown-.056,masonry);
       float level=.273+.31*rainSoak;
       float damp=1.-smoothstep(.094+level,.28+level,basin);
       float levelBank=smoothstep(.904,.997,vUp);
@@ -99,10 +121,13 @@ export function terrainMaterial(tex,player,weather,low){
       float surface=mix(.012*turf.g+.003*grit,.006*grit+.013*stones,path);
       surface+=.005*clods.r+.016*sward;
       surface=mix(surface,.042*strata+.008*grit,cliff);
-      surface*=1.-.84*film;
+      surface=mix(surface,.041*crown+.004*grit,masonry);
+      surface*=1.-.9*film;
     `).replace('#include <normal_fragment_maps>',`
       // Differentiate the final blended height, rather than sampling the
       // original repeated bump map three more times on every surface.
+      vec2 slope=(cut.rg-.5)*1.42*masonry*(1.-film);
+      normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x-.118*slope.y,0.,.118*slope.x+slope.y));
       vec3 soilDX=dFdx(-vViewPosition),soilDY=dFdy(-vViewPosition);
       vec3 rx=cross(soilDY,normal),ry=cross(normal,soilDX);
       float detSoil=dot(soilDX,rx);
@@ -113,7 +138,7 @@ export function terrainMaterial(tex,player,weather,low){
       totalEmissiveRadiance+=innerGlow;
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
-      roughnessFactor=clamp(.973-.073*path-.11*wet-.23*rainSoak-.318*film+.04*(grit-.61),.352,.99);
+      roughnessFactor=clamp(.973-.073*path-masonry*(.12+.11*crown)-.11*wet-.23*rainSoak-.318*film+.04*(grit-.61),.235,.99);
     `)
   }
   return m

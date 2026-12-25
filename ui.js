@@ -48,7 +48,9 @@ function apply(){
 }
 apply()
 const box=document.getElementById('system')
+let pauseWatcher
 export function dialog(title,html,back,caption='Mudtopia'){
+ pauseWatcher?.disconnect()
  box.innerHTML=`<button class="dismiss" aria-label="${back?'Back':'Close'}">${back?icon('back'):'×'}</button>
  <div class="eyebrow">${caption}</div><h2 id="systemTitle">${title}</h2>${html}`
  box.querySelector('.dismiss').onclick=back||(()=>box.close())
@@ -98,15 +100,15 @@ export function settings(back){
 const topics=[
  ['Exploration',[
  ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Skills / pack / armory','K / I / U'],['Cycle weapon','[ or ]'],['Cycle outfit','Shift + [ or ]'],['Guide / sound','H / V'],['Pause / resume','Esc']
- ],'Use Arrow on the quest panel to toggle directions. Free roam keeps your progress and hides the quest arrow. Choose Scout for the nearest unsurveyed landmark or use the atlas to mark your own route. Open J → Trails to find the four witnesses. Each trail leads to a hidden chamber off a shrine aisle. Follow the sandbars beyond the villages to eight islands. Read each camp log to unlock travel in J → The Unwritten Coast. Ask Ivo about The Fifth Ferry. Tap E in the gold band during a trade to earn a river pearl.'],
+ ],'Use Arrow on the quest panel to toggle directions. Choose Explore to follow waypoints. See J → Fieldwork for repeatable gear and skill rewards throughout the story. Choose Scout for the nearest unsurveyed landmark or use the atlas to mark your own route. Open J → Trails to find the four witnesses. Each trail leads to a hidden chamber off a shrine aisle. Follow the sandbars beyond the villages to eight islands. Read each camp log to unlock travel in J → The Unwritten Coast. Ask Ivo about The Fifth Ferry. Tap E in the gold band during a trade to earn a river pearl.'],
  ['Combat',[
- ['Style / talents','B / K'],['Style / dragon ultimate','Z / 6'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or tap right-click'],['Aim on foot','Hold right-click or C'],['Toggle HUD','Backquote'],['Parry / dodge','X / F'],['Twin strike','Hit → dragon L → hit'],['Boss rematches','J → Echo trials'],['Eat a meal','Q']
+ ['Koda · tactics','J → Koda → Companion'],['Bellstorm / investigate / greet','7'],['Style / talents','B / K'],['Style / dragon ultimate','Z / 6'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or tap right-click'],['Aim on foot','Hold right-click or C'],['Toggle HUD','Backquote'],['Parry / dodge','X / F'],['Twin strike','Hit → dragon L → hit'],['Boss rematches','J → Echo trials'],['Eat a meal','Q']
  ],'Vary attacks and parry to break a boss’s guard for +50% damage. Strike a healing enemy to interrupt Rally. Approach from behind for a +40% ambush. Press B to cycle styles. Train in K → Fighting styles. Hits and counters charge Z separately for each style. Land Z with a trained dragon ultimate for 25 dragon charge. Cast 6 at full charge within 5s for Concord (+20% damage and a follow-up based on your opening style and dragon). Preview all 15 combinations in O → Concord. With Arcane, follow Arc Bolt with Fireburst for 50% extra damage, or shatter ice with fire for double damage. Land three hits to empower Stormcall. Parry just before impact.'],
  ['Camp & mounts',[
  ['Pack, bags & bank','I'],['Nearby loot','Shift U'],['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['House plans & yard','Shift H or Home'],['Decorate on your plot','Shift I'],['Sun lift in the keep','E on the disk'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Dragon roost','O'],['Pet / feed dragon','P / N'],['Breath / ride','L / Y']
  ],'Open the roost with O to check bond, set combat behavior and train Dragon talents. Earn XP through care, travel and combat. At 30 bond it assists in combat. At 100 you can fly together. Gather blue mushrooms and feed the Mosshorn two herbs. Fish by the skiff east of camp. Cook at the campfire or save fish for the Tideback. Cut cypresses and bring three logs south to build your first home.'],
  ['Parkour',[
- ['Vault a low obstacle','Sprint straight at it'],['Wall run','Sprint alongside a wall'],['Kick off the wall','Space'],['Catch a ledge','Sprint or jump toward it'],['Hang','Release direction on catch'],['Pull up','Keep moving in or tap Space'],['Drop','C or move away']
+ ['Precision walk','Hold C while moving'],['Quickstep','Shift + F'],['Fast descent','Hold C while falling'],['Carve a slide','Steer with movement keys'],['Slide leap','Space during a slide'],['Short / full jump','Tap / hold Space'],['Slide','Tap C at a sprint'],['Shimmy','Move along a ledge'],['Koda’s Windstep','After meeting Koda, tap Space again in air'],['Vault a low obstacle','Sprint straight at it'],['Wall run','Sprint alongside a wall'],['Kick off the wall','Space'],['Catch a ledge','Sprint or jump toward it'],['Hang','Release direction on catch'],['Pull up','Keep moving in or tap Space'],['Drop','C or move away']
  ],'Look south from the Lantern Mire starting point. Sprint straight over the stone marked with a glowing arrow and keep going. The ape will run along the wall, catch the far ledge and pull up.'],
  ['Gear',[
  ['River Guild','I → River Guild'],['Merchant stalls','E by a gold coin'],['Inspect a pickup','U or click its card'],['Browse gear','← / →'],['Switch slot','↑ / ↓'],['Compare appearance','Hold C'],['Equip selection','Enter'],['Cycle weapons','[ or ]'],['Cycle outfits','Shift + [ or ]']
@@ -116,7 +118,7 @@ const topics=[
  ],'Dive to build speed, then pull up with Space. Release the controls to coast and recover stamina. Face an enemy and watch for the targeting ring. Use E for a burning line with Fire, a wide fan of freezing spears with Ice or a drain on up to three nearby enemies with Dark. Dive strikes land you in the fight.']
 ,['Atlas',[
  ['Open atlas','M'],['Minimap range','Scroll on the minimap'],['Find a place','Search by name'],['Zoom','Wheel or + / −'],['Pan','Drag or arrow keys'],['Mark a waypoint','Click or Enter at centre'],['Add up to five stops','Shift + click or Add stop'],['Travel','M → Travel'],['Survey a landmark','E']
- ],'Follow any island beacon outwards to the high road. Survey the brass orrery to unlock a passage. Visit all three landmarks in a region for two wards. In free roam, the arrow follows your first waypoint. Each new stop advances automatically.']
+ ],'Follow any island beacon outwards to the high road. Survey the brass orrery to unlock a passage. Visit all three landmarks in a region for two wards. Meet the villagers by the orrery or open J → Tales of the High Road. Enter the arch at each pass to solve its inscriptions and claim a rare charm. While exploring, the arrow follows your first waypoint. Each new stop advances automatically.']
 ]
 export function guideContent(){
  return '<input type="search" class="guideSearch" aria-label="Search controls" placeholder="Search controls and tips" maxlength="48"><div class="guideTabs">'+topics.map(([title],i)=>`<button data-topic="${i}">${title}</button>`).join('')+'</div><div class="guidePage"></div>'
@@ -162,14 +164,25 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
  <button id="optionsButton">${icon('settings')}Settings</button>
  <button id="leave">${icon('home')}Return to title</button>
  </div>
+ <div class="pauseHero"></div>
  <aside class="pauseParty">
   <div class="eyebrow">Journey</div>
   <h3><span></span></h3><div class="pausedGoal"></div>
-  <button data-route="KeyK">${icon('skills')}<span>Fighting style<b>${style.name}</b></span><small id="pausedLevel"></small></button>
+  <button data-route="KeyK"><img class="styleIcon" alt=""><span>Fighting style<b>${style.name}</b></span><small id="pausedLevel"></small></button>
   <button data-route="KeyO"><img src="${companion.portrait}" alt=""><span>${companion.type} dragon<b>${companion.name}</b></span><small>Lv. ${level}</small></button>
-  <button class="pauseAtlas" data-route="KeyM">${icon('map')}<span>High road<b>${discoveries(save)} / 24 surveyed</b></span><small>${ways} passage${ways===1?'':'s'}</small></button>
-  <div class="pauseWealth"><span>Mudmarks &nbsp; ${Number(save.gold)||0}</span><span>River pearls &nbsp; ${Number(save.pearls)||0}</span></div>
+  <button class="pauseAtlas" data-route="KeyM"><img alt="" src="art/hud/expedition.webp"><span>High road<b>${discoveries(save)} / 24 surveyed</b></span><small>${ways} passage${ways===1?'':'s'}</small></button>
+  <div class="pauseWealth"><span><img alt="" src="art/hud/mudmark.webp">Mudmarks &nbsp; ${Number(save.gold)||0}</span><span><img alt="" src="art/hud/pearls.webp">River pearls &nbsp; ${Number(save.pearls)||0}</span></div>
  </aside>`,null,document.getElementById('region').textContent)
+ const stage=box.querySelector('.pauseHero')
+ pauseWatcher=new ResizeObserver(()=>{
+   if(!stage.clientWidth)return
+   pauseWatcher.disconnect()
+   import('./armory.js').then(({mountFigure})=>{
+     if(box.open&&stage.isConnected)mountFigure(stage,v=>v.show(save.gear,'front',save.crowned))
+   })
+ })
+ pauseWatcher.observe(stage)
+ box.querySelector('.styleIcon').src='art/armory/icon-'+(save.gear?.weapon||'mire')+'.webp'
  box.querySelector('.pauseParty h3 span').textContent=document.querySelector('#questJournal strong').textContent
  box.querySelector('.pausedGoal').textContent=document.getElementById('objective').textContent
  box.querySelector('#pausedLevel').textContent='Hero Lv. '+document.getElementById('level').textContent

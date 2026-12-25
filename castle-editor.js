@@ -1,20 +1,23 @@
-import {colors,finishes,finishState,building,structure,modules,plot} from './architecture.js'
+import {contents,carry,blueprint,sameTransform} from './building-layouts.js'
+import {designXP,level} from './construction.js'
+import {btn,picture,styleMenu,category,courtTools,recolor} from './court-studio.js'
+import {guild,inside,linear,finishState,building,structure,modules,plot} from './architecture.js'
 import * as T from 'three'
-import {collection,levels,deck,invalid,repeatable,changes,rug,hanging,maxCopies} from './castle-layout.js'
+import {transform,collection,levels,deck,invalid,repeatable,changes,rug,hanging,maxCopies} from './castle-layout.js'
 
 const {sin,cos,min,max,round,PI}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
-const picture=id=>'<img alt="" draggable="false" src="art/home/atelier/'+id+'.webp">'
-const btn=(id,title,hint=title)=>'<button type="button" data-op="'+id+'" title="'+hint+'">'+title+'</button>'
-export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,dragon,clear}){
+export function createDesigner({scene,camera,estate,save,p,hud,skills,persist,hero,dragon,clear}){
  const keep=estate.keep
  const box=document.createElement('dialog')
  box.id='decorator';box.setAttribute('aria-label','Cypress Rise estate editor')
  box.innerHTML=`<aside><header><small>CYPRESS RISE</small><h2>Estate studio</h2></header>
    <nav class="studioModes">${btn('furnish','Furnish')}${btn('build','Build')}${btn('design','Finishes')}</nav>
+   <button data-op="slots" type="button">Saved layouts</button><div class="drawingSlots" hidden></div>
    <div class="finishes" hidden></div>
    <nav>${btn('new','Catalog')}${btn('placed','My items')}${btn('stored','Stored')}</nav>
    <input type="search" aria-label="Find furniture" placeholder="Find a piece…">
+   <nav class="catalogFilters" hidden></nav>
    <div class="pieces"></div><footer>Drag a piece to move it. Drag empty space to pan. Scroll to zoom.</footer>
    </aside>
    <section class="blueRoom"><header><div class="floors"></div><div>${btn('cancel','Cancel')}${btn('save','Save layout')}</div></header>
@@ -23,7 +26,7 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
    <div class="editNote" role="status"></div>
    <div class="editTray"><div class="itemName"></div><div class="fine"><label>Rotation <output></output><input type="range" aria-label="Rotation" min="0" max="359" step="1"></label>
    <label>Height <output></output><input type="range" aria-label="Height" min="0" max="4.5" step=".025"></label></div>
-   <div class="pieceActions">${btn('turn','Rotate','Rotate 15° · R')}${btn('copy','Copy')}${btn('carry','Move floor')}${btn('west','West wing')}${btn('east','East wing')}${btn('store','Store')}${btn('done','Done')}</div></div>
+   <div class="pieceActions">${btn('turn','Rotate','Rotate 15° · R')}${btn('copy','Copy')}${btn('carry','Move floor')}${btn('paint','Style room')}${btn('dress','Room sets')}${btn('extend','Connect')}${btn('row','Repeat row')}${btn('loadRoom','Move contents')}${btn('west','West wing')}${btn('east','East wing')}${btn('store','Store')}${btn('done','Done')}</div></div>
    <div class="carryList" hidden></div></section>`
  document.body.append(box)
  const $=sel=>box.querySelector(sel),op=id=>$('[data-op="'+id+'"]'),surface=$('.surface'),find=$('input[type=search]')
@@ -31,7 +34,21 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
  const guide=new T.Group(),grid=new T.GridHelper(40,80,0xffdf9c,0x9be2ce)
  const border=new T.LineLoop(new T.BufferGeometry().setFromPoints([[-1,plot.min],[1,plot.min],[1,plot.max],[-1,plot.max]].map(([s,z])=>new T.Vector3(s*plot.half,deck[0]+.12,z))),
    new T.LineBasicMaterial({color:0xfcd78e,transparent:true,opacity:.77}))
- guide.add(border)
+ const ghost=new T.Group()
+ const previewPaint=new T.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.68,emissive:0x145550,roughness:.7})
+ guide.add(border,ghost)
+ function preview(b){
+   ghost.clear()
+   if(!b||b.disabled||reason)return
+   for(const row of tools.choice(+b.dataset.proposal)||[]){
+     const obj=keep.piece(row)
+     obj.traverse(child=>{if(child.isMesh){child.material=previewPaint;child.castShadow=false}})
+     ghost.add(obj)
+   }
+ }
+ const options=$('.finishes')
+ options.onpointerover=options.onfocusin=e=>preview(e.target.closest('[data-proposal]'))
+ options.onpointerleave=options.onfocusout=()=>ghost.clear()
  grid.material.transparent=true;grid.material.opacity=.29
  const mat=new T.MeshBasicMaterial({depthTest:false,depthWrite:false,transparent:true,opacity:.94})
  const selection=new T.Group()
@@ -40,25 +57,70 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
  }
  const fill=new T.Mesh(new T.BoxGeometry(),mat.clone());fill.renderOrder=61;fill.material.opacity=.14
  selection.add(fill);guide.add(grid,selection);guide.visible=false;scene.add(guide)
- let style,expose=false
- const catalogTab=()=>tab==='new'||tab==='build'
- const labels={walls:'Walls',roof:'Roof shape',tiles:'Roof tiles',windows:'Windows',glass:'Glazing',floor:'Floor pattern',stone:'Floor finish',trim:'Metalwork'}
- function styles(){
-   $('.finishes').innerHTML=Object.entries(finishes).map(([k,values])=>{
-     const swatches=colors[k]
-     const buttons=values.map((name,i)=>'<button type="button" data-finish="'+k+'" data-value="'+i+'" title="'+name+'" aria-label="'+name+'" aria-pressed="'+(style[k]===i)+'">'+(swatches?'<i style="background:'+swatches[i]+'"></i>':name)+'</button>').join('')
-     return '<section><div>'+labels[k]+'<span>'+(swatches?values[style[k]]:'')+'</span></div><div class="'+(swatches?'swatches':'shapes')+'">'+buttons+'</div></section>'
-   }).join('')+btn('resetDesign','Original finishes')
+ let style,expose=false,slots,room,group=[],linked=true
+ function library(){
+   $('.drawingSlots').innerHTML=slots.map((s,i)=>'<div><span>Plan '+(i+1)+'<small>'+(s?s.rows.filter(o=>o&&!o.stored).length+' pieces':'Empty')+'</small></span><button data-write="'+i+'">'+(s?'Replace':'Store')+'</button><button data-read="'+i+'" '+(s?'':'disabled')+'>Load</button></div>').join('')+'<small>Save layout to keep changes to your plans. Undo reverses a replacement.</small>'
  }
+ function loadPlan(slot){
+   const restored=keep.fromLayout(slot.rows),old=new Map(keep.layout.map(o=>[o.key,o]))
+   const seeds=new Map(keep.fromLayout([]).map(o=>[o.key,o]))
+   const changed=restored.filter(o=>!o.stored&&!sameTransform(o,seeds.get(o.key)))
+   for(const o of restored){
+     if(o.stored||sameTransform(o,old.get(o.key)))continue
+     const why=invalid(o,restored,save,p,keep.level)
+     if(why){
+       // Original fixtures can touch in the authored arrangement. Compare
+       // them to the factory plan before treating those contacts as new.
+       if(sameTransform(o,seeds.get(o.key))&&!why.includes('character')&&!changed.some(it=>invalid(it,[o],save,p,keep.level)))continue
+       status='Cannot load '+o.name+' · '+why;update();return
+     }
+   }
+   if([...restored,...sleeping].filter(o=>o.key.startsWith('copy')).length>maxCopies){status='Too many copies for this estate';update();return}
+   record();rows=restored;selected=null;style=finishState(slot.style);index=0;top=false;expose=true;tab='build'
+   status='Plan loaded · Save layout to keep it';center();refresh()
+ }
+ const catalogTab=()=>tab==='new'||tab==='build'
  let index=0,rows=[],sleeping=[],selected,drag,tab='new',a=0,distance=17,top=false,snap=false,serial=0
+ let drawer='',filter='All'
+ const tools=courtTools(keep,checkProposal)
+ function checkProposal(items){
+   if(!items?.length||items.includes(null))return 'No matching opening'
+   if([...rows,...sleeping].filter(o=>o.key.startsWith('copy')).length+items.length>maxCopies)return 'Copy limit reached'
+   const list=[...rows,...items]
+   for(const o of items){
+     const why=invalid(o,list,save,p,keep.level)
+     if(why)return why
+     if(drawer==='dress')for(const sign of [-1,1])for(const side of [-1,1]){
+       if(!inside(selected,transform(o,sign*o.w/2,side*o.d/2),-.28))return 'Needs a larger room'
+     }
+   }
+   return ''
+ }
+ const copyKey=()=>'copy'+Date.now()+'x'+serial++
+ function placeGroup(items){
+   if(reason||!items?.length)return
+   const why=checkProposal(items)
+   if(why){status=why;catalog();update();return}
+   record()
+   for(const o of items){o.key=copyKey();rows.push(o)}
+   if(drawer==='dress'){
+     room=null;expose=false;top=false;distance=11
+   }else{
+     selected=items.at(-1);distance=drawer==='extend'?23:Math.max(14,distance)
+   }
+   cx=selected.x;cz=selected.z
+   status=items.length+' added · Undo to remove the set'
+   drawer='';refresh()
+ }
  let cx=0,cz=40,previous,reason='',status='',editStart,dirty=false
  const undo=[],redo=[],copy=list=>list.map(o=>({...o}))
- const snapState=()=>({rows:copy(rows),index,style:{...style},expose,tab,top,key:selected?.key})
+ const snapState=()=>({rows:copy(rows),slots:[...slots],linked,index,style:{...style},expose,tab,top,key:selected?.key})
  function record(before=snapState()){undo.push(before);if(undo.length>60)undo.shift();redo.length=0}
  function history(from,to){
    if(!from.length)return
    to.push(snapState())
-   const s=from.pop();rows=s.rows;index=s.index;style=s.style;expose=s.expose;tab=s.tab;top=s.top;selected=rows.find(o=>o.key===s.key)
+   const s=from.pop();rows=s.rows;slots=s.slots;linked=s.linked;index=s.index;style=s.style;expose=s.expose;tab=s.tab;top=s.top;selected=rows.find(o=>o.key===s.key)
+   drawer='';filter='All'
    if(selected){cx=selected.x;cz=selected.z;if(expose)distance=max(distance,24)}
    else center()
    status='';refresh()
@@ -89,28 +151,46 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
  }
  function problem(o){
    const before=keep.layout.find(row=>row.key===o.key)
-   if(before&&!before.stored&&['x','z','level','a','y'].every(k=>before[k]===o[k]))return ''
+   if(sameTransform(before,o))return ''
    return invalid(o,rows,save,p,keep.level)
  }
  function catalog(){
-   const design=tab==='design',build=tab==='build'
-   $('.finishes').hidden=!design
-   $('.pieces').hidden=find.hidden=design
-   op('new').parentElement.hidden=build||design
+   ghost.clear()
+   if(!selected||(!building(selected.type)&&drawer!=='row')||(drawer==='row'&&!linear(selected.type)))drawer=''
+   const design=tab==='design',build=tab==='build',special=design||!!drawer
+   const panel=$('.finishes'),filters=$('.catalogFilters')
+   panel.hidden=!special
+   $('.pieces').hidden=find.hidden=special
+   op('new').parentElement.hidden=build||special
+   filters.hidden=special||!catalogTab()
    op('furnish').ariaPressed=String(!build&&!design)
    op('build').ariaPressed=String(build)
    op('design').ariaPressed=String(design)
    $('footer').textContent=design?'Finishes apply to the estate. Use Exterior or Plan to inspect your changes.':build?'Drag to place. Rooms have two arches. Choose a wing to connect one to the hall.':'Drag a piece to move it. Drag empty space to pan. Scroll to zoom.'
-   if(design){styles();return}
+   if(special){
+     if(drawer)$('footer').textContent=drawer==='paint'?'A custom finish stays with this room. Match estate to restore shared finishes.':'Hover to preview. Click to place. Undo removes the whole group.'
+     const scroll=panel.scrollTop
+     panel.innerHTML=design?styleMenu(style):tools.draw(drawer,selected,style)
+     panel.scrollTop=scroll
+     return
+   }
+   if(!filters.hidden){
+     const groups=build?['All','Rooms','Walls','Garden','Workshop']:['All','Palace','Classic']
+     if(!groups.includes(filter))filter='All'
+     filters.innerHTML=groups.map(k=>'<button data-filter="'+k+'" aria-pressed="'+(k===filter)+'">'+k+'</button>').join('')
+   }
    for(const id of ['new','placed','stored'])op(id).ariaPressed=String(tab===id)
    let list=catalogTab()?Object.keys(build?modules:collection).map(id=>keep.make(id)):rows.filter(o=>!!o.stored===(tab==='stored'))
-   list=list.filter(o=>o.name.toLowerCase().includes(find.value.toLowerCase()))
+   list=list.filter(o=>(!catalogTab()||filter==='All'||category(o.type,build)===filter)&&o.name.toLowerCase().includes(find.value.toLowerCase()))
    const pane=$('.pieces'),scroll=pane.scrollTop
    pane.replaceChildren()
    for(const o of list){
      const button=document.createElement('button')
+     const unlock=guild[o.type]?.[5]||0
+     button.disabled=unlock>level(save)
+     if(unlock)button.title=guild[o.type][6]
      button.dataset.kind=o.type;button.ariaPressed=String(!catalogTab()&&o.key===selected?.key)
-     button.innerHTML=picture(o.type)+'<span>'+o.name+'</span><small>'+(catalogTab()?'+ Place':tab==='stored'?'Restore':levels[o.level])+'</small>'
+     button.innerHTML=picture(o.type)+'<span>'+o.name+'</span><small>'+(button.disabled?'Level '+unlock:catalogTab()?'+ Place':tab==='stored'?'Restore':levels[o.level])+'</small>'
      button.onclick=()=>{
        if(reason)return
        if(catalogTab())return add(o.type)
@@ -123,7 +203,18 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
    pane.scrollTop=scroll
  }
  function update(){
+   if(room!==selected){
+     room=selected;group=linked?contents(room,rows):[]
+   }
+   if(group.length)carry(room,group)
    reason=selected?problem(selected):''
+   for(const {o} of group){
+     const m=keep.placed.get(o.key)
+     if(m)keep.move(o,m)
+     const why=problem(o)
+     if(why&&!reason)reason=o.name+' · '+why
+   }
+   op('slots').disabled=!!reason
    const note=$('.editNote')
    note.textContent=reason||status||(tab==='design'?'Choose finishes · Drag to pan · Scroll to zoom':selected?'Drag to move · R to rotate · Arrow keys to nudge':'Select a piece in the scene or choose one from the catalog')
    note.classList.toggle('invalid',!!reason)
@@ -141,11 +232,23 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
      b.scale.set(side?w:.041,.033,side?.041:d);b.position.set(side?0:w*s/2,0,side?d*s/2:0)
    }
    fill.scale.set(w,.018,d)
+   fill.material.opacity=reason ? .16 : building(o.type) ? .045 : .14
    op('copy').disabled=!repeatable(o.type)||!!reason
+   for(const id of ['paint','dress','extend','row']){
+     const b=op(id)
+     b.hidden=id==='row'?!linear(o.type):!building(o.type)||id==='dress'&&o.type==='Crossing'
+     b.disabled=!!reason;b.ariaPressed=String(drawer===id)
+   }
+   op('loadRoom').hidden=!building(o.type)
+   op('loadRoom').ariaPressed=String(linked)
+   op('loadRoom').disabled=!!reason
+   op('loadRoom').textContent=linked?'Contents · '+group.length:'Shell only'
+   op('loadRoom').title='Toggle moving furniture with this room'
    op('carry').hidden=save.house<3||structure(o.type)
    op('west').hidden=op('east').hidden=!building(o.type)
    $('input[aria-label=Height]').parentElement.hidden=structure(o.type)
    op('done').disabled=!!reason
+   op('store').disabled=!!reason&&group.length>0
    op('store').textContent=o.key.startsWith('copy')?'Remove':'Store'
    const deg=(round(o.a*180/PI)%360+360)%360
    $('input[aria-label=Rotation]').value=deg;$('input[aria-label=Height]').value=o.y
@@ -156,7 +259,7 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
    $('.carryList').hidden=true
    $('.floors').innerHTML=levels.slice(0,save.house===3?3:1).map((n,i)=>'<button data-level="'+i+'" aria-pressed="'+(index===i)+'">'+n+'</button>').join('')
    if(selected)$('.itemName').innerHTML=picture(selected.type)+'<strong>'+selected.name+'</strong>'
-   catalog();update()
+   library();update();catalog()
  }
  function place(o){
    if(structure(o.type)){index=0;if(!expose&&!top){expose=true;center()}}
@@ -181,38 +284,60 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
    refresh()
  }
  function add(type,rot=0){
+   if(guild[type]?.[5]>level(save))return
    if([...rows,...sleeping].filter(o=>o.key.startsWith('copy')).length>=maxCopies){
      status='Remove a copy before adding another piece';update();return
    }
    record()
-   const o=keep.make(type,'copy'+Date.now()+'x'+serial++)
+   const o=keep.make(type,copyKey())
+   if(selected?.type===type&&selected.finish)o.finish={...selected.finish}
    o.a=rot;rows.push(o);place(o)
  }
  function finish(saveIt){
+   let gained=0
    if(saveIt){
      if(reason)return
      save.homestead.layout=[...changes(rows),...sleeping]
      save.homestead.style={...style}
-     estate.refresh();persist()
+     save.construction.slots=slots
+     estate.refresh()
+     const xp=designXP(save,keep.layout)
+     if(xp){gained=skills.reward('construction',xp);skills.award('construction',xp)}
+     persist()
    }else estate.refresh()
    box.close();guide.visible=false;keep.finishEdit()
    hero.root.visible=previous.hero;dragon.root.visible=previous.dragon
    camera.clearViewOffset();camera.fov=previous.fov;camera.updateProjectionMatrix()
    camera.position.copy(previous.pos);camera.quaternion.copy(previous.q)
-   clear();hud.toast(saveIt?'Layout saved · Cypress Rise':'Layout unchanged')
+   clear();hud.toast(saveIt?'Layout saved'+(gained?' · +'+gained+' Construction XP':' · Cypress Rise'):'Layout unchanged')
  }
  function run(id){
    status=''
+   if(id==='catalog'){drawer='';catalog();update();return}
+   if(['paint','extend','dress','row'].includes(id)&&selected&&!reason){
+     drawer=drawer===id?'':id
+     if(drawer){
+       top=false;expose=id!=='dress';cx=selected.x;cz=selected.z
+       distance=id==='paint'?18:id==='dress'?11:26
+       $('.drawingSlots').hidden=true
+       $('.finishes').scrollTop=0
+     }
+     refresh();return
+   }
+   if(id==='inherit'&&selected){record();delete selected.finish;refresh();return}
+   if(id==='slots'){const panel=$('.drawingSlots');panel.hidden=!panel.hidden;library();return}
+   if(id==='loadRoom'&&!reason){linked=!linked;room=null;update();return}
    if(id==='cancel'||id==='save')return finish(id==='save')
    if(id==='undo'||id==='redo')return id==='undo'?history(undo,redo):history(redo,undo)
    if(['build','design','furnish'].includes(id)){
      if(reason)return
+     drawer='';filter='All';$('.pieces').scrollTop=0;$('.finishes').scrollTop=0
      selected=null;tab=id==='furnish'?'new':id;find.value=''
      if(tab!=='new')index=0
      expose=tab!=='new';top=false;center();refresh();return
    }
    if(id==='resetDesign'){record();style=finishState();refresh();return}
-   if(id==='outside'){expose=!expose;top=false;center();refresh();return}
+   if(id==='outside'){expose=!expose;top=false;if(!drawer)center();refresh();return}
    if(['new','placed','stored'].includes(id)){tab=id;find.value='';catalog();return}
    if(id==='snap')snap=!snap
    if(id==='top'){top=!top;expose=!top&&!index&&(tab==='design'||tab==='build');refresh();return}
@@ -222,11 +347,13 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
    if(selected){
      if(id==='west'||id==='east'){
        const side=id==='west'?-1:1
-       record();selected.x=side*((save.house===1?4:5)+.32+selected.d/2);selected.z=42.5;selected.a=side*Math.PI/2
+       const offset=save.house===3&&selected.w>6.3?1.36:.32
+       record();selected.x=side*((save.house===1?4:5)+offset+selected.d/2);selected.z=42.5;selected.a=side*Math.PI/2
+       cx=selected.x;cz=selected.z
      }
      if(id==='turn'){record();selected.a+=PI/12}
      if(id==='copy'&&repeatable(selected.type)&&!reason)return add(selected.type,selected.a)
-     if(id==='store'){
+     if(id==='store'&&!op('store').disabled){
        record()
        if(selected.key.startsWith('copy'))rows.splice(rows.indexOf(selected),1)
        else selected.stored=true
@@ -239,17 +366,29 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
      }
    }
    update()
+   if(drawer)catalog()
  }
  box.onclick=e=>{
    const b=e.target.closest('button')
    if(!b)return
-   if(b.dataset.finish){
-     const k=b.dataset.finish,i=Number(b.dataset.value)
-     if(style[k]===i)return
-     record();style[k]=i
+   if(b.dataset.write!=null&&!reason){
+     record();slots[Number(b.dataset.write)]=blueprint(rows,style)
+     status='Plan stored · Save layout to keep it';library();update();return
+   }
+   if(b.dataset.read!=null&&!reason)return loadPlan(slots[Number(b.dataset.read)])
+   if(b.dataset.filter){filter=b.dataset.filter;$('.pieces').scrollTop=0;catalog();return}
+   if(b.dataset.exit!=null){tools.side(+b.dataset.exit);catalog();return}
+   if(b.dataset.amount!=null){tools.count(+b.dataset.amount);catalog();return}
+   if(b.dataset.proposal!=null)return placeGroup(tools.choice(+b.dataset.proposal))
+   if(b.dataset.finish||b.dataset.theme){
+     const k=b.dataset.finish
+     record()
+     if(drawer==='paint')selected.finish=recolor(selected.finish||style,b)
+     else style=recolor(style,b)
      if(k==='floor'||k==='stone'){expose=false;top=true}
      else{expose=true;top=false;index=0}
-     center();refresh();return
+     if(!drawer)center()
+     refresh();return
    }
    if(b.dataset.op)run(b.dataset.op)
    if(b.dataset.level!==undefined&&!reason){
@@ -268,14 +407,14 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
    if(selected&&key.startsWith('Arrow')&&e.target.type!=='range'){
      e.preventDefault();record()
      const n=snap?.5:e.shiftKey?.25:.05,dx=(key==='ArrowLeft')-(key==='ArrowRight'),dz=(key==='ArrowUp')-(key==='ArrowDown')
-     selected.x+=n*(dx*cos(a)-dz*sin(a));selected.z+=n*(dz*cos(a)+dx*sin(a));update()
+     selected.x+=n*(dx*cos(a)-dz*sin(a));selected.z+=n*(dz*cos(a)+dx*sin(a));update();if(drawer)catalog()
    }
  }
  find.oninput=catalog
  for(const input of box.querySelectorAll('input[type=range]')){
    input.onpointerdown=()=>editStart=snapState()
    input.oninput=()=>{if(!editStart)editStart=snapState();if(input.ariaLabel==='Rotation')selected.a=input.valueAsNumber*PI/180;else selected.y=input.valueAsNumber;update()}
-   input.onchange=()=>{if(editStart)record(editStart);editStart=null;update()}
+   input.onchange=()=>{if(editStart)record(editStart);editStart=null;update();if(drawer)catalog()}
  }
  surface.oncontextmenu=e=>e.preventDefault()
  surface.onwheel=e=>{e.preventDefault();distance=clamp(distance*Math.exp(e.deltaY*.0012),4,53)}
@@ -286,6 +425,7 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
    let o=hit&&rows.find(it=>it.key===hit.object.name)
    if(reason&&o!==selected)o=selected
    if(o){
+     if(o!==selected)drawer=''
      selected=o;status=''
      $('.carryList').hidden=true
      $('.itemName').innerHTML=picture(o.type)+'<strong>'+o.name+'</strong>'
@@ -306,11 +446,12 @@ export function createDesigner({scene,camera,estate,save,p,hud,persist,hero,drag
      update()
    }
  }
- surface.onlostpointercapture=()=>{if(drag?.moved)record(drag.before);drag=null;update()}
+ surface.onlostpointercapture=()=>{if(drag?.moved)record(drag.before);drag=null;update();if(drawer)catalog()}
  function open(){
    clear();estate.stopSurvey();drag=null;selected=null;editStart=null;status=reason='';tab='new';find.value=''
    previous={hero:hero.root.visible,dragon:dragon.root.visible,fov:camera.fov,pos:camera.position.clone(),q:camera.quaternion.clone()}
    hero.root.visible=dragon.root.visible=false
+   drawer='';filter='All';slots=[...save.construction.slots];$('.drawingSlots').hidden=true;room=null;group=[];linked=true
    style=finishState(save.homestead.style);expose=top=false;rows=copy(keep.layout);index=keep.level;undo.length=redo.length=0;center()
    const live=new Set(rows.map(o=>o.key))
    sleeping=(save.homestead.layout||[]).filter(o=>typeof o?.key==='string'&&!live.has(o.key))

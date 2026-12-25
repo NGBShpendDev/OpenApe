@@ -1,4 +1,5 @@
-import {talentCount} from './talents.js'
+import {earned,progressAt} from './experience.js'
+import {rewardsFor} from './milestones.js'
 import * as T from 'three'
 import {styles,schools,milestones} from './styles.js'
 import {sound} from './foley.js'
@@ -76,7 +77,7 @@ export function createGrowth(save,skills,book,scene,actor,handle){
   const tracks=[...Object.keys(save.skills),...schools.slice(1)].map(id=>{
     const style=id!=='magic'&&schools.includes(id)
     const data=style?book.data[id]:save.skills[id]
-    const rank=()=>style?book.rank(id):skills.level(id)
+    const rank=()=>style?book.level(id):skills.level(id)
     const name=style?styles[id].name:id[0].toUpperCase()+id.slice(1)
     return {id,data,name,style,rank,previous:rank(),xp:data.xp}
   })
@@ -87,9 +88,9 @@ export function createGrowth(save,skills,book,scene,actor,handle){
   function display(t){
     tracked=t
     const level=t.previous
-    const [amount,next]=t.style?[t.xp,milestones[level+1]]:skills.progress(t.id)
+    const [amount,next]=t.style?progressAt(t.xp,milestones):skills.progress(t.id)
     crest.textContent=heroLevel()
-    $('trackName').textContent=t.name+' · '+(t.style?'Rank ':'Lv. ')+level
+    $('trackName').textContent=t.name+' · Lv. '+level
     $('trackCount').textContent=next?amount+' / '+next+' XP':'Max'
     card.querySelector('i').style.width=(next?100*amount/next:100)+'%'
     card.title='Hero level '+heroLevel()+' · Open '+t.name+' training'
@@ -115,7 +116,7 @@ export function createGrowth(save,skills,book,scene,actor,handle){
     setTimeout(()=>row.remove(),2700)
   }
   function check(){
-    let best,weight=0,talents=0,levels=0
+    let best,weight=0,talents=0,unlock=''
     const advanced=[]
     for(const t of tracks){
       if(t.data.xp===t.xp)continue
@@ -126,9 +127,10 @@ export function createGrowth(save,skills,book,scene,actor,handle){
       report(t,gained)
       const delta=t.previous-before
       if(delta>0){
-        if(!t.style)levels+=delta
-        talents+=t.style?delta:Math.min(talentCount+1,t.previous)-Math.min(talentCount+1,before)
-        advanced.push(t.name+' '+(t.style?'rank ':'Lv. ')+t.previous)
+        talents+=earned(t.previous)-earned(before)
+        const reward=rewardsFor(t.id).findLast(([lv])=>lv>before&&lv<=t.previous)
+        if(reward)unlock=reward[1]
+        advanced.push(t.name+' Lv. '+t.previous)
       }
       const score=gained+(delta>0?10000:0)
       if(score>weight){best=t;weight=score}
@@ -136,10 +138,10 @@ export function createGrowth(save,skills,book,scene,actor,handle){
     if(!best)return
     display(best)
     if(advanced.length){
-      const label=levels?'Level up':'Rank up'
-      banner.innerHTML='<span class="rankCrest">'+(levels?heroLevel():best.previous)+'</span><div><strong>'+label+'</strong><span>'+
+      const points=talents?'+'+talents+' pt'+(talents===1?'':'s'):''
+      banner.innerHTML='<span class="rankCrest">'+heroLevel()+'</span><div><strong>Level up</strong><span>'+
         (advanced.length>2?advanced.length+' skills advanced':advanced.join(' · '))+'</span>'+
-        (talents?'<small>+'+talents+' talent point'+(talents===1?'':'s')+' &nbsp; · &nbsp; K to train</small>':'')+'</div>'
+        '<small>'+[unlock,points,'K to train'].filter(Boolean).join(' · ')+'</small></div>'
       banner.hidden=false
       remaining=3.35
       sound('promotion')

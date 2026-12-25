@@ -6,16 +6,16 @@ import {coasts} from './shoals.js'
 import {vaultStone} from './vault-stone.js'
 
 export function hallStone(d){
- const stone=vaultStone(coasts[d.i].element-1,d.hue)
+ const stone=vaultStone(coasts[d.i].element-1,d.hue,d.march?88:64)
  const masonry=stone.coat(new T.MeshStandardMaterial({vertexColors:true,roughness:.82}),true)
  return {stone,masonry}
 }
 
 // Keep only one room set in the scene, including its collision, lights,
 // enemies and interaction points. The source GLBs remain in the loader cache.
-export function buildHall({d,s,world,scene,realm,p,model,landmark,site,coast,source,gear,save,hud,low}){
+export function buildHall({d,s,world,scene,realm,p,model,landmark,site,coast,source,gear,save,hud,low,monster,prepared}){
  const {i,cx,shrines,cells}=d,root=new T.Group(),walls=[],events=[],foes=[],seals=[]
- const {masonry,stone}=hallStone(d)
+ const {masonry,stone}=prepared??hallStone(d)
  const batches=new Map(),idols=[],dummy=new T.Object3D()
  root.position.set(cx,1.6,0);scene.add(root)
  function batch(name,x,y,z,a=0,size=1){
@@ -38,9 +38,9 @@ export function buildHall({d,s,world,scene,realm,p,model,landmark,site,coast,sou
  function guard(j,x,z){
    if(s.fallen&1<<j)return
    const last=j===2
-   const e=coast.spawn(coasts[i],[cx+x,z],last?'warden':'sentinel')
-   const hp=last?390+34*i:112+11*i
-   Object.assign(e,{hall:i,vault:i+4,dungeon:true,guard:j,name:last?d.warden:d.wing[j]+' guard',hp,max:hp,captain:last})
+   const e=monster?monster([cx+x,z],last?'warden':'sentinel'):coast.spawn(coasts[i],[cx+x,z],last?'warden':'sentinel')
+   const hp=monster?(last?570+31*i:150+10*i):last?390+34*i:112+11*i
+   Object.assign(e,{hall:i,vault:i+(d.march?12:4),dungeon:true,guard:j,name:last?d.warden:d.wing[j]+' guard',hp,max:hp,captain:last})
    if(last&&source)warden=dressWarden({e,d,source,gear,save,hud,p,low})
    foes.push(e)
  }
@@ -71,8 +71,8 @@ export function buildHall({d,s,world,scene,realm,p,model,landmark,site,coast,sou
    stone.light(dx,z,7)
    const event=place('seal',dx,z,'Wake '+d.wing[j],j)
    seals.push({token,halo,event})
-   guard(j,22*sign,z)
-   const idol=add(landmark('idol'),dx,0,z-3.95,.83)
+   guard(j,d.guards?d.guards[j][0]-cx:22*sign,z)
+   const idol=add(landmark('idol',j),dx,0,z-3.95,.83)
    idols.push(idol)
    idol.rotation.y=-sign*.38;solid(dx,z-3.95,1.39,1.27,5.5)
  }
@@ -96,8 +96,8 @@ export function buildHall({d,s,world,scene,realm,p,model,landmark,site,coast,sou
  const prize=add(model('Jewel'+i),0,3,-69,1.37)
  const beacon=add(glow(d.hue,4,.77),0,3,-69)
  const loot=place('loot',0,-69,'Take '+d.relic)
- place('exit',0,3.7,'Return to '+d.village)
- const shortcut=place('exit',4,-74,'Leave for '+d.village)
+ place('exit',0,3.7,'Return to '+(d.march?'the pass':d.village))
+ const shortcut=place('exit',4,-74,'Leave for '+(d.march?'the pass':d.village))
  shortcut.disabled=!s.taken
  const exit=add(glow(0xffd567,3.4,.89),4,1.8,-74)
  for(const [name,matrices] of batches){
@@ -119,6 +119,7 @@ export function buildHall({d,s,world,scene,realm,p,model,landmark,site,coast,sou
    boss.userData.detail(p.z< -53)
    for(const idol of idols){
      idol.visible=Math.abs(idol.position.z-p.z)<15||Math.abs(p.x-cx)>7
+     if(idol.visible)idol.userData.turn?.(t)
      idol.userData.detail(Math.abs(p.x-cx-idol.position.x)<17)
    }
    if(s.lit===3&&gate.position.y<10){
@@ -130,7 +131,7 @@ export function buildHall({d,s,world,scene,realm,p,model,landmark,site,coast,sou
      const lit=s.lit&1<<j
      token.rotation.y=t*(lit?1:.26)
      halo.material.opacity=lit?.98:.39
-     event.label=(lit?'Awake · ':'Wake ')+d.wing[j]
+     event.label=(lit?'Awake · ':d.march?'Solve ':'Wake ')+d.wing[j]
    })
    prize.visible=beacon.visible=!s.taken;prize.rotation.y=t
    prize.position.y=2.89+Math.sin(t*2)*.17
@@ -141,7 +142,7 @@ export function buildHall({d,s,world,scene,realm,p,model,landmark,site,coast,sou
    scene.remove(root)
    function drop(list,entries){for(const item of entries){const idx=list.indexOf(item);if(idx>=0)list.splice(idx,1)}}
    drop(world.solids,walls);drop(realm.sites,events);drop(realm.enemies,foes)
-   for(const e of foes){scene.remove(e.o,e.ring);e.mark?.material.dispose()}
+   for(const e of foes){scene.remove(e.o,e.ring);e.o.userData.release?.();e.o.traverse(o=>{if(o.isSprite)o.material.dispose()})}
    root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.isSprite)o.material.dispose()})
    warden?.dispose()
    masonry.dispose();stone.dispose()

@@ -63,7 +63,7 @@ export async function studio(){
     if(!queued){queued=true;requestAnimationFrame(render)}
   }
   function resize(w,h,ratio=Math.min(2,1600/Math.max(w,h))){
-    if(w<=0||h<=0)return
+    if(w<=0||h<=0||w===width&&h===height&&canvas.width===Math.round(w*ratio)&&canvas.height===Math.round(h*ratio))return
     width=w;height=h
     renderer.setSize(Math.round(w*ratio),Math.round(h*ratio),false)
     redraw()

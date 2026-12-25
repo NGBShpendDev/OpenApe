@@ -55,26 +55,7 @@
 #provisions b {position:absolute;right:-2px;bottom:-2px;font-size:12px;text-shadow:0 1px 2px black,0 0 4px black}
 #provisions:hover {background:#262118eb;border-color:var(--gold)}
 
-/* The action row remains in casting order, between the two glass reservoirs. */
-#battleDock {
- position:absolute;bottom:1.5%;left:50%;transform:translateX(-50%);display:flex;align-items:flex-end;
- filter:drop-shadow(0 3px 6px #000c);transform-origin:bottom center
-}
-#abilities {position:relative;margin:0 calc(var(--orb) * -.12) 11px;padding:6px 12px 10px;background:var(--iron);border:1px solid #bf9b61;box-shadow:inset 0 0 0 2px #0d0c0c,0 0 0 2px #0a0909}
-.endurance {position:relative;height:9px;border:1px solid #8e774e;background:#060807;margin-bottom:7px;padding:1px}
-#stamina {display:block;height:100%;background:linear-gradient(#ccea85,#78b350 55%,#386327)!important;transition:width .15s}
-.endurance:after {content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#030a0575 0 10%)}
-.endurance output {position:absolute;clip-path:inset(50%)}
-.orb {position:relative;width:var(--orb);height:var(--orb);z-index:1;pointer-events:none}
-.orb:after {content:'';position:absolute;inset:0;background:url(art/hud/bezel.png) center/contain}
-.orb div {position:absolute;inset:15%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 49% 85%,#343333,#050608 72%)}
-.orb i {position:absolute;inset:auto 0 0;height:100%;transition:height .18s;box-shadow:inset 0 2px 3px #ffcca6b0}
-#health {background:radial-gradient(ellipse at 45% 78%,#ff4932,#c2101b 58%,#5f0814)}
-#mana {background:radial-gradient(ellipse at 45% 78%,#39deff,#0863ad 63%,#051e51)!important}
-.orb div:after {content:'';position:absolute;inset:0;border-radius:50%;box-shadow:inset 2px -4px 13px 4px #030205b3,inset 0 2px 4px #fff2c895;background:radial-gradient(ellipse 12% 7% at 29% 22%,#fff8d7af,transparent),radial-gradient(ellipse 56% 44% at 38% 0%,#fff6d983,transparent)}
-.orb output {position:absolute;inset:0;display:grid;place-content:center;font:700 calc(var(--orb)*.175) var(--serif);color:white;text-shadow:0 2px 4px black,0 0 7px #0008}
-.orb output:after {content:attr(aria-label);text-transform:uppercase;text-align:center;font:600 clamp(9px,.68vw,12px) Inter;letter-spacing:.1em}
-#battleDock #bar {position:relative;bottom:auto;left:auto;scale:1;gap:6px;filter:none}
+/* Ability state and keyboard bindings. The dock is laid out in moonrise.css. */
 #bar>button {width:var(--slot);border-radius:2px;background:radial-gradient(#332d25,#07090a 75%);border:1px solid #bc9e67;box-shadow:0 0 0 2px #080807,inset 0 0 0 1px #352b1d}
 #bar>button:after {box-shadow:inset 0 0 6px 1px #000a,inset 0 1px 0 #ffe4926b}
 #bar>button kbd {left:-1px;right:auto;bottom:-7px;min-width:19px;height:19px;font-size:11px}
@@ -100,9 +81,7 @@
 .compact #radar,.compact #actions,.compact #quest {scale:.8}
 .compact #quest {top:calc(var(--edge) + 59px)}
 .compact #provisions,.compact #portrait,.compact .orb output:after {display:none}
-.compact #battleDock {transform:translateX(-50%) scale(.8)}
 @media(max-width:1090px),(max-height:640px) {
- #battleDock {transform:translateX(-50%) scale(.84)}
  #actions,#quest,#radar {scale:.84}
  #quest {top:calc(var(--edge) + 62px)}
  #overlay {--edge:16px;--dockH:135px}
@@ -115,7 +94,6 @@
  #provisions,#portrait,#quest .eyebrow,#actions button kbd {display:none}
  #actions,#quest,#radar {scale:.7}
  #quest {top:56px;padding-block:5px;width:238px}
- #battleDock,.compact #battleDock {transform:translateX(-50%) scale(.65)}
  #overlay {--dockH:105px}
  #target,#target.boss {top:52px;font-size:13px}
  #prompt {font-size:12px;padding:6px 24px}
@@ -126,7 +104,6 @@
  #compass {top:128px;width:60%}
  #target,#target.boss {top:184px;width:80%}
  #toast,#target.boss:not([hidden])~#toast {bottom:154px;width:86%}
- #battleDock,.compact #battleDock {transform:translateX(-50%) scale(.56)}
  #region {font-size:12px}
 }
 #bar #styleMeter button:last-of-type {background:linear-gradient(90deg,var(--style) var(--charge),#ffffff26 0) bottom/100% 3px no-repeat,#121212f7;color:var(--cream)}

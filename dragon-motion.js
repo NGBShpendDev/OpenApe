@@ -19,7 +19,8 @@ export function dragonMotion(kind='cinder'){
    const v=angles[name]??=[0,0,0]
    v[0]=x;v[1]=y;v[2]=z
  }
- const out={angles,scale}
+ let run=0,impact=0,age=1
+ const steps={},offsets={},out={angles,scale,offsets,steps}
  return function sample(dt,t,speed,air,roll,nuzzle,fire,young,flight,resting=false,flinch=0,cast=null){
    const follow=(a,b,k)=>mix(a,b,1-exp(-k*dt))
    lift=follow(lift,air,air>lift?8:5)
@@ -52,7 +53,8 @@ export function dragonMotion(kind='cinder'){
    pitch=follow(pitch,((companion?.21:.34)*climb-.53*dive-.083*boost+.048*glide*(1-dive))*lift+.24*brake-.12*flutter+.37*flare+.094*spring,6)
    const old=phase
    phase+=dt*cadence*(3.4+power*2.22+young*4.1+1.42*boost+climb*1.6)*(companion?1-.65*stretch:1)
-   strideRate=follow(strideRate,min(14,speed*(dark?2.61:ice?3.12:2.93)),14)
+   run=follow(run,ease(speed,3.4,9.4),8)
+   strideRate=follow(strideRate,min(14+run*4.8,speed*(dark?2.61:ice?3.12:2.93)),14)
    // Smooth changes of speed separately from the stride. A braking dragon
    // loads the forefeet, while acceleration shifts weight to the haunches.
    const speedRatio=min(1,speed/12)
@@ -89,7 +91,7 @@ export function dragonMotion(kind='cinder'){
    out.thump=power>.33&&Math.floor((old-1.1)/(2*PI))!==Math.floor((phase-1.1)/(2*PI))
    out.bank=bank;out.pitch=pitch;out.lift=lift
    out.power=power;out.glide=stretch
-   out.bob=.13*lift+power*(.081*sin(phase-1.4))+.036*walk*(1-cos(2*stride))-.147*coil
+   out.bob=.13*lift+power*(.081*sin(phase-1.4))+.019*walk*(1-cos(2*stride))-.147*coil
    out.bob+=.084*spring-.087*crouch-.055*plant
    set('Withers',.023*breath-.085*lift-.07*power*beat-.12*coil-.047*droop,.031*walk*sin(stride)+.021*shift,.015*shift)
    set('Neck',.035*sin(clock*2.14-.53)-(legacy?.27:.055)*lift-.22*nuzzle-.07*thrust+.09*tuck+recoil-.095*droop,0,.29*bank+.08*gaze*watch)
@@ -150,11 +152,49 @@ export function dragonMotion(kind='cinder'){
      out.bob+=.123*coil+.064*plant+.078*flare*(1-lift)
      angles.Withers[0]-=.045*plant
    }
+   // Pelvis leads on push-off, then follows the downstroke in flight.
+   // Counter-rotate the chest so the spine bends through the saddle.
+   const beatLag=power*sin(stroke-1.32),coast=stretch*sin(cruise*1.71-.86)
+   const driveHip=sway*pace
+   const hipPitch=driveHip*.049*sin(2*stride-1.38)+.019*breath+.081*beatLag+.05*coast
+     +.085*loadShift+.064*spring-.055*plant
+   const hipRoll=.066*driveHip*sin(stride+.74)+.026*shift+.053*lift*sin(phase*.55)-.092*bank
+   const hipYaw=-.091*driveHip*cos(stride-.26)-.032*shift-.071*spineTurn+.076*bank+.041*coast
+   set(legacy?'Barrel':'Root',hipPitch,hipRoll,hipYaw)
+   angles.Withers[0]-=.78*hipPitch
+   angles.Withers[1]-=1.14*hipRoll
+   angles.Withers[2]-=1.05*hipYaw
+   // A trot unloads the diagonal pair earlier than a walk. The ribcage
+   // rises between pushes, then the hips and tail return the impulse.
+   const bound=driveHip*run,driveBack=sin(2*stride-.95)
+   out.bob+=bound*(.019-.039*cos(2*stride-.28))-.045*driveHip
+   angles.Withers[0]+=.051*bound*driveBack
+   angles.Neck[0]-=.045*bound*sin(2*stride-1.46)
+   angles[legacy?'Barrel':'Root'][0]-=.034*bound*sin(2*stride-1.64)
+   // Distinct impulses for contact and recovery. A steep dive carries
+   // more energy than a soft flare, with the pelvis settling last.
+   if(flight?.contact||companion&&ground){
+     age=0
+     impact=companion?.32+.32*min(1,flight.sink):flight.landingForce??.5
+   }else age+=dt
+   const pulse=(delay,width)=>sin(PI*ease(age,delay,delay+width))*impact*(1-air)
+   const chest=pulse(0,.31),haunch=pulse(.064,.37),recover=pulse(.245,.38)
+   out.bob+=-.068*chest-.064*haunch+.043*recover
+   out.pitch+=-.059*chest+.041*haunch
+   angles.Withers[0]+=.072*haunch-.036*recover
+   angles.Neck[0]+=.048*chest-.065*haunch
+   angles.Nape[0]+=.043*pulse(.13,.32)
+   out.run=run;out.walk=walk;out.strideRate=strideRate;out.speed=speed
+   out.load=max(chest,haunch)
    const blink=(.055+.945*ease(abs((clock+.63*sin(.38*clock)+1.2)%4.7-2.7),0,.145))*(1-.79*droop)
    for(let i=0;i<7;i++){
      tail[i]=follow(tail[i],i?tail[i-1]:bank,10)
      set('Tail'+i,-.014-.016*sin(2*t-i*.6)+lift*.034*cos(phase*.6-i*.4)-.056*pitch,0,
        wag*(.09-.058*lift-.034*attention)*sin(2.24*clock-i*.56)+tail[i]*.205+.039*watch*sin(clock*1.18-i*.47))
+     angles['Tail'+i][0]+=.025*bound*sin(2*stride-1.76-.53*i)+.046*pulse(.09+.035*i,.37)
+     // Carry the haunch impulse down the tail with increasing delay.
+     angles['Tail'+i][2]+=.026*driveHip*cos(stride-.52*i)-.011*coast
+     angles['Tail'+i][0]-=.017*power*sin(stroke-1.51-.48*i)
      if(companion){
        angles['Tail'+i][0]+=.031*power*sin(stroke-.58*i)+.048*brake-.024*stretch
        angles['Tail'+i][2]+=.026*lift*sin(clock*3.1-i*.68)+.052*flutter*sin(i*.7)
@@ -217,13 +257,39 @@ export function dragonMotion(kind='cinder'){
      }
      for(const front of [true,false]){
        const leg=(front?'Fore':'Hind')+side
-       const step=s*(front?1:-1),foot=stride+(front?0:.82*(1-ease(speed,1.5,4.5)))
+       const step=s*(front?1:-1),foot=stride+(front?0:.27+.62*(1-ease(strideRate,4,13)))
        const swing=step*sin(foot)*walk,flexion=max(0,step*cos(foot))*walk
+       // Signed distance in phase from mid-stance. At speed the brief
+       // suspension between diagonals leaves room for the body to rise.
+       const gait=steps[leg]??={}
+       gait.phase=Math.atan2(-step*sin(foot),-step*cos(foot))
+       gait.half=1.68-.66*run
        const floating=lift*(1-.85*extend)
        const settle=1-.72*extend
        set(leg,(legacy?1:.69)*(.38*swing+(front?-.48:-.29)*floating-(front?.57:.47)*tuck*settle)+(front?-.34:.34)*(coil+.55*crouch))
        set(leg+'Shin',(front?1:-1)*((front?.29:.33)*flexion+.43*floating+.12*tuck*settle+.56*coil+.34*crouch))
        set(leg+'Paw',-.3*swing-.72*floating+.25*tuck*settle)
+       // The scapula slides over the ribs before the paw reaches.
+       // The thigh drives back, opens outward and lifts to clear the hip.
+       const glideJoint=offsets[leg]??=[0,0,0]
+       const reach=step*walk*sin(foot+.33)
+       const trail=power*sin(stroke-(front?.52:1.48)+s*.19)
+       const driftAir=floating*sin(clock*2.73+s*.82-(front?0:1.12))
+       const travel=(front?.073:.059)*reach+.043*trail+.029*driftAir
+       glideJoint[0]=s*(.033*flexion+.012*breath+.018*trail)
+       glideJoint[1]=travel
+       glideJoint[2]=.05*flexion+.033*trail+.019*driftAir+.015*coil+(front?.34:0)*max(0,-angles.Withers[0]-hipPitch-.105)*(1-lift)
+         +(front?-.065*swing:s*.40*hipRoll+.26*hipPitch)*(1-lift)
+       angles[leg][0]+=(front?.095:.151)*swing+.069*trail+.045*driftAir
+       angles[leg][1]-=s*(.093*flexion+.025*walk)+.036*driftAir
+       angles[leg][2]+=s*((front?.089:-.114)*reach+.057*trail)+.069*spineTurn
+       angles[leg+'Shin'][0]-=(front?.065:.13)*swing
+       angles[leg+'Shin'][1]+=s*.081*flexion
+       angles[leg+'Paw'][2]-=angles[leg][2]*.75
+       const compress=front?chest:haunch
+       angles[leg][0]+=(front?-.15:.18)*compress
+       angles[leg+'Shin'][0]+=(front?.29:-.32)*compress
+       angles[leg+'Paw'][0]+=(front?-.14:.14)*compress
        // Rear knees flex in the opposite direction. Counter-rotate the
        // ankle as the heel passes the hip so long claws clear the ground.
        const toe=step*sin(foot-.63)

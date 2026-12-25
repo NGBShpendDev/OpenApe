@@ -1,3 +1,4 @@
+import {mountFigure} from './armory.js'
 import {explain,tradeable} from './items.js'
 import {icon} from './ui.js'
 import {marks,wallet} from './wallet.js'
@@ -22,6 +23,46 @@ export function packPanel(root,{equipment:e,p,save,persist,inspect,eat,loot,appl
  const {inventory:inv,rewards}=e,{state,items}=inv
  const {bags,bank,pack,worn}=state
  const purse=wallet(save)
+ // Keep the figure mounted between stack selections so rotation and zoom survive.
+ const fitting=document.createElement('section')
+ fitting.className='fitting'
+ fitting.innerHTML='<div class="figureStatus"></div><div class="mannequin"></div><button class="tryGear"></button>'
+ const stage=fitting.querySelector('.mannequin'),toggle=fitting.querySelector('button')
+ let viewer,trying,look
+ const desktop=matchMedia('(min-width: 1060px)')
+ function showFigure(){
+   if(!desktop.matches||!stage.isConnected)return
+   if(!viewer){
+     if(!stage.childNodes.length){
+       stage.textContent='Loading gear…'
+       mountFigure(stage,v=>{viewer=v;showFigure()})
+     }
+     return
+   }
+   if(stage.clientWidth&&stage.clientHeight)viewer.resize(stage.clientWidth,stage.clientHeight)
+   viewer.show(trying?look:save.gear,'front',save.crowned)
+ }
+ function updateFigure(){
+   const item=gearCatalog[selected?.x.template_id]
+   const slot=item&&targetSlot(save.gear,item)
+   look=item?{...save.gear,[slot]:item.id}:null
+   trying=!!look
+   function refresh(){
+     const label=trying?'Preview':'Equipped'
+     fitting.querySelector('.figureStatus').textContent=label+'  ·  Lv. '+e.level()
+     toggle.textContent=look?(trying?'Show equipped':'Try on'):'Open armory'
+     toggle.setAttribute('aria-label',look?toggle.textContent+' · '+item.name:toggle.textContent)
+     showFigure()
+   }
+   toggle.onclick=()=>{if(!look)return inspect(save.gear.weapon);trying=!trying;refresh()}
+   refresh()
+ }
+ // A narrow layout has no third column. Only load 3D when it becomes visible.
+ const watcher=new ResizeObserver(()=>{
+   if(!root.isConnected){watcher.disconnect();return}
+   if(desktop.matches&&stage.isConnected&&stage.clientWidth)showFigure()
+ })
+ watcher.observe(root)
  let page=loot?'Loot':'Pack',selected=null,amount=1,filter='All',bankPage=0,confirm=''
  function render(message=''){
    const piles=rewards.nearby(p)
@@ -156,7 +197,13 @@ export function packPanel(root,{equipment:e,p,save,persist,inspect,eat,loot,appl
      return '<div class="packBody"><section>'+lists+'<div class="quickTrade">'+tools+'</div></section><aside class="packDetail">'+(shop||detail())+'</aside></div>'
    }
    const body=page==='Wallet'?receipt():page==='Loot'?lootView():storageView()
+   root.dataset.storage=page
    root.innerHTML='<header><nav aria-label="Inventory">'+tabs+'</nav>'+button(cash(save.gold)+' <span>Mudmarks</span>',()=>go('Wallet'),'class="balance" aria-label="'+marks(save.gold)+' · Open wallet"')+'</header><output aria-live="polite">'+message+'</output>'+body
+   const bodyGrid=root.querySelector('.packBody')
+   if(bodyGrid&&page!=='Wallet'){
+     bodyGrid.prepend(fitting)
+     updateFigure()
+   }
    for(const b of root.querySelectorAll('[data-pack-action]'))b.onclick=actions[b.dataset.packAction]
  }
  render()

@@ -10,6 +10,8 @@ folder=Path(__file__).resolve().parent
 sys.path.insert(0,str(folder))
 from studio import setup,render
 from membrane import membranes, bind
+sys.path.insert(0,str(folder.parent/'stride'))
+from muscles import soften, relax, chest_fold
 out=folder.parents[1]/'art/dragon/starters'
 out.mkdir(parents=True,exist_ok=True)
 
@@ -137,11 +139,14 @@ def fit(key):
     edges=np.array([e.vertices[:] for e in mesh.edges])
     src,dst=np.vstack([edges,edges[:,::-1]]).T
     degree=np.maximum(1,np.bincount(src,minlength=len(weights)))[:,None]
+    soften(weights,lookup,mesh,web,key)
     for i in range(7):
         avg=np.zeros_like(weights)
         np.add.at(avg,src,weights[dst])
         weights=.49*weights+.51*avg/degree
+    relax(weights,mesh,web,src,dst)
     bind(weights,lookup,mesh,web,key)
+    chest_fold(weights,lookup,mesh,key)
     bones4=np.argsort(weights,axis=1)[:,-4:]
     groups={k:o.vertex_groups.new(name=k) for k in bones}
     for v,row,ids in zip(mesh.vertices,weights,bones4):

@@ -1,3 +1,4 @@
+import {initConstruction} from './construction.js'
 import {castle} from './castle.js'
 import {projectMeshes,transform} from './castle-layout.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -23,7 +24,15 @@ const clamp=u=>min(1,max(0,u))
 const ease=u=>u*u*(3-2*u)
 const vec=(...a)=>new T.Vector3(...a)
 export async function createEstate({scene,world,site,save,load,low}){
- const data=initHome(save),root=await load('home/cypress')
+ const data=initHome(save)
+ initConstruction(save)
+ const [root,craft]=await Promise.all([load('home/cypress'),load('home/guild')])
+ const frames=new T.Group()
+ scene.add(frames);frames.visible=false
+ for(let i=0;i<4;i++){
+   const m=craft.getObjectByName('Scaffold').clone()
+   m.castShadow=!low;m.receiveShadow=true;frames.add(m)
+ }
  root.position.set(0,1.25,38);scene.add(root)
  const pieces=new Map()
  root.traverse(m=>{
@@ -49,7 +58,7 @@ export async function createEstate({scene,world,site,save,load,low}){
  const stops=stations.map(([key,x,z,label,range])=>site('estate',x,z,label,{key,range}))
  stops.find(s=>s.key==='Arcade').furniture='Billiards'
  for(let i=0;i<4;i++)stops.push(site('estate',0,0,'Play Lantern Echo',{key:'Arcade',furniture:'Machine'+i,range:1.8}))
- const keep=await castle({load,scene,world,low,stops,save,pieces})
+ const keep=await castle({load,scene,world,low,stops,save,pieces,craft})
  const lamps=[]
  for(const [key,x,y,z,c,s] of [['Hearth',0,2.16,44,0xff9b34,2.7],['Beacon',4,6.5,35.5,0xffb745,5],['Forge',-10.87,2.7,32.95,0xff7932,1.8],['Fountain',-4,3.55,35.5,0x71faff,1.4]]){
    const lamp=glow(c,s);lamp.position.set(x,y,z);scene.add(lamp);lamps.push({key,lamp})
@@ -120,7 +129,7 @@ export async function createEstate({scene,world,site,save,load,low}){
  }
  function reset(){
    for(const {attr,base} of motion){attr.array.set(base);attr.needsUpdate=true}
-   motion.length=0;job=null;parts=built
+   frames.visible=false;motion.length=0;job=null;parts=built
    for(const [name,m] of pieces)m.visible=built.has(name)
  }
  function start(work){
@@ -141,6 +150,14 @@ export async function createEstate({scene,world,site,save,load,low}){
    eye.copy(centre).add(vec(radius*.38,radius*(room?.99:.52),-radius*1.53))
    if(job.project?.id==='Roost')eye.z=centre.z+radius*1.53
    job.indoor=room
+   if(!room&&size.x>5&&size.y>3){
+     frames.visible=true
+     frames.position.set(centre.x,1.25,centre.z)
+     frames.children.forEach((m,i)=>{
+       m.position.set((i%2?1:-1)*(size.x*.5+.15),0,(i<2?-1:1)*size.z*.25)
+       m.rotation.y=Math.PI/2
+     })
+   }
    for(const section of motion){
      const {uv}=section,delay=section.delay=new Float32Array(uv.count)
      for(let i=0;i<delay.length;i++)delay[i]=.58*uv.getX(i)/high+.14*uv.getY(i)
@@ -156,6 +173,7 @@ export async function createEstate({scene,world,site,save,load,low}){
      }
      attr.needsUpdate=true
    }
+   if(frames.visible)frames.scale.y=Math.max(.001,Math.min(1,u*7,(1-u)*8))*Math.min(2.6,size.y/3.8)
    const beat=Math.floor(u*11)
    if(job.beat!==beat){
      job.beat=beat
@@ -220,7 +238,8 @@ export async function createEstate({scene,world,site,save,load,low}){
    spray.visible=!!spring&&spring.level===keep.level&&dist<42**2
    if(spray.visible)spray.position.set(spring.x,keep.height()+spring.y,spring.z)
    if(!root.visible){insideView=view=tour=0;keep.visible(camera,false,false);return}
-   animate(t,reduce)
+   animate(t,reduce);keep.animateStations(t,reduce)
+   if(reduce)frames.visible=false
    const indoors=interior(p)
    if(job)assemble(reduce?1:job.age/job.duration,fx)
    insideView=T.MathUtils.damp(insideView,indoors?1:0,10,dt)

@@ -225,3 +225,28 @@ body:has(#system[open] #resume) #overlay{visibility:hidden}
  #sheet .concordOpen{padding:6px 8px;margin-top:6px;font-size:12px}
  #sheet .roostPlate:has(.concordOpen){height:235px}
 }
+
+/* Skill routes and level rewards */
+#artBook .treeFooter{padding:6px 3%;gap:4px}
+#artBook .treeFooter button{font:inherit;color:#f0d49e;padding:8px 4px}
+#artBook .treeFooter button:hover{color:white;text-shadow:0 0 10px #ffd791}
+#artBook .treeFooter [data-refund]{font:500 12px Inter;color:#d5e1ec;border:1px solid #bbcee135;padding:7px 10px}
+#artBook .treeFooter [data-refund]:hover{border-color:var(--accent)}
+#artBook .constellation .parent:not(.learned) span{color:#ffe6ae;border-color:#f1d397;box-shadow:0 0 12px #ffdf9033}
+#artBook .inspector .routePlan{line-height:1.55;font-size:12px}
+#artBook .trainingSteps,#artBook .echoNote{padding:14px 20px;border-bottom:1px solid var(--edge);font:12px/1.55 Inter;color:#c3cfdd}
+#artBook .trainingSteps summary{cursor:pointer;list-style:none;position:relative}
+#artBook .trainingSteps summary:after{position:absolute;right:0;bottom:0;content:'＋';color:var(--accent)}
+#artBook .trainingSteps[open] summary:after{content:'−'}
+#artBook .trainingSteps strong,#artBook .echoNote b{display:block;font:600 15px/1.35 var(--serif);color:#ffe3ae;margin-block:4px}
+#artBook .trainingSteps small{font-size:12px;color:var(--accent)}
+#artBook .trainingSteps>div{display:grid;grid-template-columns:21px 1fr auto;gap:6px;align-items:baseline;padding:7px 0;border-top:1px solid #aec2dc24}
+#artBook .trainingSteps b,#artBook .echoNote b{color:var(--accent)}
+#artBook .trainingSteps i{font:11px Inter;white-space:nowrap}
+#artBook .trainingSteps .done i{color:#9bf2c3}
+#artBook .loreScroll{min-height:120px}
+@media(max-width:600px){
+ #artBook .treeFooter{padding:4px 2%}
+ #artBook .treeFooter [data-refund]{padding:6px;font-size:11px}
+ #artBook .inspector button{max-width:160px}
+}

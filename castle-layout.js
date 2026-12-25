@@ -1,11 +1,16 @@
-import {building,structure,lookout,blocks,doorways,path,plot} from './architecture.js'
+import {building,structure,lookout,blocks,doorways,path,plot,gateway,linear} from './architecture.js'
 // World coordinates. The disk, tower centers and deck outlines match atelier.py.
 export const levels=['Hall & yard','Sun gallery','Sky terrace']
 export const maxCopies=145
 export const deck=[1.25,5.8,9.72]
 export const lift={x:0,z:41.68}
 export const towers=[[-4.72,38.25],[4.72,38.25],[-4.72,46.75],[4.72,46.75]]
-export const collection={
+export const palaceFurniture={
+ FourPoster:'Velvet four-poster',Archives:'Royal bookcase',Elixirs:'Apothecary shelves',
+ Trestle:'Feast table',Stool:'Dining chair',Armour:'Armour stand',Scope:'Brass telescope',
+ Screen:'Folding screen',Lute:'Chamber organ',Divan:'Courtyard bench'
+}
+export const collection={...palaceFurniture,
  Guardian:'River guardian',Silk:'Sun brocade',Settee:'Jade settee',Chair:'Claret armchair',Throne:'Peacock throne',Table:'Compass table',Desk:'Cartographer’s desk',
  Harp:'Gilded harp',Orrery:'Celestial orrery',Brazier:'Sun brazier',Evergreen:'Citrus topiary',Bath:'Cedar bath',
  Runner:'Compass rug',Lantern:'Palace lamp',Mirror:'Standing mirror',Chest:'Voyage trunk'
@@ -83,7 +88,7 @@ export function invalid(item,rows,save,player,level){
  if(outdoor&&!path(type)){
    blockers.push(block(0,(38+end)/2,width*2,end-38))
    const approach=block(0,33.5,1.9,9)
-   if(type==='MoonGate'){
+   if(gateway(type)){
      if(blocks(item).some(post=>overlap(post,approach)))return 'Center the arch over the path'
    }else blockers.push(block(0,33.5,3,9))
    for(const s of [-1,1]){
@@ -116,7 +121,7 @@ export function invalid(item,rows,save,player,level){
  }
  if(!rug(type)&&y<2.1){
    if(save.house===3&&overlap(item,block(lift.x,lift.z,1.86,1.86)))return 'Leave the lift clear'
-   if(player&&level===l&&(type==='MoonGate'?blocks(item):[item]).some(b=>overlap(b,block(player.x,player.z,.85,.85))))return 'Leave room for your character'
+   if(player&&level===l&&(gateway(type)?blocks(item):[item]).some(b=>overlap(b,block(player.x,player.z,.85,.85))))return 'Leave room for your character'
  }
  if(outdoor&&!path(type)&&has('Roost')&&overlap(item,block(8.5,42.5,7,7)))return 'Store the dragon den to free the east wing'
  if(outdoor&&!path(type)&&has('Arcade')&&overlap(item,block(-8.5,42.5,7,7)))return 'Store the game lounge to free the west wing'
@@ -137,7 +142,7 @@ export function invalid(item,rows,save,player,level){
      }
      continue
    }
-   if((path(type)&&path(row.type)||type==='Rampart'&&row.type==='Rampart'||type==='Hedge'&&row.type==='Hedge')&&!overlap(item,row,-.005))continue
+   if((path(type)&&path(row.type)||type===row.type&&linear(type))&&!overlap(item,row,-.005))continue
    if(rug(type)!==rug(row.type)||[type,row.type].sort().join('/')==='Bed/Canopy')continue
    if(y+h<=row.y+.025||row.y+row.h<=y+.025)continue
    if(overlap(item,row))return 'Overlaps '+row.name
@@ -145,5 +150,5 @@ export function invalid(item,rows,save,player,level){
  return ''
 }
 export function changes(rows){
- return rows.map(({key,type,x,z,a,y,level,stored})=>({key,type,x,z,a,y,level,stored}))
+ return rows.map(({key,type,x,z,a,y,level,stored,finish})=>({key,type,x,z,a,y,level,stored,...(finish&&{finish:{...finish}})}))
 }

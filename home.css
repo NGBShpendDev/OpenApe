@@ -51,3 +51,49 @@
 }
 .estate footer{align-items:center}
 .estate [data-survey]{padding:7px 13px;color:var(--gold)}
+.estate .guildBar,.estate .jobHead,.orders>div,.estate .batches,.workTabs,.guildPaths,.planUnit{display:flex;align-items:center;gap:10px}
+.estate .guildBar{width:100%;flex-wrap:wrap;justify-content:space-between;margin:0 0 10px;padding:10px 13px;background:#0d2229;color:#a9d4cc;font-size:12px}
+.guildBar span{display:flex;gap:7px;align-items:center}
+.estate .guildBar strong,.estate .orders b,.guildPaths strong,.estate .blueprint b{color:var(--gold)}
+.guildBar progress{height:7px;width:110px;accent-color:#efcb7f}
+.estate nav{flex-wrap:wrap}
+.estate nav button{padding:11px 7px;min-width:78px}
+.planUnit{align-items:stretch;gap:0}
+.planUnit .blueprint{flex:1;min-width:0}
+.estate .queuePlus{padding:5px 10px;background:#102c32;font-size:19px;color:var(--mint);border-left:0}
+.estate .jobHead{justify-content:space-between;padding:14px 17px;border:1px solid var(--line);background:linear-gradient(107deg,#20433c,#10252d)}
+.estate .jobHead span,.estate .batches{font:12px Inter,sans-serif;color:#c2ded8}
+.estate .jobHead strong{color:var(--gold);font:600 18px var(--serif)}
+.estate .jobHead button:enabled,.estate .orders button[data-job]:enabled{background:#e9c889;color:#182626}
+.estate .jobHead button:enabled:hover,.estate .orders button[data-job]:enabled:hover{background:#ffe3a9}
+.orders{display:grid;gap:6px;margin:9px 0}
+.orders>div,.guildPaths button{padding:7px 12px;background:#10282cc9;border:1px solid var(--line)}
+.orders img{width:84px;height:71px;object-fit:contain}
+.orders span,.guildPaths button{display:grid;gap:4px;text-align:left;flex:1}
+.orders strong,.guildPaths strong{font:600 18px var(--serif)}
+.orders small,.guildPaths small{color:#bcd2d0;font:12px/1.45 Inter,sans-serif}
+.orders b,.estate div.blueprint b{font:600 11px Inter,sans-serif}
+.orders button{padding:10px;font-size:12px}
+.estate .workTabs,.estate .batches,.estate .guildPaths{margin:11px 0;flex-wrap:wrap}
+.estate .workTabs button,.estate .batches button{font-size:12px;padding:7px 13px}
+.estate .workTabs button{flex:1}
+.estate button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#284d48}
+.estate .guildPaths{align-items:stretch}
+.estate .guildPaths button{min-width:150px}
+.estate .shortfall{color:#ffb093}
+#prompt .trade-band.buildBeats{background:#465258;min-width:min(290px,58vw)}
+#prompt .buildBeats b{display:block;position:absolute;top:0;width:18.8%;height:100%;background:#ffc758;border-radius:4px}
+#prompt .buildBeats b.good{background:#61f1c7;box-shadow:0 0 7px #8af9dfaa}
+#prompt .buildBeats b.miss{background:#937978}
+@media(max-width:600px){
+ .orders img,.estate .jobHead span{display:none}
+ .orders>div{padding:9px 6px;gap:5px}
+ .orders button{max-width:100px}
+ .estate nav button{min-width:66px;font-size:11px}
+ .estate .queuePlus{padding:5px}
+ .estate .jobHead strong{font-size:15px}
+}
+.estate .rankList{margin-top:10px;font:12px/1.5 Inter,sans-serif;color:#c2ded8}
+.estate .rankList summary{cursor:pointer;color:var(--gold);padding:9px 12px;background:#10282c}
+.estate .rankList div{display:grid;grid-template-columns:minmax(110px,30%) 1fr;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line)}
+.estate .rankList .achieved strong{color:var(--mint)}

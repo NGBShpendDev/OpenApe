@@ -13,7 +13,7 @@ test('The belfry · meetings, sealed gates, both bodies and Sage’s bell',{
   const main=await readFile('main.js','utf8')
   const body=main.replace('frame(0);',`
    window.qa={
-    save,handle,p,court,
+    save,handle,p,court,focus:()=>scene.userData.portraitFocus,
     mouth(){
      const weights=[0,0,0]
      scene.traverseVisible(o=>{
@@ -125,6 +125,7 @@ test('The belfry · meetings, sealed gates, both bodies and Sage’s bell',{
      throw err
     })
     console.log('voice',name,await page.evaluate(()=>{window.peak=0;return qa.mouth()}))
+    assert.ok(await page.evaluate(()=>qa.focus()>0))
     await shot(name)
     await page.evaluate(async()=>{await window.held;window.held=null;await clips.at(-1).node.context.resume()})
    }
@@ -146,6 +147,7 @@ test('The belfry · meetings, sealed gates, both bodies and Sage’s bell',{
    assert.equal(await page.evaluate(()=>qa.court.active),false)
    assert.deepEqual(await page.evaluate(()=>qa.facing()),yawBefore)
    assert.deepEqual(await page.evaluate(()=>qa.mouth()),[0,0,0])
+   assert.equal(await page.evaluate(()=>qa.focus()),0)
    assert.equal(await page.evaluate(()=>qa.kill(4)),0)
    assert.equal(await page.evaluate(()=>qa.kill(2)),2)
    assert.equal(await page.evaluate(()=>qa.kill(1)),3)

@@ -1,3 +1,4 @@
+import {mastered} from './paths.js'
 // Each trade can turn a perfect tap into a different set of supplies.
 const trades={
  fishing:['Shoal','Tidewatch','Dredge','Netter','Shell Bed','Dock Cook','Sandbar','Reel In','Leviathan','Moon Pearl','fish','herbs','meals'],
@@ -8,9 +9,9 @@ const trades={
  taming:['Spur','Saddle','Ration','Bridle','Trail','Bait','Canter','Reins','Stampede','Menagerie','meals','herbs','fish']
 }
 export const trainingNotes={
- vitality:'Survive combat and defeat enemies.',magic:'Defeat enemies and complete hunts.',
+ vitality:'Survive combat and defeat enemies.',magic:'Land spells, chain combos and complete hunts.',
  dragon:'Pet, feed, travel or fight together.',cooking:'Cook fish at a campfire.',woodcutting:'Cut cypresses.',
- construction:'Build a home or craft wards.',taming:'Tame beasts or ride across the mire.',
+ construction:'Use Home for projects, commissions and station upgrades. Save new designs with Shift I.',taming:'Tame beasts or ride across the mire.',
  fishing:'Cast at a fishing skiff.',foraging:'Gather herbs from mushroom patches.'
 }
 export function fieldNodes(key){
@@ -28,7 +29,7 @@ export function fieldNodes(key){
  key==='cooking'?'Meals restore 40 mana and stamina.':key==='taming'?'Gain 25 extra base XP per 80 m ridden.':'Perfect work grants 2 more river pearls.']
  return effects.map((text,i)=>[trades[key][i],['swift','study',key,'star','tier','soul','wing','water','mastery','sun'][i],text])
 }
-export function workRewards(k,has,perfect){
+export function workRewards(k,has,perfect,level=1){
  const [,,,,,,,,,,item,side,bonus]=trades[k]
  const gains={}
  if(has(18)&&k!=='taming')gains[item]=1
@@ -36,7 +37,7 @@ export function workRewards(k,has,perfect){
    if(has(12))gains[item]=(gains[item]||0)+1
    if(has(14))gains[side]=2
    if(has(15))gains[bonus]=1
-   gains.pearls=has(19)&&!['taming','cooking'].includes(k)?3:1
+   gains.pearls=(level>=7?1:0)+(has(19)&&!['taming','cooking'].includes(k)?3:1)
  }
- return {gains,xp:perfect?(has(13)?35:20):0,stamina:has(16)?20:0,mana:has(17)?15:0}
+ return {gains,xp:(level>=3?10:0)+(perfect?20+(has(13)?15:0)+(mastered(has)?20:0):0),stamina:(level>=12?10:0)+(has(16)?20:0),mana:has(17)?15:0}
 }

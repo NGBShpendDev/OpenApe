@@ -27,7 +27,7 @@ for key,frames in poses.items():
         pose=frames[frame]
         for name,ang in pose['angles'].items():
             # Three XYZ intrinsic order is Blender ZYX extrinsic.
-            rig.pose.bones[name].matrix_basis=Euler(ang,'ZYX').to_matrix().to_4x4() @ Matrix.Diagonal((*pose['scale'].get(name,[1,1,1]),1))
+            rig.pose.bones[name].matrix_basis=Matrix.Translation(pose.get('offsets',{}).get(name,(0,0,0))) @ Euler(ang,'ZYX').to_matrix().to_4x4() @ Matrix.Diagonal((*pose['scale'].get(name,[1,1,1]),1))
         bpy.context.view_layer.update()
         evaluated=o.evaluated_get(bpy.context.evaluated_depsgraph_get())
         points=np.empty(coords.size,dtype=np.float32)

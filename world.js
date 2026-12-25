@@ -1,167 +1,21 @@
 import {surfaceLimit,radius} from './biomes.js'
 // Mudtopia. Heights in metres. The same triangulated field drives water,
 // character movement, vegetation roots and the map's dry routes.
-import {crossings} from './crossing.js'
 import * as T from 'three'
-import {vaults} from './depths.js'
 import {banks} from './banks.js'
 import {seaHeight,seaTrail} from './shoals.js'
-import {weights} from './biomes.js'
-import {invaders,wrecks} from './frontier.js'
 import {terrainMaterial} from './art/world/terrain.js'
 import {faultTexture,populateFrontiers} from './art/world/frontiers.js'
 import {ancientGrove} from './art/world/cypress.js'
 import {finish} from './art/world/detail.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
-const {sin,cos,hypot,min,max,abs,floor} = Math
-const tau = Math.PI*2, edge = 424, n = 2*edge + 1
-const clamp = x => max(0,min(1,x))
-const smooth = x => { x = clamp(x); return x*x*(3-2*x) }
-const field = new Float32Array(n*n)
-const paths = new Float32Array(n*n)
-const glades = [[0,7,14,1.32],[-40,-18,9,1.6],[43,-25,9,1],[0,-74,16,2.5],[-75,60,9,1],[76,55,9,1.6],[0,32,9,1.25],
-  [-111,-81,11,1.9],[112,-91,11,2.1],[-36,129,11,.74],[85,117,11,2.3]]
-const sectors=new Uint8Array(n*n*4)
-const arenas=[[-270,0,22,6.2],[270,0,22,4.1],[0,270,22,2.1],[0,-300,25,7.6]]
-const gates=vaults.map(d=>d.gate)
-const waypoints=[...crossings.map(d=>[d.x,d.z,14,1.6]),...arenas,...gates.map(([x,z])=>[x,z,7,1.6]),...wrecks.map(([,x,z])=>[x,z,8,1.6])]
-for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-  waypoints.push([a*180,b*180,9,1.6],[a*220,b*220,10,2.1])
-}
-// The four roads branch at the original clearings. Keep a central strip
-// passable in the outer sector so quest markers always stand on dry ground.
-function outerRoad(x,z) {
-  const u=abs(x),v=abs(z)
-  let d=99
-  if(u>=39&&v<66) {
-    const t=clamp((u-40)/125)
-    const bend=(x>0?-25:-18)*(1-smooth(t))+sin(2*t*tau)*6
-    d=min(d,abs(z-bend))
-  }
-  if(z>=32&&u<34) {
-    const t=clamp((z-32)/133)
-    d=min(d,abs(x-(7+5*sin(2*t*tau))*sin(t*Math.PI)))
-  }
-  if(z<=-68&&u<34){
-    const t=clamp((-z-68)/97)
-    d=min(d,abs(x+12*sin(Math.PI*t)+6*sin(t*tau)*sin(Math.PI*t)))
-  }
-  return d
-}
-function frontiers(x,z,k,base) {
-  const [ash,frost,lumen,north]=weights(x,z)
-  sectors[4*k]=255*ash;sectors[4*k+1]=255*frost;sectors[4*k+2]=255*lumen;sectors[4*k+3]=255*north
-  const f=ash+frost+lumen+north
-  const fold=sin(.077*x-.045*z)+.7*sin(.088*z+.034*x)+.36*cos(.18*x+.077*z)
-  const crease=cos(x*.13+sin(z*.041)*2)*sin(z*.128+.6*sin(.11*x))
-  const spur=max(0,fold+.65*crease)
-  return base*(1-f)
-    +ash*(3.2+4*fold+2*crease+spur*spur*2.28+.46*sin(.5*x+.41*z))
-    +frost*(.41+5*fold+crease*1.93+spur*spur*2.6-2*cos(z*.11+x*.014))
-    +lumen*(.9+2.8*fold+1.48*crease+spur*spur*.54)
-    +north*(-2.45+3.4*fold+3.2*crease+spur*spur*2.45)
-}
-const lairs=invaders.filter(m=>!m[7]).map(m=>[m[2],m[3]])
-function clearPass(x,z,margin=0) {
-  const long=max(abs(x),abs(z)),across=min(abs(x),abs(z))
-  if(abs(long-180)<17+max(0,margin)&&across<21+max(0,margin))return false
-  const rear=z<0&&-z>abs(x)?300:270
-  if(long>=rear+21-margin&&long<=rear+37+margin&&across<24+margin)return false
-  return outerRoad(x,z)>3.8+margin && lairs.every(([a,b])=>(x-a)**2+(z-b)**2>(3+margin)**2) && waypoints.every(([a,b,r])=>(x-a)**2+(z-b)**2>(r+margin)**2)
-}
-
-// The bends are fixed so the road junctions are visible from the starting berm.
-function trail(x,z) {
-  let d=99
-  if (z>=-75 && z<=32) d=abs(x - (z>0 ? 1.3*sin(z*.26) : -3.8*sin(z*tau/36)*cos(z*Math.PI/90)+2.4*smooth((-z-43)/9)*sin(z*.26)))
-  if (x>=-40 && x<=43) d=min(d,abs(z-3+abs(x)*.59-2*sin(x*.165))*.86)
-  if (x>=-75 && x<=76) d=min(d,abs(z-32-abs(x)*.35-4*sin(x*.096))*.93)
-  return d
-}
-for(let j=0; j<n; ++j) for(let i=0; i<n; ++i) {
-  const x=i-edge,z=j-edge, k=j*n+i
-  const radius=Math.sqrt(x*x+z*z)
-  if(radius>411){field[k]=-4;continue}
-  const d=trail(x,z)
-  const detail=.125*sin(.57*x+.23*z)*sin(.65*z)+.06*cos(1.31*z-.61*x)
-  const hills=smooth((radius-58)/85)
-  let y= -1.15 + hills*.64 + (2+hills*5)*(
-    .69*sin(.078*x+.05*z)*cos(z*.101)+.61*cos(.055*z-.114*x)+
-    .23*sin(.22*x+sin(z*.21)*1.3)*cos(.21*z-.064*x)+.29*sin(.067*x+.193*z)
-  )
-  // The estuary runs on both sides of the causeway.
-  const bay = smooth((65-hypot(1.9*x,z+21))/18)
-  y += bay*(min(y,-.78+.37*sin(.13*z+.3*x))-y)
-  let crown=.76+.23*cos(.22*z-.18*x)+.22*sin(.16*x+.11*z)
-  const raised=smooth((6.5-d+.45*sin(z*.53+x*.61))/4.8)
-  y+=raised*(crown-y)
-  for (const [gx,gz,r,h] of glades) {
-    if(abs(x-gx)>r+4||abs(z-gz)>r+4)continue
-    const distance=hypot(x-gx,z-gz)
-    const s=smooth((r+3.6-distance)/5.9)
-    y += s*(h-y)
-  }
-  // A high bank falls away towards the clubhouse, with a small inlet to the east.
-  const g=hypot(x,z-7)
-  const bank=smooth((16-g)/9)
-  y += bank*(1.58+min(.8,(z-7)*.083)-y)
-  const inlet=smooth((9-hypot(x-15.5,z-8))/7)
-  y+=inlet*(-.97-y)
-  paths[k] = smooth((2.35+.26*sin(.76*x+.54*z)-d)/1.65)
-  y+=detail*(1-.65*paths[k])
-  if(radius>143)y=frontiers(x,z,k,y)
-  const road=outerRoad(x,z)
-  if(road<10) {
-    const ramp=smooth((radius-65)/100)
-    let bank=1.07+.74*ramp+.23*sin(radius*.18)
-    if(radius>213){
-      const north=-z>abs(x)
-      const target=north?7.6:z>abs(x)?2.1:x<0?6.2:4.1
-      bank=2.1+(target-2.1)*smooth((radius-229)/(north?42:18))
-    }
-    const blend=smooth((9.5-road+.34*sin(.45*radius))/6.1)
-    y+=blend*(bank+.18*detail-y)
-    paths[k]=max(paths[k],smooth((2.73+.29*sin(.49*radius)-road)/1.62))
-  }
-  if(radius>152) for(const [gx,gz,r,h] of waypoints){
-    if(abs(x-gx)>r+13||abs(z-gz)>r+13)continue
-    const dist=hypot(x-gx,z-gz)
-    y+=smooth((r+12.5-dist)/11)*(h-y)
-    paths[k]*=smooth((dist-r*.43)/(.53*r))
-  }
-  // Four market terraces. A cross street opens along the passage road.
-  if(radius>148&&radius<216) {
-    const f=abs(max(abs(x),abs(z))-180),u=min(abs(x),abs(z))
-    const bank=smooth((28-f)/12)*smooth((32-u)/12)
-    y+=bank*(1.6-y)
-    paths[k]=max(paths[k],bank*smooth((3.15-min(f,u))/1.77))
-  }
-  // A level rock foundation under the monuments behind the four arenas.
-  if(radius>286&&radius<352) {
-    const north=-z>abs(x)
-    const behind=max(abs(x),abs(z))-(north?300:270)
-    const across=min(abs(x),abs(z))
-    const shelf=smooth((behind-16)/7)*smooth((47-behind)/11)*smooth((37-across)/12)
-    const level=north?7.6:z>abs(x)?2.1:x<0?6.2:4.1
-    y+=shelf*(level-y)
-  }
-  // Grade the courtyard before baking the terrain and its collision heights.
-  const rise=smooth((25-abs(x))/5)*smooth((19-abs(z-42))/5)
-  y+=rise*(1.25-y)
-  paths[k]=max(paths[k],rise*smooth((3-abs(x))/2)*smooth((39-z)/2))
-  field[k]=y-(3+max(0,y))*smooth((radius-374)/28)
-}
-
-// Give roaming monsters in deep channels small intertidal ledges.
-for(const [x,z] of lairs) {
-  const center=(z+edge)*n+x+edge
-  if(field[center]>=.05)continue
-  for(let j=-7;j<=7;j++)for(let i=-7;i<=7;i++){
-    const k=center+n*j+i
-    field[k]+=max(0,.22-field[k])*smooth((7-hypot(i,j))/5)
-  }
-}
+import {edge,n,tau,glades,outerRoad,clearPass,trail} from './terrain-grid.js'
+import {grid} from './terrain-ready.js'
+const {field,paths,sectors}=grid
+const {sin,cos,hypot,min,max,abs,floor}=Math
+const clamp=x=>max(0,min(1,x))
+const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
 function sample(a,x,z) {
   x+=edge; z+=edge
   if (x<0 || z<0 || x>=n-1 || z>=n-1) return a===field?-4:0
@@ -202,10 +56,28 @@ function ridgeIndices(x,z,width) {
 }
 
 function terrain(scene,tex,player,weather,low,coast,clock) {
-  const g=new T.PlaneGeometry(n-1,n-1,n-1,n-1).rotateX(-Math.PI/2)
-  const p=g.attributes.position
-  for(let k=0;k<field.length;++k) p.setY(k,field[k])
-  g.computeVertexNormals()
+  // Write the shared grid directly. Avoid constructing and transforming a
+  // disposable 1.44M-triangle plane and its JS position/UV/index arrays.
+  const g=new T.BufferGeometry(),xyz=new Float32Array(n*n*3),uv=new Float32Array(n*n*2)
+  const normal=new Float32Array(xyz.length)
+  for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++){
+    xyz[3*k]=i-edge;xyz[3*k+1]=field[k];xyz[3*k+2]=j-edge
+    uv[2*k]=i/(n-1);uv[2*k+1]=1-j/(n-1)
+    if(!i||!j)continue
+    // Area-weighted face normals on the same anti-diagonal as sample().
+    const a=k-n-1,b=k-1,c=k-n
+    accumulate(a,b,c,field[a]-field[c],field[a]-field[b])
+    accumulate(b,k,c,field[b]-field[k],field[c]-field[k])
+  }
+  function accumulate(a,b,c,x,z){
+    normal[3*a]+=x;normal[3*a+1]++;normal[3*a+2]+=z
+    normal[3*b]+=x;normal[3*b+1]++;normal[3*b+2]+=z
+    normal[3*c]+=x;normal[3*c+1]++;normal[3*c+2]+=z
+  }
+  g.setAttribute('position',new T.BufferAttribute(xyz,3))
+  g.setAttribute('uv',new T.BufferAttribute(uv,2))
+  g.setAttribute('normal',new T.BufferAttribute(normal,3))
+  g.normalizeNormals()
   g.setAttribute('road',new T.BufferAttribute(paths,1))
   g.setAttribute('region',new T.BufferAttribute(sectors,4,true))
   const m=terrainMaterial(tex,player,weather,low)
@@ -217,8 +89,11 @@ function terrain(scene,tex,player,weather,low,coast,clock) {
   for(let j=0;j<n-1;j+=tile)for(let i=0;i<n-1;i+=tile) {
     const indices=new Uint32Array(tile*tile*6)
     for(let row=0;row<tile;row++) {
-      const offset=((j+row)*(n-1)+i)*6
-      indices.set(g.index.array.subarray(offset,offset+6*tile),6*row*tile)
+      for(let col=0,k=6*tile*row;col<tile;col++){
+        const a=(j+row)*n+i+col,b=a+n
+        indices[k++]=a;indices[k++]=b;indices[k++]=a+1
+        indices[k++]=b;indices[k++]=b+1;indices[k++]=a+1
+      }
     }
     const patch=new T.BufferGeometry()
     for(const [name,a] of Object.entries(g.attributes)) patch.setAttribute(name,a)
@@ -330,12 +205,24 @@ function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
   Object.assign(water.material.uniforms,{regions:{value:tint},depths:{value:depths},eddy:{value:tex.eddy},noiseMap:{value:tex.mud},actor:player,tick:clock,sunDirection,conditions})
   // Reuse the last projected reflection between samples. The surface keeps
   // animating at full speed. A fast camera turn refreshes the sample early.
-  const reflect=water.onBeforeRender, oldRotation=new T.Quaternion()
+  const reflect=water.onBeforeRender, oldRotation=new T.Quaternion(),oldPosition=new T.Vector3()
   let last=-1
   water.onBeforeRender=function(renderer,world,camera) {
-    if(clock.value-last<.067 && oldRotation.angleTo(camera.quaternion)<.095) return
+    const age=clock.value-last
+    // Offset the two biggest passes at 60 Hz. Never defer a fast pan,
+    // a teleport or the first mirror sample to wait for the light.
+    if(age>=0&&age<(world.userData.refreshShadows?.082:.066)&&
+       oldRotation.angleTo(camera.quaternion)<.095&&oldPosition.distanceToSquared(camera.position)<4)return
+    oldPosition.copy(camera.position)
     last=clock.value; oldRotation.copy(camera.quaternion)
-    reflect.call(this,renderer,world,camera)
+    // Subpixel grass and pebbles shimmer in the 448 px mirror.
+    this.getReflectionCamera(camera).layers.disable(3)
+    // This nested pass sees the same transforms as the parent frame.
+    // Don't traverse every character and building for a second time.
+    const auto=world.matrixWorldAutoUpdate
+    world.matrixWorldAutoUpdate=false
+    try{reflect.call(this,renderer,world,camera)}
+    finally{world.matrixWorldAutoUpdate=auto}
   }
   if(low) {
     water.onBeforeRender=()=>{}
@@ -353,6 +240,8 @@ function grove(scene,updates,geo,material,list,near,far,shadow=false) {
   if(!list.length) return
   const bins=new Map(), stride=20
   const tmp=new T.Object3D()
+  if(!geo.boundingSphere)geo.computeBoundingSphere()
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
   for(const item of list) {
     const {x,y,z,size,yaw,tilt=0,tint=0xffffff,wide=1}=item
     const id=floor(x/stride)+100*floor(z/stride)
@@ -361,37 +250,64 @@ function grove(scene,updates,geo,material,list,near,far,shadow=false) {
     tmp.position.set(x,y,z)
     tmp.scale.set(size*wide,size,size*wide)
     tmp.updateMatrix()
-    bins.get(id).push({x,z,m:tmp.matrix.clone(),color:new T.Color(tint)})
+    left=min(left,x);right=max(right,x);top=min(top,z);bottom=max(bottom,z)
+    const sphere=geo.boundingSphere.clone().applyMatrix4(tmp.matrix)
+    bins.get(id).push({x,z,m:tmp.matrix.clone(),color:new T.Color(tint),sphere})
   }
   const m=new T.InstancedMesh(geo,material,list.length)
   m.receiveShadow=true; m.castShadow=shadow
   m.instanceMatrix.setUsage(T.DynamicDrawUsage)
   m.name=geo.name
+  if(far<=26&&!shadow)m.layers.set(3)
   scene.add(m)
+  // Cache the visible prefix in instance order. Most distant plots stay
+  // unchanged across many cells, even at flight speed.
+  const previous=[],bounds=new T.Sphere()
+  m.visible=false;m.count=0
+  const x0=floor(left/stride),x1=floor(right/stride)
+  const z0=floor(top/stride),z1=floor(bottom/stride)
   updates.push((cx,cz)=>{
-    let count=0
-    for(let i=floor((cx-far)/stride);i<=floor((cx+far)/stride);i++) {
-      for(let j=floor((cz-far)/stride);j<=floor((cz+far)/stride);j++) {
+    if(cx+far<left||cx-far>right||cz+far<top||cz-far>bottom){
+      m.visible=false
+      return
+    }
+    const endX=min(x1,floor((cx+far)/stride)),endZ=min(z1,floor((cz+far)/stride))
+    const startZ=max(z0,floor((cz-far)/stride))
+    let count=0,first=Infinity,last=-1
+    for(let i=max(x0,floor((cx-far)/stride));i<=endX;i++) {
+      for(let j=startZ;j<=endZ;j++) {
         const bin=bins.get(i+100*j)
         if(!bin)continue
         for(const o of bin) {
           const d=(o.x-cx)**2+(o.z-cz)**2
           if(d<near*near || d>=far*far)continue
-          m.setMatrixAt(count,o.m)
-          m.setColorAt(count++,o.color)
+          if(previous[count]!==o){
+            previous[count]=o
+            first=min(first,count);last=count
+            m.setMatrixAt(count,o.m)
+            m.setColorAt(count,o.color)
+          }
+          count++
         }
       }
     }
     m.visible=!!count
+    if(count===m.count&&last<0)return
     m.count=count
-    if(count) {
-      for(const a of [m.instanceMatrix,m.instanceColor]){
-        a.clearUpdateRanges()
-        a.addUpdateRange(0,count*a.itemSize)
-        a.needsUpdate=true
-      }
-      m.computeBoundingSphere()
+    if(!count)return
+    if(last>=0)for(const a of [m.instanceMatrix,m.instanceColor]){
+      // Merge dirty ranges until Three uploads them, even when the batch
+      // spent multiple updates outside the camera frustum.
+      const prior=a.updateRanges[0]
+      const start=min(first*a.itemSize,prior?.start??Infinity)
+      const end=max((last+1)*a.itemSize,prior?prior.start+prior.count:0)
+      a.clearUpdateRanges()
+      a.addUpdateRange(start,end-start)
+      a.needsUpdate=true
     }
+    bounds.copy(previous[0].sphere)
+    for(let i=1;i<count;i++)bounds.union(previous[i].sphere)
+    m.boundingSphere=bounds
   })
 }
 
@@ -816,7 +732,8 @@ export async function createWorld(scene,load) {
   const clock={value:0,wind:{value:0}},player={value:new T.Vector3()}
   const low=new URLSearchParams(globalThis.location?.search).get('low')==='1'
   const loader=new T.TextureLoader()
-  const maps={bedding:'bedding.webp',moss:'alb_moss.jpg',mud:'det_mud.jpg',eddy:'det_caus.jpg',reed:'reed.webp',fern:'leafB.webp',lily:'lily.webp'}
+  const tile=low?'-low.webp':'.webp'
+  const maps={setts:'setts'+tile,courses:'courses'+tile,bedding:'bedding.webp',moss:'alb_moss.jpg',mud:'det_mud.jpg',eddy:'det_caus.jpg',reed:'reed.webp',fern:'leafB.webp',lily:'lily.webp'}
   const tex={fracture:faultTexture()},models={}
   const assets=['e_cattail','e_palmetto','e_boulders','e_bush']
   const [star,coast]=await Promise.all([
@@ -824,7 +741,7 @@ export async function createWorld(scene,load) {
     ...assets.map(async name=>{models[name]=await load('world/'+name)}),
     ...Object.entries(maps).map(async ([name,file])=>{
       const t=tex[name]=await loader.loadAsync('./art/world/'+file)
-      if(name!=='eddy'&&name!=='mud'&&name!=='bedding')t.colorSpace=T.SRGBColorSpace
+      if(name!=='courses'&&name!=='eddy'&&name!=='mud'&&name!=='bedding')t.colorSpace=T.SRGBColorSpace
       t.anisotropy=4
       t.wrapS=t.wrapT=T.RepeatWrapping
     })

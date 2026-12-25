@@ -1,6 +1,7 @@
 // Every damaging shape is sampled in the same local coordinate frame used
 // to paint the warning on the terrain. No hidden extension beyond the rim.
 import {formation,major} from './battlecraft.js'
+import {highRoadCast} from './high-road-arts.js'
 import {signature,lead} from './encounters.js'
 import * as T from 'three'
 import {height} from './world.js'
@@ -13,7 +14,7 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const hues=[0xff562b,0xff5416,0x52dcff,0xca58ff,0xff358c]
 const castType={ashknight:1,hellhound:1,iceshard:2,frostclaw:2,bogfiend:3,thorncaller:3,dreadling:4,shadeguard:4}
 const casters=new Set(['iceshard','thorncaller','dreadling','witch'])
-export const ranged=e=>e.form==='Ray'||e.form==='Moth'||(!!e.captain&&e.hall==null)||casters.has(e.id)||!!e.boss||!!e.seal
+export const ranged=e=>e.district!=null||e.form==='Ray'||e.form==='Moth'||(!!e.captain&&e.hall==null)||casters.has(e.id)||!!e.boss||!!e.seal
 export const phaseOf=e=>e.boss||e.captain?(e.hp<=e.max*.32?3:e.hp<=e.max*.66?2:1):e.seal&&e.hp<e.max*.5?2:1
 
 // A spell can cover several non-overlapping islands or intersecting lanes.
@@ -44,6 +45,7 @@ function plan(e,target,velocity){
   const fan=(n,width)=>{
     for(let i=-n;i<=n;i++)lane(yaw+i*.36,width,max(d+5,15))
   }
+  if(e.district!=null)return {...highRoadCast(e,p,{disc,lane,petals,yaw,d}),zones,yaw,d}
   if(e.beat||tier>1&&seq>0&&seq%4===0){
     return {...signature(e.captain?{...e,boss:element}:e,p,{disc,lane,petals,yaw,d}),zones,yaw,d}
   }
@@ -206,19 +208,35 @@ const warningFragment=`
    #include <colorspace_fragment>
  }
 `
-function warning(zone,color){
+// Recycle projected grids only between attacks, never while a zone is live.
+// Terrain coordinates and uniforms are refreshed for each new warning.
+function warning(pool,zone,color){
   const {x,z,w,h,angle,hole,box}=zone
-  const geometry=new T.PlaneGeometry(2,2,min(74,Math.ceil(w*3)),min(74,Math.ceil(h*3)))
-  const pos=geometry.attributes.position
+  const cols=min(74,Math.ceil(w*3)),rows=min(74,Math.ceil(h*3))
+  const at=pool.findIndex(o=>o.geometry.parameters.widthSegments===cols&&o.geometry.parameters.heightSegments===rows)
+  let mesh
+  if(at>=0)mesh=pool.splice(at,1)[0]
+  else{
+    const g=new T.PlaneGeometry(2,2,cols,rows)
+    mesh=new T.Mesh(g,new T.ShaderMaterial({
+      uniforms:{tint:{value:new T.Color()},progress:{value:0},hole:{value:0},rect:{value:0}},
+      vertexShader:warningVertex,fragmentShader:warningFragment,side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true
+    }))
+    mesh.template=g.attributes.position.array.slice()
+    mesh.recycle=pool
+  }
+  const uniforms=mesh.material.uniforms
+  uniforms.tint.value.set(color);uniforms.progress.value=0
+  uniforms.hole.value=hole;uniforms.rect.value=Number(box)
+  const pos=mesh.geometry.attributes.position,a=cos(angle),s=sin(angle)
   for(let i=0;i<pos.count;i++){
-    const u=pos.getX(i)*w,b=-pos.getY(i)*h
-    const px=x+u*cos(angle)+b*sin(angle),pz=z-u*sin(angle)+b*cos(angle)
+    const u=mesh.template[i*3]*w,b=-mesh.template[i*3+1]*h
+    const px=x+u*a+b*s,pz=z-u*s+b*a
     pos.setXYZ(i,px,level(px,pz),pz)
   }
-  return new T.Mesh(geometry,new T.ShaderMaterial({
-    uniforms:{tint:{value:new T.Color(color)},progress:{value:0},hole:{value:hole},rect:{value:Number(box)}},
-    vertexShader:warningVertex,fragmentShader:warningFragment,side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true
-  }))
+  pos.needsUpdate=true
+  mesh.geometry.computeBoundingSphere()
+  return mesh
 }
 
 export function createCombat(scene,fx,forms,reduced){
@@ -241,9 +259,15 @@ export function createCombat(scene,fx,forms,reduced){
       o.material.opacity=1-u*u
     })
   }
-  const transient=[]
+  const transient=[],warnings=[],bursts=[]
   const shard=new T.OctahedronGeometry(1)
-  const release=o=>{scene.remove(o);o.material.dispose();if(o.geometry!==shard&&!o.isSprite&&!crests.includes(o.geometry))o.geometry.dispose()}
+  const release=o=>{
+    scene.remove(o)
+    if(o.recycle&&o.recycle.length<(o.isInstancedMesh?8:24)){o.recycle.push(o);return}
+    if(o.isInstancedMesh)o.dispose()
+    o.material.dispose()
+    if(o.geometry!==shard&&!o.isSprite&&!crests.includes(o.geometry))o.geometry.dispose()
+  }
   function effect(o,duration,update){
     scene.add(o)
     transient.push({o,duration,update,age:0})
@@ -266,18 +290,39 @@ export function createCombat(scene,fx,forms,reduced){
       effect(o,.34,u=>o.material.opacity=(radius<.1?1:.4)*(1-u)*(1+.5*sin(u*31)))
     }
   }
+  // A whole ice eruption shares one geometry, one material and one draw.
+  // Each splinter retains its own ground height, lifetime and orientation.
+  const transform=new T.Object3D()
+  const iceBatch=count=>new T.InstancedMesh(shard,new T.MeshStandardMaterial({
+    emissiveIntensity:.47,metalness:.4,roughness:.15
+  }),max(16,count))
   function shards(at,color,r=2.25,count=13){
+    if(!count)return
+    const n=bursts.findIndex(o=>o.instanceMatrix.count>=count)
+    const batch=n<0?iceBatch(count):bursts.splice(n,1)[0]
+    batch.recycle=bursts;batch.count=count
+    batch.material.color.set(color);batch.material.emissive.set(color)
+    batch.position.copy(at)
+    const pieces=[]
+    let duration=0,radius=0
     for(let j=0;j<count;j++){
-      const a=j*2*PI/count,radius=r*(.5+.5*Math.random())
-      const x=at.x+radius*sin(a),z=at.z+radius*cos(a)
-      const s=new T.Mesh(shard,new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.47,metalness:.4,roughness:.15}))
-      s.position.set(x,level(x,z)-.04,z)
-      s.rotation.set(.3*cos(a),a,.25)
-      const h=1.1+Math.random()*1.45
-      effect(s,.75+Math.random()*.44,u=>{
-        s.scale.set(.23,h,.23).multiplyScalar(min(1,u*5,(1-u)*2.7))
-      })
+      const a=j*2*PI/count,d=r*(.5+.5*Math.random())
+      const x=d*sin(a),z=d*cos(a),y=level(at.x+x,at.z+z)-.04-at.y
+      const h=1.1+Math.random()*1.45,life=.75+Math.random()*.44
+      pieces.push({x,y,z,a,h,life})
+      duration=max(duration,life);radius=max(radius,h+hypot(x,y,z))
     }
+    batch.boundingSphere=new T.Sphere(v(),radius)
+    effect(batch,duration,u=>{
+      for(let i=0;i<count;i++){
+        const {x,y,z,a,h,life}=pieces[i],f=u*duration/life
+        transform.position.set(x,y,z);transform.rotation.set(.3*cos(a),a,.25)
+        transform.scale.set(.23,h,.23).multiplyScalar(max(0,min(1,f*5,(1-f)*2.7)))
+        transform.updateMatrix()
+        batch.setMatrixAt(i,transform.matrix)
+      }
+      batch.instanceMatrix.needsUpdate=true
+    })
   }
   function begin(e,p,selection){
     const a=e.attack=selection||plan(e,p)
@@ -287,7 +332,7 @@ export function createCombat(scene,fx,forms,reduced){
     e.o.rotation.y=a.yaw
     const color=hues[a.element]
     a.meshes=a.zones.map(z=>{
-      const o=warning(z,color)
+      const o=warning(warnings,z,color)
       scene.add(o);return o
     })
     const point=e.pos.clone();point.y+=e.h*.62
@@ -374,5 +419,9 @@ export function createCombat(scene,fx,forms,reduced){
       else a.update(a.age/a.duration)
     }
   }
-  return {plan,awaken,begin,cancel,advance,threatened,tick,lightning,shards}
+  // Prime the same objects that will be checked out on the first attack.
+  warnings.push(warning(warnings,{x:0,z:0,w:2,h:2,hole:0,angle:0,box:false},hues[0]))
+  bursts.push(iceBatch(16))
+  return {plan,awaken,begin,cancel,advance,threatened,tick,lightning,shards,
+    samples:[warnings[0],bursts[0],crest(1)]}
 }

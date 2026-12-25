@@ -309,5 +309,9 @@ export function createSpellFx(scene,camera,hero,fx,forms,reduced=()=>false){
     impacts.burst('fire',at,6,true)
     fx.emit(at,0xffbf4f,4,24)
   }
-  return {launch,impact,meteor,land,ice,siphon,tick,clear,impacts}
+  function samples(){
+    return [projectile(1),projectile(3),strands(camera,0xffffff,2).mesh,
+      new T.InstancedMesh(glacier,elementalSurface(impacts.atlas,true),1)]
+  }
+  return {launch,impact,meteor,land,ice,siphon,tick,clear,impacts,samples}
 }

@@ -70,6 +70,10 @@ test('Five fighting styles, 25 regular moves, 15 ultimate animations and transie
          const a=fighting.action
          if(!a?.m.ultimate||(a.m.variant||null)!==variant)throw Error('Wrong selection '+id)
          testSteps(Math.ceil((a.beats.at(-1)+.13)/.025))
+         const rings=scene.children.filter(o=>o.geometry?.userData.ripple)
+         const kind={sky:0,warden:1,elements:2}[id]
+         if(kind!=null&&(!rings.length||rings.some(o=>o.material.uniforms.kind.value!==kind||!(o.scale.x>0))))
+           throw Error('Missing or stale shockwave for '+a.m.name)
          const wake=flows().filter(o=>o.geometry.userData.wake)
          if(wake.length!==1)throw Error('Expected one final impact for '+a.m.name)
          const expected={staff:'Burr',magic:'Meridian',sky:'Remige',elements:variant===19?'Thermal':'Fissure',warden:'Sanctum'}
@@ -105,7 +109,8 @@ test('Five fighting styles, 25 regular moves, 15 ultimate animations and transie
          testSteps(108)
          // Caldera produces fresh burn puffs for four seconds. Require its
          // weapon meshes to be gone first, then check the last ember too.
-         if(flows().length)throw Error('Strike mesh survived recovery')
+         if(flows().length||scene.children.some(o=>o.geometry?.userData.ripple))
+           throw Error('Strike mesh survived recovery')
          if(targetDummy.burn)testSteps(84)
          return [batches().length,!!fighting.action,falling]
        },
@@ -148,10 +153,18 @@ test('Five fighting styles, 25 regular moves, 15 ultimate animations and transie
      }
    }
    assert.equal(names.size,15)
+   const regularShapes={
+     staff:['Edge','Lance','Edge','Jet','Edge'],
+     elements:['Spray','Channel','Prism','Cinder','Fracture'],
+     warden:Array(5).fill('Brace'),
+     sky:['Plume','Plume','Lance','Plume','Plume'],
+     magic:['Orbit','Cinder','Orbit','Prism','Channel']
+   }
    for(const id of ['staff','elements','warden','sky','magic']){
      for(let key=1;key<=5;key++){
        const r=await page.evaluate((id,key)=>strikes.regular(id,key),id,key)
        assert.equal(r.style,id)
+       assert.equal(r.shape,regularShapes[id][key-1],id+' '+key+' contact mesh')
        if(id!=='warden'||key!==2&&key!==4)assert.ok(r.harm>0,id+' '+key)
        if(process.env.QA_SHOTS)await page.screenshot({path:join(process.env.QA_SHOTS,id+'-key'+key+'.jpg'),quality:92})
        assert.deepEqual(await page.evaluate(()=>strikes.settle()),[0,false,false])

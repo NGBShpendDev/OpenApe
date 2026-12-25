@@ -172,6 +172,26 @@ test('Cypress Rise builds, stores, trains and restores a furnished home',{
    assert.equal(await page.evaluate(()=>plotTest.keep.tower.key),tower)
    await at(0)
    assert.equal(await page.evaluate(()=>plotTest.keep.tower),null)
+   // Workshop inventory, upgrades and plans survive a real save round trip.
+   await page.evaluate(()=>plotTest.warp(0,31))
+   const guild=await page.evaluate(()=>{
+     const q=plotTest,c=q.save.construction
+     const click=selector=>document.querySelector(selector).click()
+     q.handle('Home');click('[data-room="Guild"]');click('[data-trade="Joinery"]')
+     click('[data-room="Workshop"]');click('[data-batch="3"]');click('[data-key="planks"]')
+     q.step(100)
+     q.handle('Home');click('[data-key="fittings"]');q.step(100)
+     q.handle('Home');click('[data-section="Orders"]');click('[data-job="order"]');q.step(100)
+     q.handle('Home');click('[data-section="Upgrades"]');click('[data-key="Garden"]');q.step(100)
+     return [c.trade,c.upgrades.Garden,c.orders]
+   })
+   assert.deepEqual(guild,['Joinery',1,1])
+   await edit();await tap('slots');await page.click('[data-write="0"]')
+   await tap('design');await tap('resetDesign');await tap('save')
+   await load()
+   assert.equal(await page.evaluate(()=>plotTest.save.construction.upgrades.Garden),1)
+   await edit();await tap('slots');await page.click('[data-read="0"]');await tap('save')
+   assert.deepEqual(await look(),chosen)
    assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })

@@ -1,3 +1,4 @@
+import {goals,tally,progress,tradeXP,toggleGuide} from './fieldwork.js'
 import {surfaceLimit} from './biomes.js'
 import {transact} from './wallet.js'
 import {trails,witness,countMarks} from './pilgrimage.js'
@@ -113,6 +114,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
    return ['Recover your light',x,z,'Last stand',c.loss.name]
   }
   if(p.x>surfaceLimit)return
+  if(c.focus==='koda'||c.focus.startsWith('koda:'))return api.koda.route()
   if(c.focus==='first'){
    if(!c.first&&!save.seals&&!save.story?.heardSage){
     const bell=sites.find(s=>s.type==='court')
@@ -207,7 +209,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
   }
   talk('The lost hours · Final choice','One more minute',['A boy and an old man lean over the glass together. “Where would you spend it?” the boy asks.','This blessing is permanent.'],['kin','road'].map(k=>[gift(k),()=>choose(k)]))
  }
- const tabs={quests:'Quests',first:'First light',trails:'Trails',hours:'Lost hours',beasts:'Bestiary',trials:'Echo trials',races:'Contracts',letters:'Chronicle'}
+ const tabs={quests:'Quests',koda:'Koda',fieldwork:'Fieldwork',first:'First light',trails:'Trails',hours:'Lost hours',beasts:'Bestiary',trials:'Echo trials',races:'Contracts',letters:'Chronicle'}
  function nav(tab,ops){
   return '<div class="roadTabs">'+Object.entries(tabs).map(([id,label])=>{
    ops[id]=()=>id==='quests'?journal():pages(id)
@@ -215,6 +217,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
   }).join('')+'</div>'
  }
  function pages(tab,index=0){
+  if(tab==='koda')return api.koda.page()
   const ops={unpin:()=>pin(null),echo:()=>pin('echo')}
   const header='<div class="eyebrow">The borrowed sun</div><h2>'+tabs[tab]+'</h2>'+nav(tab,ops)
   let body='',panel='',list='',region=0,img='',title='',tag='',footer=''
@@ -222,7 +225,22 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
    ops['item'+i]=()=>pages(tab,i)
    return '<button data-act="item'+i+'" aria-pressed="'+(index===i)+'">'+name+'<small>'+detail+'</small></button>'
   }
-  if(tab==='trails'){
+  if(tab==='fieldwork'){
+   tag='Repeatable · Active throughout the story'
+   title='Beyond the quest trail'
+   panel='Follow the gold marker or wander at will. Your skills, gear and quest progress travel with you.'
+   const card=(key,name,reward,detail)=>{
+    const count=tally(save,key),goal=goals[key]
+    return `<section><div class="eyebrow">${name} · ${progress(save,key)}</div>
+     <progress aria-label="${name}" max="${goal}" value="${count%goal}"></progress>
+     <b>${reward}</b><p>${detail}</p><small>Completed ${Math.floor(count/goal)} times</small></section>`
+   }
+   body='<div class="fieldGoals">'+
+     card('hunts','Hunts','Bonus gear','Defeat '+goals.hunts+' regular enemies. The last enemy drops an extra piece from its gear set. Bosses and echo trials have separate rewards.')+
+     card('trades','Trades','+'+tradeXP+' skill XP','Finish '+goals.trades+' tasks in any mix of fishing, woodcutting, foraging, cooking, construction or taming. The last skill earns the bonus.')+'</div>'
+   ops.follow=()=>{toggleGuide(save);persist();close()}
+   footer=btn(save.story.roam?'Resume quest':'Explore','follow')
+  }else if(tab==='trails'){
    const complete=trails.filter((_,i)=>witness(save,i).done).length
    list=trails.map((d,i)=>{
      const s=witness(save,i)
@@ -315,7 +333,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
     footer=btn('Track last stand','echo')
    }
   }
-  if(c.focus&&tab!=='trials'&&!(tab==='races'&&run))footer+=' '+btn('Resume campaign','unpin')
+  if(c.focus&&tab!=='fieldwork'&&tab!=='trials'&&!(tab==='races'&&run))footer+=' '+btn('Resume campaign','unpin')
   show(header+'<div class="roadLeaf">'+(list?'<div class="roadIndex">'+list+'</div>':'')+'<div class="roadText" style="--land:url('+vista(region)+')">'+img+'<div class="eyebrow">'+tag+'</div><h3>'+title+'</h3><p>'+panel+'</p>'+body+'<footer>'+footer+'</footer></div></div>',ops)
  }
  const api={nav,align,credit,tick,kill,death,survey,objective,bind(api){

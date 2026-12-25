@@ -1,3 +1,4 @@
+import {regalia} from './art/world/regalia.js'
 import {actor} from './court-cast.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -165,12 +166,23 @@ function humanoid(model){
   }
 }
 
-export async function createMonster(id,h,load){
+// Offsets in unit-height bind space, before the creature is scaled.
+// Keep the upper edge clear of the eyes and the attack animation's jaw.
+const bindBounds=new WeakMap()
+const badges={
+ pyreking:['Head',0,.998,.18,.307], rimewing:['head',0,.967,.071,.21],
+ sporeheart:['head',-.315,1.039,.918,.42],
+ ashknight:['Spine',0,.714,.167,.392],iceshard:['Spine',0,.692,.177,.407],
+ shadeguard:['Spine',0,.706,.11,.285],frostclaw:['Head',0,.973,.179,.236],
+ thorncaller:['Head',0,.978,.078,.215],dreadling:['Head',0,.973,.213,.268],
+ bogfiend:['body',0,.69,.433,.432],hellhound:[null,0,.609,.333,.355]
+}
+export async function createMonster(id,h,load,insignia){
   if(id==='eclipse')return actor(await load('razz'),h,id)
   const [source,theme,boss=false]=roster[id]
   const animal=source==='pyreloup'
   const model=await load(animal||source==='serpent'?source:'monsters/'+source)
-  const root=new T.Group(), body=fit(model,1,animal?-PI/2:0)
+  const root=new T.Group(), body=fit(model,1,animal?-PI/2:0,bindBounds)
   root.add(body)
   const [color,hot,dark,metal]=palettes[theme]
   const energy={value:vec(0,boss?1:.41,0)}
@@ -195,6 +207,11 @@ export async function createMonster(id,h,load){
   else if(id==='sporeheart')details=blight(art)
   else if(id==='eclipse')details=voidKing(art)
   else if(!boss)details=lesser(id,art)
+  const [joint,x,y,z,k]=badges[id]
+  const pin=joint?socket(model,joint,x,y,z):body
+  const crest=regalia(insignia||await load('world/regalia')).mount(pin,
+    joint==='Head'||joint==='head'?'Diadem':'Aegis',theme,joint?0:x,joint?0:y,joint?0:z,k)
+  crest.o.rotation.x=-.21
   body.scale.setScalar(h)
   const motes=particles(body,theme,boss)
   let rage=0,t=0,phase=0,run=0,wind=0,strike=0,hit=0,dead=0
@@ -216,6 +233,7 @@ export async function createMonster(id,h,load){
     }
     const power=(boss?1:.4)*(1+.96*rage+.22*sin(3*t)+1.14*wind)
     energy.value.set(t,power,hit)
+    crest.uniforms.radiance.value=(.83+power+wind*3)*(1-dead)
     fire.emissiveIntensity=power*1.35
     motes(t,power,wind)
     details?.(t,wind,strike,rage,run,phase)

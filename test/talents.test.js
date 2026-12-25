@@ -39,7 +39,7 @@ test('Every skill has two linked paths after mastery and twenty spendable points
    assert.equal(tree.points(key),0)
    assert.equal(tree.speed(key),['dragon','vitality','magic'].includes(key)?1.5:1.65)
    assert.ok(Math.abs(tree.strength(key)-(key==='magic'?1.95:['taming','vitality'].includes(key)?2.3:2.15))<.001)
-   assert.deepEqual(tree.progress(key),[0,0])
+   assert.deepEqual(tree.progress(key),[0,threshold(22)-threshold(21)])
  }
  assert.equal(writes,189)
  assert.equal(manaCost(tree,1),16.875)

@@ -1,4 +1,6 @@
+import {mudwater} from './mudwater.js'
 import {surfaceLimit} from './biomes.js'
+import {marchStory} from './march-story.js'
 import {highRoad} from './high-road.js'
 import {passages} from './outlands.js'
 import {income,marks} from './wallet.js'
@@ -25,7 +27,8 @@ const chapters=[
  ['Village lore','Ask the people living near the four bell passages about their ruins. Find each hidden entrance, awaken both shrines and defeat its warden. Every relic grants a permanent blessing.'],
  ['Nera  ·  The untold crossing','Ivo reported four boats to the king. A fifth set out without a bell. Follow the brass lamps beyond the villages, decipher their signals and face the collectors who tried to silence them.'],
  ['Maia  ·  Royal chartmaker','Ivo’s sister erased eight islands from the king’s maps. Follow the sandbars beyond the old shores in any order. Recover the mirrors, kindle the high beacons and choose who will see her chart.'],
- ['Eight island guilds','Read the logs by the coastal towers to unlock passage. Meet the villagers or venture straight into the halls. Each relic grants a permanent blessing.']
+ ['Eight island guilds','Read the logs by the coastal towers to unlock passage. Meet the villagers or venture straight into the halls. Each relic grants a permanent blessing.'],
+ ['Beyond the beacons','Meet the keepers at the eight orreries. Follow their errands or explore the passes independently. Defeat each guardian to earn a permanent charm.']
 ]
 const speeches=[
  ['I made the bell that called our boats home. Then Vulkran melted its wheel. I have one boat left to count.','Build a new wheel with three logs, or win an iron pin from a Cinder Knight. The bell stands forty metres west of me.'],
@@ -39,7 +42,7 @@ const farewells=[
  'Listen. You can hear footsteps on the old boardwalk again. Tell Razz we are still here.'
 ]
 const rewards=['+12% spell damage','+12% maximum health','+18% mount speed','A new dawn']
-export function createSaga({bearing,renderer,camera,court,chronicle,world,save,p,skills,persist,hud,canTravel,teleport,scene,realm,kit,fx}){
+export function createSaga({prepare,buddy,kodaSite,bearing,renderer,camera,court,chronicle,world,save,p,skills,persist,hud,canTravel,teleport,scene,realm,kit,fx}){
  const storySites=realm.sites.filter(a=>a.type==="story")
  const s=save.story??={}
  save.bosses??=0
@@ -119,10 +122,15 @@ export function createSaga({bearing,renderer,camera,court,chronicle,world,save,p
    }
    if(i>=0&&i<=4)hint+=' · '+marks(income[i===0?'crown':r.id])
    if(i===9)hint=coast.journal(ops,btn)
+   if(i===11){
+     hint=uplands.journal(ops,btn)
+     const inside=depthIndex(p.x)
+     if(inside>=12)progress=vaultGoal(save,inside)[0]
+   }
    if(i===10){
      hint=guilds.journal(ops,btn)
      const inside=depthIndex(p.x)
-     if(inside>=4)progress=vaultGoal(save,inside)[0]
+     if(inside>=4&&inside<12)progress=vaultGoal(save,inside)[0]
    }
    const ferryPage=i===8?entry(save):null
    let memories=''
@@ -179,10 +187,12 @@ export function createSaga({bearing,renderer,camera,court,chronicle,world,save,p
  }
  const coast=createCoast({setTrack,world,realm,scene,p,save,hud,talk,finish,close,persist,teleport,canTravel,skills,fx})
  const ferry=createFerry({save,realm,scene,p,kit,skills,hud,talk,close,finish,persist,fx})
+ chronicle.koda=mudwater({save,buddy,sites:realm.sites,site:kodaSite,p,show,close,btn,persist,hud,fx,chronicle})
  const journeys=chronicle.journeys=createJourneys({save,p,sites:realm.sites,chronicle,talk,finish,close,teleport,hud,skills,fx,persist,canTravel,bearing})
  const explore=vaultStory({journeys,save,skills,hud,teleport,persist,talk,close,finish})
  const guilds=portStory({renderer,camera,save,setTrack,realm,scene,world,coast,skills,hud,p,talk,finish,close,teleport,persist})
- const road=highRoad({scene,world,realm,coast,p,save,talk,finish,close,hud,persist})
+ const uplands=marchStory({warmActors:prepare,renderer,camera,save,setTrack,realm,scene,world,coast,skills,hud,p,talk,finish,close,teleport,persist})
+ const road=highRoad({uplands,scene,world,realm,coast,p,save,talk,finish,close,hud,persist})
  hud.travel(index=>{
    const destination=passages(save)[index]
    if(!destination||p.x>surfaceLimit||!canTravel()||realm.estate.keep.above||realm.estate.keep.moving||save.chronicle.focus==='race')return false
@@ -191,6 +201,8 @@ export function createSaga({bearing,renderer,camera,court,chronicle,world,save,p
    return true
  })
  function interact(a){
+   if(a.kind==='koda')return chronicle.koda.page()
+   if(a.kind==='march')return uplands.interact(a)
    if(a.kind==='waystone')return road.interact(a)
    if(a.kind==='port')return guilds.interact(a)
    if(a.kind==='coast')return coast.interact(a)
@@ -251,12 +263,14 @@ export function createSaga({bearing,renderer,camera,court,chronicle,world,save,p
      }
      talk('The Hollow Sun · Final choice','What makes a king?',[
       'Sage lifts the fallen heart of Razz. Four notes hang in the air. If you loose them, the villages will decide when to ring their bells. Bind them to the crown and no night will ever take the clubhouse again.',
+      ...(save.koda.read?[save.koda.home==='boat'?'Ivo rings the fifth bell from the river. On the bank, Koda answers with a little brass bell.':save.koda.home==='camp'?'Koda lays the box at Sage’s feet. “Before you decide, I want you to see who lives here.”':'Koda finds your hand. “Do you think they can hear us, down on the boats?”']:[]),
       'This choice lasts for the rest of this save. Free play continues either way.'
      ],[['Share the dawn · +20% gathering',()=>end('share')],['Bind the sun · +15% magic',()=>end('bind')],['Decide later',close]])
    }
  }
  scene.userData.dawn=s.ending==='share'
  function kill(e){
+   if(e.district!=null)return uplands.kill(e)
    if(e.coast!=null){
      guilds.kill(e)
      if(e.hall==null)coast.kill(e)
@@ -276,9 +290,11 @@ export function createSaga({bearing,renderer,camera,court,chronicle,world,save,p
  }
  chronicle.bind({show,btn,close,talk,journal})
  return {get open(){return box.open},close,interact,kill,toggle(){if(box.open)close();else journal()},update(dt,t){
+    uplands.update(dt,t)
     road.update(dt,t)
     coast.update(dt,t)
     journeys.update(dt,t)
+    chronicle.koda.update()
     guilds.update(dt,t)
     ferry.update(dt,t)
     for(const a of storySites){

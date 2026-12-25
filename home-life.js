@@ -1,3 +1,5 @@
+import {extraTabs,guildBar,guildPage} from './construction-ui.js'
+import {fittings,jobFor,specialized,enqueue,queuePlan,projectXP} from './construction.js'
 import {dialog} from './ui.js'
 import {tiers,shells,plans,quote,toggle} from './homestead.js'
 
@@ -9,7 +11,9 @@ const chores={
 }
 export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,rest,rideOn,persist,gain,begin,homeCost,local,clear,sound,fx}){
  const data=save.homestead
- let tab='Rooms'
+ let tab='Rooms',section='Materials',batch=1
+ const c=save.construction,improvement=k=>c.upgrades[k]||0
+ const atBench=()=>estate.keep.station(p)?.key==='Joiner'
  function open(){
    clear()
    const here=local(),n=save.house,cost=homeCost(),next=tiers[n+1],discount=skills.has('construction')
@@ -24,20 +28,50 @@ export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,r
      const owned=reason==='Built',hidden=data.hidden.includes(id)
      const title=owned?(hidden?'In storage':'In place'):inventory(price)
      const label=!owned&&reason?reason:!here?'At plot':owned?(hidden?'Place':'Store'):'Build'
-     return `<button class="blueprint" data-project="${id}" ${!here||reason&&!owned?'disabled':''}>
-      ${portrait(id)}<span><strong>${name}</strong><small>${description}</small>
-      <span class="quote"><span>${title}</span><b>${label}</b></span></span></button>`
+     const queued=c.queue.includes(id),tier=improvement(id)
+     const benefit=tier?fittings[id][1]+' per tier · '+(tier===1?'1 improvement':'2 improvements'):description
+     return `<div class="planUnit"><button class="blueprint" data-project="${id}" ${!here||reason&&!owned?'disabled':''}>
+      ${portrait(id)}<span><strong>${name}${tier===1?' II':tier===2?' III':''}</strong><small>${benefit}</small>
+      <span class="quote"><span>${title}${owned?'':' · '+skills.reward('construction',projectXP(save,item))+' XP'}</span><b>${label}</b></span></span></button>
+      ${owned?'':'<button class="queuePlus" data-add="'+id+'" title="'+(queued?'Remove from queue':'Add to queue')+'" aria-label="'+(queued?'Unqueue ':'Queue ')+name+'">'+(queued?'✓':'+')+'</button>'}</div>`
    }).join('')
    const box=dialog('Cypress Rise',`<section class="estate">
-    <div class="sitePlan">${portrait(shells[n]||'Keep')}<div><h3>${next?'Build '+next.toLowerCase():'Crown keep complete'}</h3>
+    ${guildBar(save,skills)}
+    ${extraTabs.includes(tab)?'':`<div class="sitePlan">${portrait(shells[n]||'Keep')}<div><h3>${next?'Build '+next.toLowerCase():'Crown keep complete'}</h3>
     <p>Nell · “${hint}”</p></div>
     ${here?`<button data-start ${save.logs<cost?'disabled':''}>${next?(n?'Upgrade':'Build'):'Craft ward'} · ${inventory({logs:cost})}</button>`:
-    '<button data-mark>Track plot · '+Math.round(Math.hypot(p.x,p.z-32))+' m</button>'}</div>
+    '<button data-mark>Track plot · '+Math.round(Math.hypot(p.x,p.z-32))+' m</button>'}</div>`}
     <div class="materials"><span>${tiers[n]} · ${data.built.length} / ${plans.length} projects</span>${inventory({logs:save.logs,herbs:save.herbs,fish:save.fish,meals:save.meals,pearls:save.pearls})}</div>
-    <nav>${['Rooms','Yard','Decor','Legacy'].map(key=>'<button data-room="'+key+'" aria-pressed="'+(key===tab)+'">'+key+'</button>').join('')}</nav>
-    <div class="blueprints">${cards}</div>
-    <footer>${canDecorate()?'<button data-decorate>Decorate · Shift I</button>':''}${here&&n?'<button data-survey>Survey grounds</button>':''}<span>${here?'Use E beside furnishings. Store and place projects again for free.':'Walk or fly to the plot south of Lantern Mire. Dismount by the board to build.'}</span></footer>
+    <nav>${['Rooms','Yard','Decor','Legacy',...extraTabs].map(key=>'<button data-room="'+key+'" aria-pressed="'+(key===tab)+'">'+key+(key==='Queue'?' · '+c.queue.length:'')+'</button>').join('')}</nav>
+    ${extraTabs.includes(tab)?guildPage(tab,save,skills,here,atBench(),section,batch):'<div class="blueprints">'+cards+'</div>'}
+    <footer>${canDecorate()?'<button data-decorate>Decorate · Shift I</button>':''}${here&&n?'<button data-survey>Survey grounds</button>':''}<span>${here?'Tap E on gold for bonus XP. Move or press Esc to cancel a job.':'Walk or fly to the plot south of Lantern Mire. Dismount by the board to build.'}</span></footer>
    </section>`,null,'Nell · Master carpenter')
+   const bind=(attr,fn)=>{
+     for(const b of box.querySelectorAll('[data-'+attr+']'))b.onclick=()=>fn(b.dataset[attr])
+   }
+   const redraw=()=>{const y=box.scrollTop;persist();open();box.scrollTop=y}
+   bind('skills',()=>{box.close();skills.focus('construction')})
+   bind('section',key=>{section=key;open()})
+   bind('batch',n=>{batch=Number(n);open()})
+   bind('trade',key=>{c.trade=key;sound('take');redraw()})
+   bind('add',id=>{
+     if(c.queue.includes(id))c.queue.splice(c.queue.indexOf(id),1)
+     else if(!enqueue(save,id)){tab='Queue';open();return}
+     redraw()
+   })
+   bind('drop',i=>{c.queue.splice(Number(i),1);redraw()})
+   bind('raise',i=>{const j=Number(i);if(j>0)c.queue.splice(j-1,0,...c.queue.splice(j,1));redraw()})
+   bind('run',()=>{
+     const first=queuePlan(save,discount).rows[0]
+     if(!local()||!first||first.reason)return
+     box.close();begin(first.item,null,true)
+   })
+   for(const b of box.querySelectorAll('[data-job]'))b.onclick=()=>{
+     const {job,key}=b.dataset
+     const recipe=jobFor(save,job,job==='order'?Number(key):key,batch)
+     if(!recipe||recipe.reason||!local()&&!atBench())return
+     box.close();begin(null,recipe)
+   }
    box.querySelector('[data-decorate]')?.addEventListener('click',()=>{box.close();decorate()})
    box.querySelector('[data-mark]')?.addEventListener('click',()=>{box.close();hud.pinHome();hud.toast('Cypress Rise marked · Follow the teal compass marker')})
    box.querySelector('[data-survey]')?.addEventListener('click',()=>{box.close();estate.survey();hud.toast('Surveying Cypress Rise · Move to return')})
@@ -58,14 +92,15 @@ export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,r
    clear()
    const box=dialog('Dragon den',`<section class="den">${portrait('Roost')}
     <p>Bond ${Math.floor(save.dragon.bond)} / 100 · Stay in the den until the exercise ends.</p>
-    ${['fetch','train'].map((k,i)=>'<button data-drill="'+k+'" '+(remaining(k)>0?'disabled':'')+'>'+(i?'Target drill · 45 dragon XP':'Play fetch · 8 bond')+(remaining(k)>0?' · '+remaining(k)+'s':'')+'</button>').join('')}</section>`,null,'Cypress Rise')
+    ${['fetch','train'].map((k,i)=>'<button data-drill="'+k+'" '+(remaining(k)>0?'disabled':'')+'>'+(i?'Target drill · '+(45+20*improvement('Roost'))+' dragon XP':'Play fetch · 8 bond')+(remaining(k)>0?' · '+remaining(k)+'s':'')+'</button>').join('')}</section>`,null,'Cypress Rise')
    for(const button of box.querySelectorAll('[data-drill]'))button.onclick=()=>{
      const kind=button.dataset.drill,fetch=kind==='fetch'
      box.close()
      estate.play(kind,p,()=>{
        data.ready[kind]=save.worldTime+65
-       dragon.train(fetch?15:45)
-       hud.toast(fetch?'Perfect catch · +15 dragon XP':'Three bullseyes · +45 dragon XP')
+       const xp=(fetch?15:45)+20*improvement('Roost')
+       dragon.train(xp)
+       hud.toast((fetch?'Perfect catch':'Three bullseyes')+' · +'+xp+' dragon XP')
        dragon.earn(fetch?8:3);persist();sound('take')
      })
    }
@@ -103,14 +138,39 @@ export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,r
      data.best=Math.max(data.best,seq.length)
      if(at===5){
        if(remaining('Arcade')<=0){
-         save.pearls++;data.ready.Arcade=save.worldTime+90;label.textContent='Five matched · +1 river pearl'
+         const amount=1+improvement('Arcade')
+         save.pearls+=amount;data.ready.Arcade=save.worldTime+90;label.textContent='Five matched · +'+amount+' river pearls'
        }else label.textContent='Five matched · Next prize in '+remaining('Arcade')+'s'
        start.hidden=false;enable(false)
      }else next()
      persist()
    }
  }
+ function yieldAt(key){
+   const [stock,n,delay,skill]=chores[key],count=n+improvement(key)*(key==='Garden'?2:1)
+   if(stock)save[stock]+=count
+   const faster=specialized(save,'Stewardship')&&['Garden','Apiary','Orchard','Fountain'].includes(key)
+   data.ready[key]=save.worldTime+delay*(faster?.75:1)
+   const msg=stock?'+'+count+' '+stock:'Field guide studied'
+   gain(skill,30+(key==='Library'?25*improvement(key):0),msg)
+   return msg
+ }
  function interact(key){
+   if(key==='Joiner'){tab='Workshop';section='Materials';return open()}
+   if(['Vesper','Meridian','Mill'].includes(key)){
+     if(remaining(key)>0){wait(key);return}
+     let msg
+     if(key==='Vesper'){
+       const ready=['Garden','Apiary','Orchard','Fountain'].filter(k=>estate.keep.position(k)&&remaining(k)<=0)
+       if(!ready.length)return hud.toast('No harvest ready · Build or restore yard projects first')
+       msg=ready.map(yieldAt).join(' · ')
+     }else if(key==='Mill'){
+       c.parts.planks+=2;data.ready.Mill=save.worldTime+120;msg='+2 planks · Workshop'
+     }else{
+       save.pearls+=2;data.ready.Meridian=save.worldTime+240;msg='+2 river pearls'
+     }
+     persist();sound('take');fx.emit(p,0xcaffda,2);hud.toast(msg);return
+   }
    if(key==='Builder')return open()
    if(key==='Bed')return rest()
    if(key==='Hearth'){
@@ -132,14 +192,12 @@ export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,r
      dragon.life.feed();dragon.train(25);dragon.earn(10);persist()
      hud.toast('Supper shared · +25 dragon XP')
    }else{
-     const [stock,count,delay,skill]=chores[key]
+     if(!chores[key])return
      if(key==='Kitchen'){
        if(save.fish<2)return hud.toast('Catch two fish for the pot')
        save.fish-=2
      }
-     if(stock)save[stock]+=count
-     data.ready[key]=save.worldTime+delay
-     gain(skill,30,(stock?'+'+count+' '+stock:'Field guide studied')+' · +30 '+skill+' XP')
+     yieldAt(key)
    }
    fx.emit(p,0xffcc72,1.36);sound('take')
  }

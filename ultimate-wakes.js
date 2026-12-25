@@ -4,6 +4,56 @@ const ease=t=>1-(1-t)**3
 const ramp=T.MathUtils.smoothstep
 const forms=['Meridian','Burr','Fissure','Thermal','Sanctum','Remige']
 
+// A grazing shock front leaves the center clear for footsteps and enemy tells.
+// Reuse one atlas and program for elemental fractures, air and ward light.
+export function rippleMaterial(color,atlas){
+ return new T.ShaderMaterial({
+   transparent:true,depthWrite:false,toneMapped:false,side:T.DoubleSide,
+   uniforms:{tint:{value:new T.Color(color)},atlas:{value:atlas},age:{value:0},fade:{value:0},kind:{value:0}},
+   vertexShader:`
+     varying vec2 disc;
+     void main(){
+       disc=position.xy;
+       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+     }`,
+   fragmentShader:`
+     varying vec2 disc;
+     uniform sampler2D atlas;
+     uniform float age,fade,kind;
+     uniform vec3 tint;
+     void main(){
+       float d=length(disc);
+       float theta=atan(disc.y,disc.x);
+       float grain=texture2D(atlas,.25+disc*(.21-.063*age)).r;
+       float wake=sin(6.*theta+13.*d-4.*age);
+       float reach=.85;
+       float detail;
+       if(kind<.5){
+         // Paired filaments swept back in the slipstream.
+         reach+=.042*wake+.055*(grain-.5);
+         detail=.5+.5*sin(6.*theta+17.*d-6.*age);
+       }else if(kind<1.5){
+         // The ward closes along a scalloped inner border.
+         detail=abs(cos(theta*8.));
+         reach+=.022*detail;
+       }else{
+         // A ragged crest picks up the broken edges of the frost atlas.
+         detail=texture2D(atlas,vec2(.75,.25)+disc*.214).r;
+         reach+=.13*(grain-.5)+.052*detail;
+       }
+       float x=d-reach;
+       float aa=max(.005,fwidth(x));
+       float edge=1.-smoothstep(.003,.014+aa,abs(x));
+       float echo=1.-smoothstep(0.,.032+aa,abs(x+.15-.055*detail-.047*age));
+       float haze=smoothstep(-.57,0.,x)*(1.-smoothstep(-.08,.11,x));
+       float opacity=.68*edge+echo*.46*detail+haze*(.12+.52*grain)*(.48+.52*detail);
+       vec3 light=tint*(.74+.64*grain)+vec3(.77*edge+.24*echo);
+       gl_FragColor=vec4(light,opacity*fade*(1.-smoothstep(.94,1.,d)));
+       #include <colorspace_fragment>
+     }`
+ })
+}
+
 // The two bevels in each ribbon catch a narrow light front. Revealing
 // along the authored UV path keeps fine tips from popping in at once.
 export function wakeMaterial(color,atlas){
@@ -14,10 +64,17 @@ export function wakeMaterial(color,atlas){
      varying vec2 st;
      varying vec4 mask;
      varying float depth;
+     uniform float progress;
      void main(){
        mask=color;
        st=uv;
-       vec4 view=modelViewMatrix*instanceMatrix*vec4(position,1.);
+       // Fine filaments peel away after the main flash. The leading
+       // edge is fixed to the authored path through the initial hit.
+       float release=smoothstep(.16,.74,progress)*smoothstep(.88,.93,color.b);
+       vec3 pos=position;
+       pos.z+=release*uv.x*.21*sin(6.*uv.x+progress*4.);
+       pos.y+=release*.15*uv.x*uv.x;
+       vec4 view=modelViewMatrix*instanceMatrix*vec4(pos,1.);
        depth=-view.z;
        gl_Position=projectionMatrix*view;
      }`,
@@ -45,7 +102,10 @@ export function wakeMaterial(color,atlas){
        float tail=smoothstep(.32,.8,progress);
        float fleck=smoothstep(.26,.8,mist+.19*sin(49.*t-16.*age));
        a*=mix(1.,fleck,tail*(.56+.44*filament));
+       float glint=1.-smoothstep(.012,.12,abs(t+1.88*age-1.81));
        rgb+=vec3(.68,.78,1.)*filament*head*edge;
+       rgb+=mix(tint,vec3(1.),.68)*glint*edge*(.76+mist);
+       a*=1.-.49*tail*(1.-edge);
        gl_FragColor=vec4(rgb,a);
        #include <colorspace_fragment>
      }`
@@ -79,7 +139,8 @@ export function ultimateWakes(asset,batch,low,reduced){
      batch(geo.Meridian,color,3,.83,(q,u,i,b)=>{
        const t=ease(u)
        place(q,0,.14*t,-.16)
-       const r=first?4.32-3.68*u:second?1.62+1.76*t:1.52+1.78*t
+       const lock=ramp(u,.07,.53)
+       const r=first?4.32-3.68*ramp(u,0,.76):second?1.62+1.76*t+.32*spin*sin(PI*lock):1.52+1.78*t
        q.rotation.set(second?.05:.58*sin(b+t),yaw+.29*cos(b),b+spin*t*(first?-2.2:second?.54:1.74),'YXZ')
        q.scale.setScalar(scale*r)
      })
@@ -96,7 +157,8 @@ export function ultimateWakes(asset,batch,low,reduced){
          place(q,s*t*(.59+j*.21),-.52+(second?.73:.27)*u,-.28+.29*j)
          q.rotation.set(-.24,yaw,s*(.27+j*.44+spin*u*.27)+(s<0?PI:0),'YXZ')
        }
-       q.scale.setScalar(scale*(.7+1.27*t)*(second?1.22:1))
+       const pressure=second?.21*spin*sin(PI*ramp(u,0,.42)):0
+       q.scale.setScalar(scale*(.7+1.27*t+pressure)*(second?1.22:1))
      })
    }else if(m.form==='volcano'){
      // Fan the eruption away from the centre, leaving the enemy visible.
@@ -106,13 +168,13 @@ export function ultimateWakes(asset,batch,low,reduced){
        const radius=scale*(1.03+t*(1.57+j*.58))
        place(q,s*radius,-1.11+(second?1.46*u:-.35*u*u),.72*j-.48)
        q.rotation.set(.13,yaw+spin*s*u*.74,-s*(second?.16:.27+j*.24),'YXZ')
-       const r=scale*(1.14+2.16*ramp(u,.033*j,.24+.033*j))
+       const r=scale*(1.14+2.16*ramp(u,.033*j,.24+.033*j))*(1+spin*(second?.12*sin(8*u+j):-.14*ramp(u,.38,.88)))
        q.scale.set(r*.83,r*(j%2?.73:1),r)
      })
    }else if(m.form==='dome'){
      const n=calm?2:low?4:6
      batch(geo.Sanctum,color,n,.87,(q,u,i)=>{
-       const s=side(i),j=Math.floor(i/2),t=ease(u)
+       const s=side(i),j=Math.floor(i/2),t=ease(ramp(u,spin*.053*j,.93))
        const x=second?3.42-1.96*t:1.04+1.35*t
        place(q,s*scale*(x+.76*j),first?3.4-1.71*t:-1.79,.92*j-.35)
        q.rotation.set(0,yaw-s*.24,s*(first?PI:second?.11:-.18*j),'YXZ')
@@ -120,7 +182,7 @@ export function ultimateWakes(asset,batch,low,reduced){
      })
    }else if(m.form==='comet'){
      batch(geo.Remige,color,calm||low?2:4,.76,(q,u,i)=>{
-       const s=side(i),t=ease(u),j=i>>1
+       const s=side(i),j=i>>1,t=ease(ramp(u,spin*.074*j,.91))
        place(q,s*(.21+t*.65),-.72+(first?1.32*(1-t):1.45*u),j*.34)
        q.rotation.set(-.29,yaw+s*j*.28,s*((first?.49:second?-.53:-.26)+spin*t*(first?-.78:.69)-.37*j),'YXZ')
        const r=scale*(1.25+2.04*t)*(1-j*.23)

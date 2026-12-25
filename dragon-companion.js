@@ -85,7 +85,9 @@ export function companionFlight(){
    bank+=(-.155*turn*ease(speed,1,4)-bank)*blend(6)
    const ground=floor(position.x,position.z)
    const wave=activity*(.13*sin(cruise-.8)+.066*sin(3.04*t))
-   const target=home?ground+.18:max(ground,p.y-.15)+nuzzle*max(0,1.05-2.09*size)+air*(.91+wave+.15*brake)
+   // A grounded companion stands on its own side of a bank. Only use
+   // the player's elevation once its wings have taken the load.
+   const target=home?ground+.18:ground+air*max(0,p.y-.15-ground)+nuzzle*max(0,1.05-2.09*size)+air*(.91+wave+.15*brake)
    const rate=airborne?9:11,y=position.y-target,q=vy+rate*y
    position.y=max(ground,target+(y+q*dt)*exp(-rate*dt))
    vy=(vy-q*rate*dt)*exp(-rate*dt)

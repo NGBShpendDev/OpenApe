@@ -11,7 +11,7 @@ const crafts=['sight','wind','test','sight','tend','strike','signal','salute']
 const welcome=['salute','bow','wave','wave','bow','salute','bow','salute']
 
 // Pose offsets use the same rest-space convention and blend window as Person.
-function actions(anim){
+function actions(anim,i){
  const original=anim.actionPose
  anim.actionPose=function(c,name,u,a){
    if(['throw','point','cheer','sulk'].includes(name))return original.call(this,c,name,u,a)
@@ -22,7 +22,24 @@ function actions(anim){
    }
    arm('l',.06,.34);arm('r',.1,.39)
    c.rot('head',.04,.13*pulse,0)
-   if(name==='wave'||name==='salute'){
+   if(name==='teach'){
+     // Keep one hand on the trade tool while the free hand traces a local sign.
+     const circle=2*PI*u,arc=w*sin(circle),stamp=w*cos(circle)
+     const [reach,spread,bend,lean]=[
+       [.84+.45*stamp,.72*arc,.36,-.15],[.56,.35*arc,.68+.29*pulse,.12],
+       [.88+.39*arc,.55,.3*stamp,.03],[1.11,.63*stamp,.36*arc,-.22],
+       [.48,.38+.3*arc,.39+.44*stamp,.34],[1.13-.44*pulse,.16,.45*arc,.18],
+       [.95+.37*stamp,.27,.12,.12],[.79,.9*stamp,.46,-.05]
+     ][i]
+     this.armFwd(c,'l',reach*w);this.elbow(c,'l',bend*w)
+     c.rot('upperarm_l',0,0,this.L*w*spread)
+     this.armFwd(c,'r',.38*w);this.elbow(c,'r',.27*w)
+     c.rot('spine_03',lean*w,.21*arc,0);c.rot('head',.16*stamp,-.18*arc,.08*w)
+   }else if(name==='trade'){
+     const offer=K(u,[[0,0],[.31,1],[.68,1],[1,0]])
+     this.armFwd(c,'l',1.24*offer);this.elbow(c,'l',.26*w)
+     c.rot('hand_l',0,0,1.16*offer);c.rot('spine_03',.21*w,0,0);c.rot('head',.22*w*pulse,0,0)
+   }else if(name==='wave'||name==='salute'){
      c.rot('upperarm_l',0,0,this.L*w*(name==='wave'?1.88:1.34))
      this.armFwd(c,'l',.4*w);this.elbow(c,'l',.81*w)
      c.rot('lowerarm_l',0,0,this.L*w*(name==='wave'?1.9+.53*pulse:1.65))
@@ -50,16 +67,18 @@ function actions(anim){
  }
 }
 
-export function resident({source,i,j,event,gear,low}){
- const name=fittings.cast[i][j],h=fittings.heights[j],{at,side}=coasts[i]
+export function resident({source,i,j,event,gear,low,local}){
+ const name=local?.name??fittings.cast[i][j],h=local?.height??fittings.heights[j],{at,side}=coasts[i]
  const person=new Person(source,h),o=person.root,bones=person.rig.bones
- actions(person.anim)
- const [z,y,k,width]=fittings.fits[name]
+ const detail=local?.fitLOD?.()
+ actions(person.anim,i)
+ const [z,y,k,width]=local?.fit??fittings.fits[name]
  const cap=gear('Cap'+i),cape=gear('Mantle'+j),tool=gear('Tool'+(j?7+j:i))
  cap.position.set(0,h*y,h*z);cap.scale.setScalar(h*k/1.83)
+ if(local?.fit)cap.rotation.x=-.15
  bones.head.attach(cap)
  bones.spine_05.getWorldPosition(cape.position)
- cape.position.y-=.035
+ cape.position.y+=local?.fit?h*.078:-.035
  cape.scale.setScalar(width*h/1.83)
  bones.spine_05.attach(cape)
  // Bind to the palm in a relaxed pose so the handle stays upright on a walk.
@@ -76,17 +95,21 @@ export function resident({source,i,j,event,gear,low}){
  function update(t,dt,time,p,helped){
    const m=shift(time,i,j)
    if(phase!==m){
-     phase=m;event.activity=routine(time,i,j)
+     phase=m;event.activity=local?.work[m]??routine(time,i,j)
      event.label=label+' · '+event.activity
      delay=.34
    }
-   const [r,u]=station(time,i,j),[x,z]=at(r,side*u)
+   const [r,u]=local?.posts[m]??station(time,i,j),[x,z]=at(r,side*u)
    if(first){event.x=x;event.z=z;first=false}
    const dist=Math.hypot(p.x-event.x,p.z-event.z)
    const close=dist<(near?4.7:3.85)
    if(close&&!near){
      person.play(helped&&j===0?'cheer':j===1?'bow':j===2?'point':welcome[i],1.42)
      delay=4
+   }
+   if(local&&event.emote){
+     person.play(event.emote,event.emote==='trade'?1.56:2.54)
+     event.emote=null;delay=4
    }
    near=close
    const gap=Math.hypot(x-event.x,z-event.z)
@@ -113,6 +136,7 @@ export function resident({source,i,j,event,gear,low}){
    }
    collider.x=event.x;collider.z=event.z
    o.position.set(event.x,height(event.x,event.z),event.z)
+   detail?.(dist)
    cap.visible=dist<(low?20:36)
    cape.visible=tool.visible=dist<(low?14:26)
    clock+=dt

@@ -19,7 +19,7 @@ export function distanceTo(a,x,z){
   return max(abs(along(a,x,z))-a.w,abs(across(a,x,z))-a.d)
 }
 export function cameraBlocked(a,q,floor){
-  return distanceTo(a,q.x,q.z)<.12&&q.y<(heightAt(a,q.x,q.z)??floor(a.x,a.z)+(a.h??6))+.04
+  return (a.bottom==null||q.y>a.bottom-.12)&&distanceTo(a,q.x,q.z)<.12&&q.y<(heightAt(a,q.x,q.z)??floor(a.x,a.z)+(a.h??6))+.04
 }
 // Outward normal and the depth of the obstacle in that direction.
 function face(a,x,z){
@@ -46,10 +46,14 @@ export function repel(p,a){
 export function createTraversal(floor){
   let action=null,airborne=false,dy=0,wallUsed=false,blocked=null,lockout=0,kick=0
   let support=null,near=[]
+  // Timers use simulation time so a pause or hit stop cannot eat a press.
+  let grace=0,queued=0,short=false,variable=false,spent=false,age=0
+  function cancelInput(){queued=0;short=variable=false}
   function reset(){
     action=support=blocked=null
     airborne=wallUsed=false
-    dy=kick=lockout=0
+    dy=kick=lockout=grace=age=0
+    spent=false;cancelInput()
   }
   function surface(x,z){
     if(support&&distanceTo(support,x,z)<.47)return max(floor(x,z),heightAt(support,x,z))
@@ -59,6 +63,7 @@ export function createTraversal(floor){
     return !near.some(a=>a!==ignore&&distanceTo(a,x,z)<.405&&(a.top==null||heightAt(a,x,z)>y+.06))
   }
   function launch(up){
+    cancelInput();grace=age=0
     support=null
     airborne=true
     dy=up
@@ -163,9 +168,19 @@ export function createTraversal(floor){
     if(kind==='hang'){
       if(input.drop||held<-.48){release(v,false);return}
       if(input.jump)m.pull=true
+      // Advance both hand anchors along an unbroken, clear coping.
+      const lateral=input.x*nz-input.z*nx
+      if(u===1&&a.w&&!m.pull&&held<=.45&&abs(lateral)>.2){
+        const step=clamp(lateral,-1,1)*dt*1.72
+        const x=ax+nz*step,z=az-nx*step
+        if(face(a,x,z).room>.37&&abs(heightAt(a,x,z)-top)<.04&&
+           free(x+nx*.46,z+nz*.46,m.hangY,a)&&floor(x+nx*.46,z+nz*.46)<m.hangY+.12){
+          m.ax=x;m.az=z;m.shimmy=(m.shimmy||0)+step
+        }
+      }
       v.x=v.z=0
       const easeIn=1-(1-u)**3
-      p.x=mix(m.x,ax+nx*.46,easeIn);p.z=mix(m.z,az+nz*.46,easeIn)
+      p.x=mix(m.x,m.ax+nx*.46,easeIn);p.z=mix(m.z,m.az+nz*.46,easeIn)
       p.y=max(floor(p.x,p.z),mix(m.y,m.hangY,easeIn)-.036*sin(u*Math.PI))
       if(u===1&&(m.pull||held>.45)&&free(ax-nx*.66,az-nz*.66,top,a)){
         m.kind='climb';m.u=m.age=0;m.duration=.55
@@ -184,8 +199,18 @@ export function createTraversal(floor){
     }
   }
 
+  function canStep(p){
+    return airborne&&!action&&!spent&&!kick&&age>.09&&!grace&&
+      (dy>0||p.y-surface(p.x,p.z)>.17-dy*.145)
+  }
   function advance(dt,p,v,solids,input){
     near=solids
+    let stepped=false
+    if(input.jump&&!action){queued=.145;short=false}
+    if(input.cut){
+      if(queued)short=true
+      if(variable){dy=min(dy,3.55);variable=false}
+    }
     // Limit the distance between contact checks even on slow frames.
     const steps=Math.ceil(dt*90),h=dt/steps
     for(let i=0;i<steps;i++){
@@ -193,11 +218,23 @@ export function createTraversal(floor){
       if(lockout<=0)blocked=null
       if(!action){
         detect(p,v,input)
-        if(action)input.jump=false
+        if(action){input.jump=false;cancelInput()}
       }
       if(action)traverse(p,v,h,input)
       else{
-        if(input.jump&&!airborne)launch(7.3)
+        if(queued>0&&(!airborne||grace>0)&&(input.jump||input.enabled)){
+          const tap=short
+          launch(tap?3.55:7.3);variable=!tap
+        }else if(input.jump&&input.enabled&&input.windstep&&canStep(p)){
+          // Near touchdown, prefer a buffered ground jump to spending stamina.
+          launch(6.55);spent=stepped=true
+          // Redirect at the instant of the air step, including reversals.
+          if(input.x||input.z){
+            const pace=min(9.5,max(7.8,hypot(v.x,v.z)+1.2))
+            v.x=input.x*pace;v.z=input.z*pace
+          }
+        }
+        queued=max(0,queued-h);grace=max(0,grace-h);age+=h
         const velocity=input.dash||v,fromX=p.x,fromZ=p.z
         p.x+=h*velocity.x;p.z+=h*velocity.z
         let base=floor(p.x,p.z),under=null
@@ -216,19 +253,21 @@ export function createTraversal(floor){
             if(top>=base){base=top;under=a}
           }else repel(p,a)
         }
-        if(!airborne&&support&&p.y>base+.12)launch(0)
+        if(!airborne&&support&&p.y>base+.12){launch(0);grace=.105}
         if(airborne){
-          p.y+=h*(dy-10*h);dy-=20*h
-          if(p.y<=base&&dy<=0){p.y=base;airborne=wallUsed=false;dy=0}
+          const gravity=input.plunge&&dy<0&&dy>-14?44:20
+          p.y+=h*(dy-.5*gravity*h);dy-=gravity*h
+          if(p.y<=base&&dy<=0){p.y=base;airborne=wallUsed=spent=variable=false;dy=grace=0}
         }else p.y=under?base:mix(p.y,base,1-Math.exp(-h*28))
         support=airborne?null:under
       }
       input.jump=false
     }
+    if(!airborne)spent=false
     const pose=action&&{...action,face:atan2(action.fx,action.fz)}
-    return {pose,airborne,dy,ground:surface(p.x,p.z)}
+    return {pose,airborne,dy,stepped,ground:surface(p.x,p.z)}
   }
-  return {advance,reset,surface,launch,get active(){return action},get coast(){return kick>0},get supported(){return !!support}}
+  return {advance,reset,canStep,cancelInput,surface,launch,get active(){return action},get coast(){return kick>0},get supported(){return !!support}}
 }
 
 // A continuous line south of the initial spawn. Shared with the motion viewer.

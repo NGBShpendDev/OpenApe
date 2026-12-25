@@ -6,7 +6,9 @@ A single-player, desktop Three.js action RPG. Five mainland regions, eight islan
 
 ## Start
 
-From this folder, run `node serve.js` and open [Mudtopia](http://127.0.0.1:4173/). All runtime dependencies are included. Use [lighter graphics](http://127.0.0.1:4173/?low=1) to reduce shadows, draw density, antialiasing and water reflection cost. Both links use the same save.
+From this folder, run `node serve.js` and open [Mudtopia](http://127.0.0.1:4173/). All runtime dependencies are included. Use [lighter graphics](http://127.0.0.1:4173/?low=1) to reduce shadows, draw density, antialiasing and water reflection cost. The [higher resolution option](http://127.0.0.1:4173/?ultra=1) raises the render budget to 2560 × 1440 and uses a 4096 × 4096 sun shadow map. All modes use the same save at a given address.
+
+Follow the [stone road](previews/vespers-mire.jpg) from Lantern Mire toward the [ferry bell](previews/vespers-gate.jpg). After the rescue, its windows glow turquoise and it sounds Sage’s signal. In [Eclipse Reach](previews/vespers-eclipse.jpg), sharing the dawn clears the fiery ring and restores the local sky. See the [Blender sources and checks](blender/vespers/README.md).
 
 ### Title screen and menus
 
@@ -20,7 +22,11 @@ Use **Space** to pause or resume the run. Click **Stop** or press **Esc** to tak
 
 ![Main menu over an in-game capture of Lantern Mire](previews/outlands/title.jpg)
 
-Select **Story** for quest guidance or **Free roam** to explore. You can switch on the quest panel during play. Choose **Begin Journey** or **Continue** with the mouse or arrow keys and Enter. **Save Slots** lets you choose one of three independent journeys. Your original save is in slot 01. Starting in an empty slot preserves your other journeys. Use the same browser, hostname and port to see your saves.
+Story and free roam share one journey. Choose **Explore** on the quest panel to follow your own waypoints. The gold quest marker stays on the map. **Resume quest** restores guidance.
+
+Open **J → Fieldwork** to see repeatable rewards. Every sixth regular enemy drops bonus gear from its set. Every fourth completed trade task gives 60 bonus XP to the finishing skill. Both count while following quests or exploring, and progress saves per slot.
+
+Choose **Begin Journey** or **Continue** with the mouse or arrow keys and Enter. **Save Slots** lets you choose one of three independent journeys. Your original save is in slot 01. Starting in an empty slot preserves your other journeys. Use the same browser, hostname and port to see your saves.
 
 Open **Settings** before playing or from the pause menu. Audio, camera speed, reduced motion and the compact HUD apply immediately. Performance graphics take effect the next time the world loads. The title uses a [HUD-free screenshot](art/lantern-mire.jpg) taken in the game with a low, offset camera. The color grade, shading and fireflies are separate CSS effects.
 
@@ -136,10 +142,27 @@ Continue outwards past any island beacon. Eight paths connect to a circuit that 
 
 ![The atlas and its eight new regions](previews/outlands/atlas.jpg)
 
-- **Scout** in free roam points to the nearest unsurveyed landmark when you have no waypoint. Use **E** to survey an orrery, pass or lantern for 25 Mudmarks. Find all three in a region for two wards.
+- **Scout** while exploring points to the nearest unsurveyed landmark when you have no waypoint. Use **E** to survey an orrery, pass or lantern for 25 Mudmarks. Find all three in a region for two wards.
 - **M → Travel** lists unlocked bell passages, coastal camps and orreries. Confirm a destination to set your return point. Land, dismount and leave combat first.
 - **M → Landmarks / Places** lets you search by name. Drag to pan, use the wheel to zoom, or focus the map and use arrows, plus and minus. Click to mark a stop. Use **Add stop** or **Shift + click** to plan a [five-stop route](previews/outlands/route.jpg). Lines show direct bearings. Use the terrain to choose a dry path. Arrival advances the route. Select a stop to centre it or use × to remove it.
 - **Esc** shows survey progress, with a shortcut to the atlas. **H** searches controls and tips. Settings can disable automatic HUD decluttering in combat.
+
+### Tales of the High Road
+
+Open **J → Quests → Tales of the High Road** to [pick a village](previews/marches/journal.jpg). Speak to its keeper beside the brass orrery. You can keep your existing objective while taking an errand. The second villager knows the local craft and offers a discount once you help. Visit the pass with **E** whenever you like. Defeat the guards, interpret the two inscriptions in either order, then beat the guardian and take the charm from the plinth. The travel pack shows [permanent bonuses](previews/marches/charms.jpg). You can leave through the entrance and resume from the last solved inscription.
+
+| Region | Village | Errand | Dungeon | Charm |
+| --- | --- | --- | --- | --- |
+| Moonwake | [Lunarch](previews/marches/lunarch.jpg) | The thirteenth hour | Parallax Vault | Meridian Pin |
+| Hoarfrost Vale | Rimefold | A blanket for the pass | Winter Spindle | Glacier Bobbin |
+| Pearl Banks | Coralstairs | The boat that sings | [Palace of Foam](previews/marches/nacre.jpg) | Conch of Plenty |
+| Ochre Downs | Kestrel Kilns | A window for winter | Glass Crucible | Saffron Flake |
+| Briar Basin | [Sporehaven](previews/marches/sporehaven.jpg) | Borrowed night | The Mycelium | Dewcap |
+| Cinder Steps | Bellows End | The last shift | Iron Lung | Rivet of Renewal |
+| Hushwater | Stillreed | A quiet crossing | The Sunken Belfry | Silent Clapper |
+| Hartwood | Hindstead | Tracks for two | Thicket Court | Hind’s Spur |
+
+Rebuild the [eight regional kits](previews/marches/craft.jpg) with Blender 5.3 using `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P blender/marches/build.py`. Each streamed GLB contains near and far architecture, a working trade display, two hats, an articulated spirit, a lamp and a charm. The actors use existing character rigs. Run `node --test test/marches.test.js` to check assets, routes and room connectivity. With the local server and Puppeteer ready, run `node test/marches.mjs` and `FULL=1 node test/marches.mjs`. The tests jump between locations and accelerate combat while exercising live interactions, gates and saves.
 
 The three shared [waystones](previews/outlands/waystones.jpg) are built with `blender -b --factory-startup -P blender/outlands/build.py`. After changing terrain, run `node tools/bake-atlas.mjs` with the server and Puppeteer set up. Only opening the atlas loads its relief image. The minimap samples a local patch of terrain.
 
@@ -217,11 +240,11 @@ Open the **Dragon roost** with **O**. Each dragon keeps its own XP, talents and 
 |---|---|---|
 | Small | 1–4 | 1 m, about half the ape's height |
 | Medium | 5–11 | 3 m |
-| Large | 12–21 | 6 m, reaching 9 m at level 21 |
+| Large | 12–99 | 6 m, reaching 9 m at level 21 |
 
 [Compare growth beside the ape](previews/dragons.html#growth). The dragon grows gradually between levels. The scale uses a neutral pose, so the precise height varies as it moves. Vaults temporarily shrink large companions to fit, and a small dragon with full bond takes a larger form while carrying a rider.
 
-Hatching gives 30 XP. Petting gives 20, feeding gives 40, and every 60 m of travel together on foot or in flight gives 15. Landing a dragon attack earns 12 XP once per attack, and a victory earns 20. Training talents can increase these rewards.
+Hatching gives 30 XP. Petting gives 20, feeding gives 40, and every 60 m of travel together on foot or in flight gives 15 base XP, rising to 25 at Dragon level 3. Landing a dragon breath earns 12 XP once per attack, and a victory earns 20. Dragon finishing blows also earn the kill reward. Training bonuses can increase these amounts.
 
 | Dragon | Effect on breath, assist, mounted shot and dive strike |
 |---|---|
@@ -280,25 +303,46 @@ Open **House plans** with **Shift H** or **Home**, or choose Cypress Rise in the
 - The yard can supply herbs, food, honey wards and pearls. Build a smithy to work on equipment or call a grown dragon from the beacon. Recovery timers use in-game time and persist with the save.
 - The Crown keep includes the Sun gallery, Sky terrace and two front towers. Stand on the round sun disk inside and press **E** to ride between floors. Walk from either upper floor onto the circular tower decks. Build **Watch spires** after both guardians for the rear pair. The Rootbound, all three seals and the coronation unlock the standards, seal gallery and royal regalia.
 
+#### Construction guild
+
+Use **Home** or **Shift H** for House plans. Select the Construction bar to spend talent points. The **Guild** tab shows your rank, streak record, design count and next unlock.
+
+- A larger project earns more base XP. Saving a new type of catalog piece earns a one-time design bonus. During work, tap **E** once in each of the three gold zones for bonus XP. Three hits extend a streak. Skipping the taps still completes the job.
+- Use **+** to queue up to six projects. Missing prerequisite projects go in first. Review the total and shortages under **Queue**. At the board choose **Build in order**. Move or press Escape to pause, then resume from the queue. Each completed project consumes its materials.
+- Open **Workshop** at the board or joiner’s bench. Make planks, fittings and glass panes in batches of 1, 3 or 5. Those parts stay at the estate. **Orders** rotates through eight commissions as you level. **Upgrades** improves the kitchen, library, garden, orchard, hives, spring, dragon den and lounge twice each, at levels 5 and 10.
+- Choose or change a specialty for free from level 5. Joinery makes two extra planks per batch. Masonry saves a plank per upgrade. Stewardship shortens yard recovery times by 25%. Level 75 activates all three.
+- Place the joiner’s bench at level 3, harvest bell at 7, river mill at 10 and celestial globe at 15 under **Shift I → Build**. Use **E** beside them. The bell gathers ready herbs, fruit, honey wards and pearls from the spring. Collect two planks from the mill every two minutes and two pearls from the globe every four minutes. Copies share timers.
+- Order payouts double at level 21 and triple at 99. Each batch yields one extra part at 25, two at 50 and three at 99. Level 50 opens two crown commissions.
+
+[Guild](previews/cypress-guild.jpg) · [River mill in game](previews/cypress-mill.jpg) · [Celestial globe](previews/cypress-globe.jpg) · [Blender models](previews/cypress-guild.png) · [Moving a furnished wing](previews/cypress-wing.jpg)
+
 #### Building and decorating the castle
 
-On foot at your plot, press **Shift I** or choose **Decorate** in House plans. The cottage unlocks 16 reusable catalog designs. Choose one to place it, or select an existing furnishing in the scene or under **My items**. You can add 145 copies across the estate. Unlocking new rooms and their original furniture leaves that allowance intact. Workstations move with their interactions and can only be placed once.
+On foot at your plot, press **Shift I** or choose **Decorate** in House plans. The cottage unlocks 26 reusable furnishings, including ten under **Furnish → Palace**. Choose one to place it, or select an existing furnishing in the scene or under **My items**. You can add 145 copies across the estate. Unlocking new rooms and their original furniture leaves that allowance intact. Purchased workstations move with their interactions and can only be placed once.
 
-- **Finishes** changes walls, roof shape and tiles, window shape and glass, flooring and metalwork across the estate. Choose **Original finishes** to restore the old look without changing placements. **Exterior** previews the roofline. **Plan** exposes rooms and outlines the 38 × 26 m plot.
-- **Build** adds a garden room, orangery, lantern tower or high spire. Drag anywhere clear on the plot, or use **West wing** or **East wing** to line up the arches. If the lounge or dragon den occupies that side, store it in House plans first. If a later project needs the same ground, check **Stored** for displaced pieces. Furniture keeps its own position when a room moves.
+- **Finishes** changes walls, roof shape and tiles, window shape and glass, flooring and metalwork across the estate. Pick an estate palette or a solar, lunar or thorn crest above the entrance. **Style room** gives one movable wing its own finishes. **Match estate again** removes that override. Choose **Original finishes** to restore the old look without changing placements. **Exterior** previews the roofline. **Plan** exposes rooms and outlines the 38 × 26 m plot.
+- **Build → Rooms** offers eight movable structures including the banquet hall, cloister junction, star pavilion and clock tower. The clock follows the world clock. Its sun lift leads to an open lookout. Drag anywhere clear on the plot, or use **West wing** or **East wing** to line up the arches. If the lounge or dragon den occupies that side, store it in House plans first. If a later project needs the same ground, check **Stored** for displaced pieces. Moving or rotating a room or tower carries its ground-floor furniture. Select **Contents** to switch to **Shell only** and leave the furniture behind. Copying a room makes an empty shell.
+- Select a room and choose **Connect**. Pick an opening and hover over the new room to preview it. Click to join the arches. A cloister has four exits for turns and branches. Aligned doorways gain stone thresholds. Each wing remains independently movable.
+- **Room sets** previews a royal suite, feast hall, scriptorium, stargazer’s study, apothecary, recital room or guardroom. Choose a set to place the pieces together. Each remains editable. Use **Undo** to remove the set in one step. The banquet hall accommodates all seven sets individually. Smaller rooms and towers show only the sets that fit as available. The cloister reserves its floor for circulation.
+- **Build → Walls** includes a walk-through twin gatehouse, sentry bastion and marble balustrade. **Garden** adds an animated fountain, wisteria arbor, cypress urns, peonies, lamps and inlaid paths. Choose **Repeat row** on compatible pieces, set the number of extra copies and hover over a direction to preview the whole line. The direction rotates with the first piece. Each piece still counts toward the estate limit.
+- **Saved layouts** keeps three sets of placements and finishes. Choose **Store**, **Replace** or **Load**, then **Save layout** to commit. Undo and Cancel also apply to the slots. Loading a plan preserves your purchases, supplies, upgrades and story progress.
 - Walk inside a custom tower and press **E** at the sun disk to visit its lookout. Ride down before editing. Use **Furnish** for the ground rooms. The new tower tops are observation decks.
 - Shape the yard with wall sections, a moon gate, paving, sun medallions, rose hedges, blossom trees and lily pools. Each new piece shares the 145-copy allowance. Keep the main approach clear.
 - Drag to move, use arrow keys to nudge, and press **R** to turn by 15°. Use the sliders for single degrees and height. **Snap** switches to a half-metre grid. Drag empty space to pan, scroll to zoom and use **Plan** for a view from above.
 - **Move floor** carries a selected piece between levels. Store a built item and restore it under **Stored**, or remove an extra copy. Red marks show a blocked position. Keep doors and the sun disk clear.
 - Undo with **Ctrl/Cmd Z** and redo with **Ctrl/Cmd Shift Z**. **Save layout** commits all floors together. **Cancel** or Escape discards the session.
 
+[Palace and courtyard](previews/cypress-palace.jpg) · [Connect a wing](previews/cypress-connect.jpg) · [Room sets](previews/cypress-room-sets.jpg) · [Feast hall](previews/cypress-feast.jpg) · [Courtyard fountain](previews/cypress-cascade.jpg) · [Blender models](previews/cypress-courts.png)
+
 [Finishes](previews/cypress-finishes.jpg) · [Moving a spire](previews/cypress-plan.jpg) · [Basalt keep](previews/cypress-basalt.jpg) · [Lookout](previews/cypress-spire.jpg) · [Dragon flyover](previews/cypress-flyover.jpg) · [Blender kit](previews/cypress-masonry.png)
 
 [Furnishings](previews/cypress-editor.jpg) · [Sun gallery](previews/cypress-gallery.jpg) · [Sky terrace](previews/cypress-terrace.jpg) · [East watchtower](previews/cypress-watchtower.jpg) · [Guardian and brocade](previews/cypress-heirlooms.png)
 
-The editable Blender scenes and generators live in `blender/cypress/`. Run `build.py`, `atelier.py`, `heirlooms.py` and `masonry.py` separately in Blender background mode to export construction meshes, furnishings, two textured pieces and the modular architecture to `art/home/`. The original construction mesh UVs encode per-piece build order. The source files in `blender/cypress/heirlooms/` allow offline rebuilds. The guardian uses Meshy preview `01a2ae95-84b0-7040-8ec2-ae644b9ab73a` and textured model `01a2ae97-5879-7676-b8fb-a25ff0fc55bd`. The brocade uses Higgsfield artwork `df8c7fa2-8d0d-41c1-abdc-c1e51a9449ac` mapped onto draped cloth.
+The palace kit comes from `blender/cypress/courts.py`. It produces `PalaceCourts.blend`, `art/home/courts.glb` and 26 catalog portraits. The game uses the packed `art/stream/home-courts.glb`. After changing the source GLB, include it in the normal `blender/regalia/pack.cjs` rebuild so its paint attributes match the other packed home assets.
 
-Run `node --test test/homestead.test.js test/castle-layout.test.js test/architecture.test.js` for save migration, purchases, placement, deck boundaries and asset coverage. With the server and Puppeteer configured, run `node test/cypress.mjs` to build all 23 projects in a disposable save, play fetch, ride the lifts, move furniture, attach a room, change finishes and reload the estate.
+The editable Blender scenes and generators live in `blender/cypress/`. Run `build.py`, `atelier.py`, `heirlooms.py`, `masonry.py` and `guild.py` separately in Blender background mode to export construction meshes, furnishings, two textured pieces, modular architecture, scaffolding and guild stations to `art/home/`. The original construction mesh UVs encode per-piece build order. The source files in `blender/cypress/heirlooms/` allow offline rebuilds. The guardian uses Meshy preview `01a2ae95-84b0-7040-8ec2-ae644b9ab73a` and textured model `01a2ae97-5879-7676-b8fb-a25ff0fc55bd`. The brocade uses Higgsfield artwork `df8c7fa2-8d0d-41c1-abdc-c1e51a9449ac` mapped onto draped cloth.
+
+Run `node --test test/homestead.test.js test/castle-layout.test.js test/architecture.test.js test/construction.test.js test/court-plans.test.js` for save migration, purchases, placement, deck boundaries and asset coverage. With the server and Puppeteer configured, run `node test/cypress.mjs` to build all 23 projects in a disposable save, play fetch, ride the lifts, move furniture, attach a room, change finishes, fill an order, improve the garden and restore a layout after reloading.
 
 [Timber cottage](previews/cypress-Timber-cottage.jpg) · [Stone hall](previews/cypress-Stone-hall.jpg) · [Crown keep](previews/cypress-Crown-keep.jpg) · [Full grounds](previews/cypress-rise.jpg) · [Hall](previews/cypress-hall.jpg) · [Dragon den](previews/cypress-den.jpg) · [Catalog](previews/cypress-catalog.jpg)
 
@@ -356,9 +400,19 @@ Land the two opening hits in order, then pick one of the highlighted keys. Each 
 
 Run `node test/links.mjs` and `FULL=1 node test/links.mjs` with the local server and Puppeteer configuration below. Rebuild the five instanced ornaments with Blender in background mode using `-P blender/finishers.py`. To inspect the ten contact poses, run `node blender/exchange-sample.mjs --links` and then Blender with `-P blender/exchange-audit.py -- --links`.
 
-All five kits are immediately playable. Each [fighting style](previews/nocturne-staff.jpg) has 20 talents. Arcane shares Magic XP and talents. Staff, Elements, Warden and Sky award one point per rank, up to 20 at 7,600 XP. A connected technique earns 15 XP, or 24 for a combo bonus or counter. Your first six rank thresholds and existing purchases are unchanged.
+All five kits are immediately playable. Each [fighting style](previews/nocturne-staff.jpg) has 20 talents. Arcane shares Magic XP and talents. A landed technique earns 15 base XP, or 24 on a combo bonus or counter. Each action earns XP once, even when a sweep connects several times. Finishing blows award additional XP to the attacking discipline. The first six XP steps and existing purchases carry over.
 
-The two diamonds at the top of each combat tree are alternate ultimates. Learning one equips it. You can learn both, then select one or restore your original style ultimate for free. Each dragon keeps its choice when you switch companions. Direct dragon hits build 25% charge per target, with bonuses from advanced talents. Use **6** or click the button beside the dragon bars at full charge. Use **Z** for the active fighting style.
+| Style | Level 3 follow-up | Effect |
+| --- | --- | --- |
+| Arcane | Starshower | Restore 8 mana with a falling star |
+| Staff | Reed Quake | Recover 12 stamina with a shockwave |
+| Elements | Hailburst | Freeze enemies for 1.2 seconds |
+| Warden | Dawn Ward | Heal 10 HP in a burst of light |
+| Sky | Thunderwing | Restore 6 stamina with a lightning strike |
+
+These follow-ups, called echoes, trigger automatically every third landed attack. At level 7, completing a named combo immediately triggers a 50% stronger echo. At level 12, each hit or counter that builds charge adds four more points. Level 21 expands echo radius by two meters. At level 99 an echo fires every second landed attack.
+
+The two outer hexagons on the bottom row of each combat tree are alternate ultimates. Learning one equips it. You can learn both, then select one or restore your original style ultimate for free. Each dragon keeps its choice when you switch companions. Direct dragon hits build 25% charge per target, with bonuses from advanced talents. Use **6** or click the button beside the dragon bars at full charge. Use **Z** for the active fighting style.
 
 | Tree | Left path | Right path |
 | --- | --- | --- |
@@ -401,13 +455,30 @@ With the server and browser test dependencies below, run `node test/magic.mjs` t
 
 ### Skill atlas and Dragon Roost
 
-Press **Esc** for the [journey menu](previews/nocturne-pause.jpg) and **K** for the [skill atlas](previews/nocturne-dragon.jpg). The atlas tracks 300 talents across 15 trees. These cover five fighting styles, three dragon bloodlines, Vitality and six trades. Select a node to trace its prerequisites. Gold indicates an available point and the tree’s accent color marks learned nodes. Use the arrow keys from a selected node and press Enter to learn or equip it. Preview other dragons in the Dragon tab, then switch at the title screen to train them.
+Press **Esc** for the [journey menu](previews/nocturne-pause.jpg) and **K** for the [skill atlas](previews/skill-route-magic.jpg). The atlas tracks 300 talents across 15 trees. These cover five fighting styles, three dragon bloodlines, Vitality and six trades. Select a hexagon to inspect its effect and trace its prerequisites. Gold lines show the proposed route. Green links connect learned skills, a plus marks a purchasable skill and a check marks a learned one. Nodes with ∧ require both parents. The filled diamond marks your equipped ultimate. Use the arrow keys from a selected node and press Enter to learn or equip it. Preview other dragons in the Dragon tab, then switch at the title screen to train them.
 
 Press **O** or open **Dragon** in any journal tab to visit the [Dragon Roost](previews/dragon-roost.jpg). Bond unlocks automatic combat assistance at 30 and riding at 100. Switch combat assist off to keep manual control of breath with **L**. Your companion earns Dragon XP for hatching, care, travel, breath hits and victories. Older saves get a one-time Dragon XP credit based on bond. Choose **Train talents** to improve breath damage, accelerate bonding, heal when petting or shorten the breath cooldown.
 
-Run `node test/journal.mjs` with the same local browser setup as the other menu tests to verify care, saving, training and responsive layouts.
+Run `node test/progression.mjs` for fresh-save training, refunds, combat unlocks and reload checks in a disposable Chrome profile. Run `node test/journal.mjs` with the same local browser setup as the other menu tests to verify care, saving, training and responsive layouts.
 
-Each skill earns its own points. The first point costs 50 XP. Repeating hunts, riding, building wards and harvesting renewable resources provide paths to later levels. The [winged crest](previews/mudtopia-level-up.jpg) below the minimap shows hero level, starting at one and increasing with each skill level. Fighting styles earn their own ranks. Click the XP bar to train the most recently advanced skill or style. Reduce motion keeps the progress text and skips the particle effects.
+**Plan a build.** Select a branch title or a hexagon to see the shortest route, its point cost and any XP still needed. Train the whole route at once or purchase individual talents. **Reset · Free** asks once before returning that tree’s points and unequipping its specialization. Your XP, levels and level rewards stay intact. Retraining removes any bonus tied to the refunded talents.
+
+**Central mastery.** Each foundation opens three branches. The gold and rose paths lead to signature abilities. The teal branch forks in two and rejoins at a free mastery node. With six points you can complete it as early as level 7. A mastered fighting style gains 8 more ultimate charge per echo. Dragon mastery cuts the breath cooldown by 0.75 seconds. Vitality mastery restores 6 health per parry. A mastered trade earns 20 more base XP on perfect work.
+
+Use `node --run test` for the Node suite. Browser tests run separately. `node test/skill-plates.mjs` renders the still illustrations for the atlas in a disposable Chrome profile from the local game, using the same PORT and PUPPETEER_CORE settings as the browser tests.
+
+| Goal | Skills including Magic | Staff, Elements, Warden or Sky |
+| --- | ---: | ---: |
+| Level 2 · First point | 50 XP | 45 XP |
+| Level 3 · First automatic perk | 125 XP | 110 XP |
+| Level 5 · Four points for a signature | 350 XP | 320 XP |
+| Level 8 · Both signatures with seven points | 843 XP | 843 XP |
+| Level 21 · All 20 talents | 3,914 XP | 3,914 XP |
+| Level 99 · Mastery | 94,783 XP | 94,783 XP |
+
+**Train through play.** Gathering, cooking, construction, riding, dragon care and fighting train their own skills. Perfect jobs earn extra supplies, and well-timed dodges and parries build Vitality. Expand **All milestones** to see the rewards for your selected skill. XP gains grow after level 7. After 21, power keeps growing at a slower pace. Levels 25, 50, 75 and 99 each add 5% to the speed bonus for that skill or to cooldown recovery for weapon styles.
+
+The [winged crest](previews/mudtopia-level-up.jpg) below the minimap shows hero level, starting at one and increasing with each skill level. Weapon style levels also count toward hero level. The atlas total adds the current levels of the 13 active disciplines, counting Magic once. Hero level also keeps progress from resting dragons. Click the XP bar to train the most recently advanced skill or style. Reduce motion keeps the progress text and skips the particle effects.
 
 Run `blender --background --factory-startup --python blender/ascension.py` to bake the crest. Run `node test/ascension.mjs` with the same browser setup as the menu tests to check previews, comparison, quick changes, saved gear, XP and ranks.
 

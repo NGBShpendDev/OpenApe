@@ -57,3 +57,26 @@ for(const id of ['fire','ice','dark'])test(id+' gait moves the back and neck, wi
  }
  assert(air.some(f=>Math.abs(f.angles.ForeLPaw[1]-f.angles.HindLPaw[1])>.1))
 })
+
+for(const id of ['fire','ice','dark','cinder'])test(id+' transfers weight from the haunch to the opposite shoulder without bind drift',()=>{
+ const sample=dragonMotion(id),hip=id==='cinder'?'Barrel':'Root'
+ const frames=Array.from({length:480},(_,i)=>{
+   const air=i>=150&&i<350
+   return structuredClone(sample(1/60,i/60,i<150?3:air?20:0,air?1:0,air?.32:0,0,0,0,{wind:.4}))
+ })
+ const span=v=>Math.max(...v)-Math.min(...v)
+ const steps=frames.slice(30,150),glide=frames.slice(220,350)
+ for(const f of frames){
+   assert(Object.values(f.offsets).flat().every(v=>Number.isFinite(v)&&Math.abs(v)<.2))
+   assert(Math.abs(f.angles[hip][0])<.32)
+ }
+ assert(span(steps.map(f=>f.angles[hip][2]))>.14)
+ assert(span(glide.map(f=>f.angles[hip][0]))>.04)
+ assert(steps.some(f=>f.angles[hip][2]*f.angles.Withers[2]<-.007))
+ for(const key of ['ForeL','ForeR','HindL','HindR']){
+   assert(span(steps.map(f=>f.angles[key][0]))>.63)
+   assert(span(steps.map(f=>f.offsets[key][1]))>.105)
+   assert(span(glide.map(f=>f.offsets[key][1]))>.04)
+   assert(Math.abs(frames.at(-1).offsets[key][1])<.001)
+ }
+})

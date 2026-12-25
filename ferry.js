@@ -63,6 +63,7 @@ export function createFerry({save,realm,scene,p,kit,skills,hud,talk,close,finish
      ['The tide has moved the lamps. I can hear new signals in the bells. Will you keep the route open?',
       'Revisit four crossings in a new order. Longer signals, larger crews and stronger captains await. Keep your blessing until you choose again.']:
      ['“Four boats,” I told the clerk. He dipped his pen and waited. I kept my mouth shut. There was a fifth. My sister was on it.',
+      ...(save.koda?.read>=2?['Koda slides the card with five boats across the table. Ivo turns it over. “That’s Maia’s writing. She marked every house that would take a child in.”']:[]),
       'Find the brass lamps beyond the village passages. Offer provisions or three river pearls at each. Read the signal, then drive off the king’s collectors.',
       'Earn a pearl by tapping E in gold while gathering, cooking, building or taming.'],
      [[f?'Sail again':'Find the fifth ferry',start],['Later',close]])

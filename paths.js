@@ -1,24 +1,54 @@
-// IDs are permanent within a save. Two outer paths fork before the central
-// mastery so a player can pursue an ultimate without buying the other side.
-export const roots=[[],[0],[1],[0],[3],[2,4],[5],[5],[6],[7],[2],[4],[10],[11],[10],[11],[12,14],[13,15],[16],[17]]
-export const conjunctive=(id,i)=>i===16||i===17||i===5&&['staff','elements','warden','sky'].includes(id)
-// The side paths can also be entered through inner masteries. These links
-// differ by discipline. Existing learned IDs always retain their effect.
+// Three branches fan out from a common starting technique. Index 20 is
+// a derived mastery, never a purchase. The 20 persisted IDs stay stable.
+export const roots=[
+ [],[0],[1],[0],[3],[0],[5],[5],[6],[7],
+ [1],[3],[10,2],[11,4],[2,10],[4,11],[12,14],[13,15],[10,12],[11,13]
+]
+export const masteryNode=20
+export const mastered=owns=>owns(8)&&owns(9)
+export const conjunctive=(id,i)=>i===16||i===17||i===masteryNode
+// Extra diagonal links allow hybrid builds to change branches partway down.
 const crossings={
- magic:{14:[10,6],15:[11,7]},
- staff:{14:[10,6]},
- elements:{15:[11,7]},
- warden:{10:[2,5],11:[4,5]},
- sky:{10:[2,5],15:[11,7]},
- fire:{11:[4,5],14:[10,6]},
- ice:{10:[2,5],11:[4,5],14:[10,6],15:[11,7]},
- dark:{10:[2,5],14:[10,6],15:[11,7]}
+ magic:{14:6,15:7},staff:{14:6},elements:{15:7},
+ warden:{2:5,4:5},sky:{2:5,15:7},fire:{4:5,14:6},
+ ice:{2:5,4:5,14:6,15:7},dark:{2:5,14:6,15:7}
 }
-export const linksFor=id=>roots.map((previous,i)=>crossings[id]?.[i]||previous)
+function prerequisites(id,i){
+ if(i===masteryNode)return [8,9]
+ const cross=crossings[id]?.[i]
+ return cross==null?roots[i]:[...roots[i],cross]
+}
+export const linksFor=id=>roots.map((_,i)=>prerequisites(id,i)).concat([[8,9]])
 export function accessible(id,i,owns){
  if(!Number.isInteger(i)||!roots[i])return false
- const from=crossings[id]?.[i]||roots[i]
+ const from=prerequisites(id,i)
  return !from.length||(conjunctive(id,i)?from.every(owns):from.some(owns))
+}
+// Enumerate prerequisite bundles before choosing the cheapest. Shared
+// dependencies on branches that require both parents are only paid once.
+export function trainingPlan(id,target,owns){
+ if(!Number.isInteger(target)||(!roots[target]&&target!==masteryNode))return []
+ function paths(i){
+   if(i!==masteryNode&&owns(i))return [[]]
+   const parents=prerequisites(id,i)
+   if(!parents.length)return [[i]]
+   let candidates
+   if(conjunctive(id,i)){
+     candidates=parents.reduce((plans,parent)=>{
+       const choices=paths(parent)
+       return plans.flatMap(a=>choices.map(b=>[...new Set([...a,...b])]))
+     },[[]])
+   }else candidates=parents.flatMap(paths)
+   return i===masteryNode?candidates:candidates.map(plan=>[...plan,i])
+ }
+ return paths(target).sort((a,b)=>a.length-b.length)[0]
+}
+export function refundTalents(record,persist){
+ if(!record?.learned.length)return false
+ record.learned.length=0
+ delete record.ultimate
+ persist()
+ return true
 }
 export const dragonId=id=>id==='cinder'?'fire':id
 export const routesByTree={
@@ -71,7 +101,7 @@ export const pathNodes={
   ['Conjunction','star','Marks last 3s longer.'],['Wellspring','soul','Soul Siphon restores 12 extra health.'],
   ['Blast Lens','flame','Fireburst deals 20% more damage.'],['Cold Orbit','ice','Glacial Lock freezes ordinary enemies for 2s longer.'],
   ['Blue Giant','bolt','Stormcall chains to two additional targets.'],['Silver Thread','swift','Soul Siphon recharges 2s sooner.'],
-  ['Falling Skies','sun','Starfall deals 60% more damage.'],['Clarity','study','Arc Bolt costs no mana.']],
+  ['Falling Skies','sun','Empowered Stormcall drops a star, even without Starfall trained. Its impact deals 60% more damage.'],['Clarity','study','Arc Bolt costs no mana.']],
  staff:[
   ['Red Reed','staff','Reed Cut deals 20% more damage.'],['Knotwork','cross','Split Bamboo costs 10 less stamina.'],
   ['Hook Step','swift','Vault Step travels and reaches 3 m farther.'],['Deep Bell','hammer','Bell Breaker reaches 2 m farther.'],

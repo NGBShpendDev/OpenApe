@@ -4,6 +4,7 @@ import {MathUtils} from 'three'
 const {PI,sin,cos,atan2,min}=Math
 const ease=u=>1-(1-u)**3
 const flare=u=>.32+.68*sin(PI*u)**.58
+const fallback={Cinder:'Jet',Spray:'Jet',Prism:'Fracture',Channel:'Fracture',Lance:'Jet',Plume:'Edge'}
 const spellForms=['bolt','fire','drain','ice','storm']
 
 export function strikeFlow(model,p,batch,low,reduced,wakes){
@@ -22,7 +23,9 @@ export function strikeFlow(model,p,batch,low,reduced,wakes){
      q.position.set(at.x+cos(yaw)*x+sin(yaw)*z,at.y+y,at.z-sin(yaw)*x+cos(yaw)*z)
    }
    function show(name,n,d,animate){
-     batch(parts[name],color,calm?1:low?min(4,n):n,d,animate)
+     // Keep a cached older GLB usable while the new export propagates.
+     const part=parts[name]||parts[fallback[name]]
+     batch(part,color,calm?1:low?min(4,n):n,d,animate)
    }
    if(form==='orrery'||form==='drain'||form==='bolt'){
      const pull=form==='drain',collapse=ultimate&&first
@@ -39,39 +42,56 @@ export function strikeFlow(model,p,batch,low,reduced,wakes){
        q.scale.setScalar(r*(pull?1-.7*u:1))
      })
    }else if(form==='bash'||form==='toll'||form==='return'||form==='dome'||form==='heal'||form==='guard'){
+     const guard=form==='guard',heal=form==='heal',riposte=form==='return'
      const count=form==='bash'?1:ultimate?4:2
-     show('Brace',count,ultimate?.68:.43,(q,u,i,b)=>{
-       const t=ease(u),r=size*(.46+.86*t)
+     show('Brace',count,ultimate?.68:heal?.59:riposte?.34:.43,(q,u,i,b)=>{
+       // Guard meets the incoming weapon in front of the hands. Riposte
+       // sends two successive pressure rings through the contact plane.
+       const t=ease(MathUtils.smoothstep(u,riposte?.095*i:0,.92))
+       const r=size*(.46+.86*t)*(heal?1-.53*u:riposte?1-.24*i:1)
        const a=form==='bash'?-PI/2:b+(first?PI/4:0)
-       place(q,0,form==='heal'?u*.72:0,(form==='return'?1:-1)*.44*t)
-       q.rotation.set(form==='toll'?.94:second?.51:0,yaw,a,'YXZ')
-       q.scale.set(r,first?r*1.25:r*.84,r)
+       const z=guard?.72+.46*t:riposte?1.33*t-.65-.45*i:-.44*t
+       place(q,0,heal?1.44*u-.67+.24*i:0,z)
+       q.rotation.set(form==='toll'?.94:heal?1.17:second?.51:0,yaw,
+         a+spin*(heal?u*2.41:guard?.24*(1-t):0),'YXZ')
+       q.scale.set(r,guard?r*1.14:first?r*1.25:r*.84,r)
      })
    }else if(['wave','flame','fire','fork','storm','ice','hail','fault','volcano'].includes(form)){
      const cold=form==='ice'||form==='hail'||ultimate&&(first||!second&&beat===0)
      const hot=form==='fire'||form==='flame'||ultimate&&(second||!first&&beat===1)
      const wave=form==='wave'
-     const crack=!(wave||hot)
-     show(crack?'Fracture':'Jet',ultimate?7:4,ultimate?.55:cold?.48:.37,(q,u,i,b)=>{
-       const t=ease(u),a=b+beat*.78
-       const x=cos(a),y=sin(a),r=size*(.13+.68*t)
+     const bolt=form==='fork'||form==='storm'
+     const name=wave?'Spray':hot?'Cinder':cold?'Prism':bolt?'Channel':'Fracture'
+     show(name,ultimate?7:4,ultimate?.55:cold?.48:bolt?.26:hot?.46:.37,(q,u,i,b)=>{
+       const t=ease(u),a=b+beat*.78+(cold?.36:bolt?.62:0)
+       const x=cos(a),y=sin(a),r=size*(.09+(hot?.78:wave?1.14:.68)*t)
        // Flames curl up in the wake of pressure. Frost breaks off in
        // tumbling facets and drops. Water fans out along the surface.
-       const gravity=cold?1.06*u*u:wave?.5*u*u:0
-       place(q,x*r,y*r*(wave?.35:.88)-gravity+(hot?u*1.54:0),.39*sin(3*a)-.19)
-       q.rotation.set(.18*sin(a),yaw+.32*cos(a),a+spin*(hot?x*.71:cold?u*1.35:.18),'YXZ')
+       const gravity=cold?1.34*u*u:wave?.67*u*u:0
+       const side=i%2?-1:1
+       const angle=hot?PI/2-(i%2?.53:1.1)*cos(b+.48)*(1-.66*t):
+         wave?(side<0?PI:0)+side*(.22-.44*u):a+spin*(cold?side*u*1.32:.18)
+       const lateral=wave?side*r*(i<2?.68:1):hot?cos(b+.48)*r:x*r
+       const vertical=hot?u*(1.22+.31*y):wave?(i<2?.09:.39)*t:y*r*.86
+       // Scatter frost back toward the caster so a broad enemy silhouette
+       // cannot hide the break. The initial fracture stays on the hit.
+       const depth=.39*sin(3*a)-.24-(cold?.91*t:hot?.41*t:0)
+       place(q,lateral,vertical-gravity,depth)
+       q.rotation.set(.18*sin(a),yaw+.32*cos(a),angle,'YXZ')
        const h=size*flare(u)
-       q.scale.set(h*(i%2?1.09:1.58),h*(wave?.78:1.42),h)
+       q.scale.set(h*(i%2?1.09:1.49),h*(wave?side:hot?1.86:cold?1.64:1.32),h)
      })
    }else{
      const slam=form==='smash'||form==='dive'||form==='wheel'&&beat===3&&!first||form==='comet'&&!second
      const point=form==='thrust'||form==='glide'
      const tilt=slam?-PI/2:up?PI/2:form==='cross'?sign*.85:form==='wing'?.62:sign*.28
-     show(slam||point?'Jet':'Edge',slam?4:point?3:ultimate?3:1,ultimate?.49:.32,(q,u,i,b)=>{
+     const sky=up||form==='wing'||form==='dive'||form==='comet'
+     const name=sky?'Plume':point?'Lance':slam?'Jet':'Edge'
+     show(name,slam?4:point?3:ultimate?3:1,ultimate?.49:.32,(q,u,i,b)=>{
        const t=ease(u),slide=spin*(t-.52)
        if(slam||point){
          const a=slam?(calm?PI/2:PI*(i+.5)/4):b
-         const r=size*(.08+.74*t)
+         const r=size*(.08+.74*t)+(sky?.52:0)
          place(q,cos(a)*r,sin(a)*r-(slam?.65+.63*u*u:0),-.25+.21*cos(3*b))
          q.rotation.set(0,yaw,a,'YXZ')
        }else{
@@ -79,7 +99,7 @@ export function strikeFlow(model,p,batch,low,reduced,wakes){
          place(q,sign*slide*cos(a),slide*sin(a)+(up?.57*t:0),-.28)
          q.rotation.set(.21*sin(b),yaw,a+(sign<0?PI:0),'YXZ')
        }
-       q.scale.set(size*(.57+.79*t),size*flare(u)*1.43,size)
+       q.scale.set(size*(.57+.79*t)*(sky?1.54:1),size*flare(u)*(sky?1.71:1.43),size)
      })
    }
  }

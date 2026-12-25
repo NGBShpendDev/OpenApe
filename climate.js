@@ -79,6 +79,12 @@ void main(){
  vec3 sky=mix(fog,c,smoothstep(-.055,.19,d.y));
  float transmission=(1.-darkness)*(1.-.94*cover)*smoothstep(-.05,.06,sun.y);
  sky+=transmission*vec3(1.,.58,.26)*(.49*exp(-4.3*r)+twilight*(2.4*exp(-13.*r)+6.*(1.-smoothstep(.022,.025,r))));
+ // Blood light catches only the undersides of the northern storm bank.
+ float reach=zone.w;
+ float embers=exp(-6.*abs(y-.17-.091*(loom-.7)))*(.3+.8*bank);
+ vec3 gloaming=mix(vec3(.115,.038,.086),vec3(.027,.012,.065),h);
+ gloaming+=vec3(.55,.095,.027)*embers*exp(-1.63*length(d.xz-vec2(0.,-1.)));
+ sky=mix(sky,gloaming*(.51+loom*.61),.87*reach);
  gl_FragColor=vec4(sky,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -89,6 +95,7 @@ export function climate(scene,sun,dir,skyTex,low,height){
  scene.add(hemi)
  const zone={value:new T.Vector4()},time={value:0},skyState={value:new T.Vector4()}
  const solar=v(),moon=v(),rainfall=precipitation(scene,low,height)
+ const eclipseFog=color(0x653548),eclipseSun=color(0xff8050)
  const fogNight=color(0x263958),sunset=color(0xe69366),grey=color(0x6e8793),colorDay=color(0xfff0ce)
  const overcast=color(0xacc1da),moonlight=color(0x91baff),nightFill=color(0x7999cf),groundFill=color(0x536286)
  scene.userData.sunDirection=dir
@@ -128,7 +135,7 @@ export function climate(scene,sun,dir,skyTex,low,height){
  return (p,t,camera,front,reduced)=>{
    const {hours,night,twilight,cloudCover:cloud,mist,wetness,rain,wind}=front
    const flash=reduced?0:front.flash
-   Object.assign(scene.userData,{night,cloudCover:cloud,wetness,rain,wind,twilight,underground:front.underground})
+   Object.assign(scene.userData,{still:reduced,night,cloudCover:cloud,wetness,rain,wind,twilight,underground:front.underground})
    const angle=(hours-16.5)*Math.PI/12-.18
    const elevation=.78*Math.sin((hours-6)*Math.PI/12)
    const orient=(o,a,y)=>o.set(Math.sin(a),y,-Math.cos(a)).normalize()
@@ -164,6 +171,12 @@ export function climate(scene,sun,dir,skyTex,low,height){
    hemi.color.lerp(overcast,.55*cloud).lerp(nightFill,night)
    hemi.groundColor.lerp(groundFill,night)
    hemi.intensity*=1+.25*cloud-.14*night
+   if(w[3]&&inside<0){
+    scene.fog.color.lerp(eclipseFog,w[3]*.79)
+    scene.fog.density*=1-.29*w[3]
+    sun.color.lerp(eclipseSun,w[3]*.82)
+    hemi.intensity*=1-.21*w[3]
+   }
    hemi.intensity+=flash*1.08
    if(inside>=0){
      dir.set(-.184,.276,-1).normalize()
@@ -183,10 +196,13 @@ export function compositor(renderer,scene,camera,dir,low,sun){
  if(low||!renderer.extensions.has('EXT_color_buffer_float'))return ()=>renderer.render(scene,camera)
  const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:2,depthTexture:new T.DepthTexture(1,1)})
  const glare=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
+ // Filter the wide halo and radial rays at the resolution of the
+ // light buffer. Full-resolution depth still controls contacts and focus.
+ const scatter=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
  const size=new T.Vector2(),light=new T.Vector3(),pix=new T.Vector2()
  const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const frustum=new T.Vector4(),toShadow=new T.Matrix4(),lightView=v(),haze=v()
- const uniforms={sceneDepth:{value:target.depthTexture},sunDepth:{value:null},frustum:{value:frustum},
+ const uniforms={portraitFocus:{value:0},sceneDepth:{value:target.depthTexture},sunDepth:{value:null},frustum:{value:frustum},
    toShadow:{value:toShadow},lightView:{value:lightView},haze:{value:haze},source:{value:target.texture},soft:{value:glare.texture},pix:{value:pix},light:{value:light}}
  function pass(frag){
    const mesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,
@@ -204,11 +220,9 @@ export function compositor(renderer,scene,camera,dir,low,sun){
     }
     gl_FragColor=vec4(c/9.,illumination());
   }`)
- const finish=pass(contacts+`
+ const soften=pass(`
+  uniform vec3 haze;
   void main(){
-    vec3 c=texture2D(source,v).rgb;
-    float z=metres(v);
-    c*=obscurance(z);
     vec3 halo=vec3(0.);
     float mist=0.;
     for(int i=0;i<12;i++){
@@ -218,11 +232,7 @@ export function compositor(renderer,scene,camera,dir,low,sun){
       halo+=sampleLight.rgb;
       if(i<4)mist+=sampleLight.a;
     }
-    float fogLight=mix(mist*.25,texture2D(soft,v).a,.52);
-    vec3 tint=mix(vec3(1.,.76,.46),vec3(1.,.47,.17),haze.y);
-    tint=mix(tint,vec3(.29,.53,1.),haze.z);
-    c+=tint*haze.x*min(fogLight,1.-exp(-.055*z));
-    c+=halo*.038;
+    vec3 c=halo*.038;
     if(light.z>0.){
      vec2 delta=light.xy-v;
      float rays=0.;
@@ -234,6 +244,36 @@ export function compositor(renderer,scene,camera,dir,low,sun){
      float scatter=rays*light.z*(1.-.78*haze.z);
      c+=vec3(1.,.68,.32)*scatter*(.013*(1.-smoothstep(.05,.88,length(radius)))+.024*exp(-10.*length(radius)));
     }
+    gl_FragColor=vec4(c,mix(mist*.25,texture2D(soft,v).a,.52));
+  }`)
+ const finish=pass(contacts+`
+  uniform float portraitFocus;
+  void main(){
+    vec3 c=texture2D(source,v).rgb;
+    float z=metres(v);
+    // Only soften backgrounds on dialogue close-ups. Reject samples in
+    // front of the focus plane so silhouettes cannot bleed into the set.
+    if(portraitFocus>0. && z>portraitFocus+.46){
+      float defocus=1.-portraitFocus/max(portraitFocus,z-.46);
+      vec2 aperture=pix*(.0047/pix.y)*defocus;
+      vec3 sum=c;
+      float mass=1.;
+      for(int i=0;i<14;i++){
+       float a=float(i)+.5;
+       vec2 uv=v+aperture*vec2(cos(a*2.4),sin(a*2.4))*sqrt(a/14.);
+       float w=smoothstep(.28,.9,metres(uv)-portraitFocus);
+       sum+=texture2D(source,uv).rgb*w;
+       mass+=w;
+      }
+      c=mix(c,sum/mass,smoothstep(.03,.49,defocus));
+    }
+    c*=obscurance(z);
+    vec4 filtered=texture2D(soft,v);
+    float fogLight=filtered.a;
+    vec3 tint=mix(vec3(1.,.76,.46),vec3(1.,.47,.17),haze.y);
+    tint=mix(tint,vec3(.29,.53,1.),haze.z);
+    c+=tint*haze.x*min(fogLight,1.-exp(-.055*z));
+    c+=filtered.rgb;
     c*=vec3(1.01,1.006,1.);
     gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
@@ -248,10 +288,12 @@ export function compositor(renderer,scene,camera,dir,low,sun){
  return ()=>{
    renderer.getDrawingBufferSize(size)
    if(target.width!==size.x||target.height!==size.y){
-     target.setSize(size.x,size.y);glare.setSize(Math.ceil(size.x/4),Math.ceil(size.y/4));pix.set(1/size.x,1/size.y)
+     target.setSize(size.x,size.y);glare.setSize(Math.ceil(size.x/4),Math.ceil(size.y/4))
+     scatter.setSize(glare.width,glare.height);pix.set(1/size.x,1/size.y)
    }
    renderer.setRenderTarget(target);renderer.render(scene,camera)
    const {night=0,twilight=0,cloudCover=0,underground}=scene.userData
+   uniforms.portraitFocus.value=scene.userData.portraitFocus||0
    const tangent=Math.tan(camera.fov*Math.PI/360)
    frustum.set(camera.near,camera.far,tangent*camera.aspect,tangent)
    uniforms.sunDepth.value=sun.shadow.map?.depthTexture
@@ -263,6 +305,9 @@ export function compositor(renderer,scene,camera,dir,low,sun){
    const intensity=light.z<1?1-T.MathUtils.smoothstep(Math.max(Math.abs(light.x),Math.abs(light.y)),.89,1.21):0
    light.set(light.x*.5+.5,light.y*.5+.5,intensity)
    renderer.setRenderTarget(glare);renderer.render(bright,ortho)
+   uniforms.soft.value=glare.texture
+   renderer.setRenderTarget(scatter);renderer.render(soften,ortho)
+   uniforms.soft.value=scatter.texture
    renderer.setRenderTarget(null);renderer.render(finish,ortho)
  }
 }

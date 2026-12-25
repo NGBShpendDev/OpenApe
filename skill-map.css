@@ -1,0 +1,222 @@
+/* A shared crest, three paths, and live training costs. */
+#artBook[open]{
+ --amber:#ebc681;--chalk:#f5ead3;--hair:#eed29c42;--muted:#cec1ad;
+ --edge:var(--hair);--accentGold:#f6d59b;
+ background:#100f10;border-color:#b99a64a6;box-shadow:0 16px 75px #000b,inset 0 0 0 3px #151311;
+ scrollbar-color:#99774d #130f0d
+}
+#artBook[open] .bookNav{background:linear-gradient(#201c1a,#100f10);border-color:var(--hair)}
+#artBook[open] .bookNav button{color:#cbbfac}
+#artBook[open] .bookNav button:is([aria-current],:hover){
+ color:#fff6d9;background:linear-gradient(transparent,#dfa84922);box-shadow:inset 0 -2px #edc687
+}
+#artBook[open] .bookNav button[aria-current] .glyph{color:#ffe7a9;filter:drop-shadow(0 0 6px #ffbb4d)}
+#artBook[open] .bookNav button[aria-current]:after{background:#fff3d4;border-color:#b6915d;box-shadow:0 0 9px #ffc96d}
+#artBook[open] .treeHead{background:linear-gradient(100deg,#36281d99,#1b1614);height:clamp(44px,7vh,68px);border-color:var(--hair)}
+#artBook[open] .treeHead h2{font-size:clamp(20px,2vw,31px);color:var(--chalk)}
+#artBook[open] .treeHead>span{color:var(--muted)}
+#artBook[open] .treeHead button{background:none;box-shadow:none;color:#f1d2a2}
+#artBook[open] .treeHead .bloodlines{margin-left:auto}
+#artBook[open] .bloodlines button{border:0;margin:0;padding-inline:3px}
+#artBook[open] .bloodlines button[aria-pressed=true]{color:var(--accent)}
+#artBook[open] .treeHead button:hover{color:white}
+#artBook[open] .treeList{
+ flex:none;flex-flow:row nowrap;height:clamp(42px,6.2dvh,58px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+ background:linear-gradient(0deg,#090a0b,#181513);border-bottom:1px solid var(--hair)
+}
+#artBook[open] .treeList button{
+ flex:1 0 auto;height:100%;justify-content:center;gap:7px;padding:0 9px;
+ font:500 clamp(11px,1vw,14px) Inter;color:#dfd6c9;border:0
+}
+#artBook[open] .treeList button svg{height:19px;width:19px;color:#ddbf90;filter:none}
+#artBook[open] .treeList button b{display:none}
+#artBook[open] .treeList i{min-width:17px;line-height:17px;color:#ffdf9f;background:#432e18;box-shadow:0 0 0 1px #d8b87587}
+#artBook[open] .treeList button[aria-pressed=true],#artBook[open] .treeList button:hover{
+ color:#fff6dd;background:linear-gradient(#bca5780c,#c9934533);box-shadow:inset 0 -2px var(--amber)
+}
+#artBook[open] .treeList button[aria-pressed=true] svg{color:#fff2c5}
+#artBook .skillLayout{
+ flex:1;min-height:488px;display:grid;grid-template-columns:minmax(0,1fr) clamp(298px,27vw,413px);grid-template-rows:minmax(0,1fr);
+ background:linear-gradient(100deg,#100f12e0,#120e10e8 75%,#100d0c),var(--sky) center/cover
+}
+#artBook .root{--hue:#ffdda0;--ore:#bb8138}
+#artBook .left{--hue:#ffcd78;--ore:#ce7425}
+#artBook .middle{--hue:#87eddf;--ore:#208d94}
+#artBook .right{--hue:#f6aad4;--ore:#b44b8a}
+#artBook .branchBoard{
+ isolation:isolate;position:relative;display:grid;grid-template-rows:auto 1fr auto auto;min-width:0;overflow:hidden;
+ background:radial-gradient(ellipse at 45% 130%,#b4501c80,transparent 54%),linear-gradient(90deg,#5c270b26,transparent 35%,#5c144122);
+}
+#artBook .branchBoard:before{
+ content:'';position:absolute;inset:0;z-index:-2;
+ background:linear-gradient(#130e0f67,#100c0eb0 54%,#110b0e30),url(art/lantern-mire.jpg) center 74%/cover;
+ mix-blend-mode:luminosity;opacity:.34;mask-image:linear-gradient(#0002,#0007 50%,black)
+}
+#artBook .branchBoard:after{
+ content:'';position:absolute;inset:0;z-index:-1;opacity:.6;
+ background:radial-gradient(circle,#ffbf77 0.8px,transparent 1.8px) 1px 1px/143px 179px,radial-gradient(circle,#ffe79d 0.7px,transparent 1px) 1px 6px/91px 131px;
+ mask-image:linear-gradient(transparent 20%,#000)
+}
+#artBook .branchTitles{
+ display:grid;grid-template-columns:repeat(3,1fr);padding:clamp(9px,2vh,22px) 0 2px
+}
+#artBook .branchTitles button{width:100%;justify-content:center;gap:10px;display:flex;align-items:center;color:var(--hue);
+ font:600 clamp(14px,1.3vw,22px) var(--serif);letter-spacing:.09em;text-shadow:0 2px 6px #000}
+#artBook .branchTitles button:before,#artBook .branchTitles button:after{
+ content:'';height:1px;width:10%;background:linear-gradient(to right,transparent,var(--hue));opacity:.75
+}
+#artBook .branchTitles button:after{transform:rotate(180deg)}
+#artBook .branchTitles small{font:500 12px Inter;opacity:.82;letter-spacing:0}
+#artBook .branchTitles button:hover{color:#fff8dd}
+#artBook .branchMap{
+ position:relative;container-type:size;isolation:isolate;min-height:0;
+ background:linear-gradient(90deg,#ffb95e0c,transparent 31%,#7bfdf408 48%,transparent 66%,#e967a509);
+}
+#artBook .skillLines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#artBook .skillLines path{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-width:2;stroke:#b8b3b27d}
+#artBook .skillLines .lit{stroke:#93e898;stroke-width:3;filter:drop-shadow(0 0 5px #82e37e)}
+#artBook .skillLines .near{stroke:#f6dfae;stroke-dasharray:5 5}
+#artBook .skillLines .trace{stroke:#ffdc85;stroke-width:3;filter:drop-shadow(0 0 4px #e3771e)}
+#artBook .gem{
+ --hex:polygon(50% 0,97% 24%,97% 76%,50% 100%,3% 76%,3% 24%);
+ --size:clamp(35px,min(8.7cqw,12.5cqh),78px);
+ position:absolute;top:var(--y);left:var(--x);transform:translate(-50%,-50%);
+ width:calc(var(--size)*.9);height:var(--size);padding:0;display:grid;isolation:isolate;
+ place-items:center;color:#eee6d9;transition:filter .18s;filter:drop-shadow(0 4px 4px #050403b3)
+}
+#artBook .gem .facet,#artBook .gem .facet>span,#artBook .gem .facet>span:before,#artBook .gem:before,#artBook .gem:after{
+ display:grid;place-items:center;position:absolute;inset:0;clip-path:var(--hex)
+}
+#artBook .gem .facet{
+ background:linear-gradient(145deg,#fff4cb 3%,var(--hue) 36%,var(--ore) 61%,var(--hue) 97%);
+ opacity:.81
+}
+#artBook .gem .facet>span{inset:2px;background:linear-gradient(145deg,#191419,#422c2c 50%,#141116)}
+#artBook .gem .facet>span:before{
+ content:'';inset:2px;background:radial-gradient(ellipse at 48% 114%,var(--ore),transparent 75%),linear-gradient(150deg,color-mix(in srgb,var(--hue) 52%,#150d0c),#241922 72%)
+}
+#artBook .gem .facet svg{z-index:1;position:relative;height:64%;width:67%;color:#fff3db;stroke-width:1.7;filter:drop-shadow(0 2px 2px #24120e)}
+#artBook .gem b{
+ position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;
+ padding:1px 5px;font:600 clamp(10px,1.14cqw,14px)/1.2 Inter;color:#f2e8dc;
+ background:linear-gradient(90deg,transparent,#140e10e0 15% 85%,transparent);text-shadow:0 1px 4px #000,0 0 4px #000
+}
+#artBook .gem i{
+ position:absolute;top:3%;right:-5px;display:grid;place-items:center;min-width:17px;
+ font:700 13px/17px Inter;color:#201719;border-radius:50%;background:var(--hue);box-shadow:0 0 0 2px #1d1312
+}
+#artBook .gem.signature b{color:var(--hue)}
+#artBook .gem.signature .facet{background:linear-gradient(135deg,var(--hue),#fffad8 45%,var(--hue))}
+#artBook .gem.signature .facet>span{inset:3px}
+#artBook .gem.learned .facet,#artBook .gem.onPath .facet,#artBook .gem.ready .facet{opacity:1}
+#artBook .gem.learned .facet>span:before{background:linear-gradient(150deg,var(--hue),var(--ore) 70%,#463228)}
+#artBook .gem.learned i{background:#a8ec99}
+#artBook .gem.ready i{background:#ffeab3}
+#artBook .gem.onPath{filter:drop-shadow(0 0 6px #ffd67b93)}
+#artBook .gem:is(:hover,[aria-pressed=true],:focus-visible){
+ outline:none;z-index:3;filter:drop-shadow(0 0 10px var(--ore))
+}
+#artBook .gem:is(:hover,[aria-pressed=true],:focus-visible):before{
+ content:'';z-index:-2;inset:-7px;background:linear-gradient(155deg,#fff6bd,#e8a145 45%,#fff5c7 75%,#cd904b)
+}
+#artBook .gem:is(:hover,[aria-pressed=true],:focus-visible):after{content:'';inset:-4px;background:#211314;z-index:-1}
+#artBook .gem[aria-pressed=true] b{color:#ffe8af;top:calc(100% + 9px)}
+#artBook .gem[aria-pressed=true] .facet{opacity:1}
+#artBook .mapKey,#artBook .treeStats{display:flex;align-items:center;justify-content:center;gap:clamp(10px,2vw,36px)}
+#artBook .mapKey{font:500 11px Inter;color:#eddfcb;padding:9px 0 13px;text-shadow:0 1px 4px #000}
+#artBook .treeStats{border-top:1px solid var(--hair);background:#0b0909ba;padding:13px 4%;min-height:58px}
+#artBook .treeStats .treeRank{color:var(--chalk);font:600 clamp(16px,1.5vw,23px) var(--serif);white-space:nowrap}
+#artBook .xpGauge{flex:1;max-width:370px;text-align:center;color:#e2dbd1;font:500 12px Inter}
+#artBook .xpGauge div{height:6px;background:#100e0d;box-shadow:0 0 0 1px #dfbf8159;margin-top:6px}
+#artBook .xpGauge i{display:block;height:100%;background:linear-gradient(90deg,#40a1a0,#adfcf3);box-shadow:0 0 9px #a1fffa82}
+#artBook .pointBalance{display:flex;align-items:center;gap:6px;color:#ffdc94;font:600 16px Inter}
+#artBook .pointBalance svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.5;fill:none}
+#artBook .pointBalance span{font-size:13px}
+#artBook .treeStats button{font:600 12px Inter;color:#e6d5be;padding:5px 8px;border:1px solid var(--hair)}
+#artBook .treeStats button:hover{border-color:var(--amber)}
+#artBook .skillLayout .treeLore{
+ background:linear-gradient(#171210d9,#110e0def);border-color:var(--hair);box-shadow:inset 8px 0 30px #1008024a
+}
+#artBook .skillLayout .treeLore .inspector{padding:16px 20px;background:none;color:var(--chalk)}
+#artBook .skillPlate{position:relative;aspect-ratio:1.99;margin-bottom:17px;background:#140f0a}
+#artBook .skillPlate img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:1px solid #e7c38580;mask-image:linear-gradient(black 75%,#0007)}
+#artBook .inspector .skillPlate h3{
+ display:block;position:absolute;bottom:-7px;margin:0;left:-7px;right:-7px;padding:9px 12px;color:#fff8e0;
+ font:700 clamp(17px,1.58vw,26px)/1.18 var(--serif);text-shadow:0 2px 4px #0b0807;letter-spacing:.035em;
+ background:linear-gradient(103deg,color-mix(in srgb,var(--ore) 74%,#170c05),color-mix(in srgb,var(--ore) 47%,#180d06) 64%,transparent);
+ clip-path:polygon(1% 8%,22% 6%,25% 0,70% 7%,99% 4%,96% 42%,100% 80%,85% 95%,60% 96%,20% 92%,0 100%,2% 66%,0 48%)
+}
+#artBook .skillLayout .inspector .treeLabel,#artBook .skillLayout .inspector em{color:var(--hue);letter-spacing:.1em}
+#artBook .skillLayout .inspector p,#artBook .skillLayout .treeNotes p,#artBook .skillLayout .special p{color:#e9e0d5}
+#artBook .skillLayout .inspector small{font:500 12px/1.5 Inter;color:#e8cfa5}
+#artBook .skillLayout .inspector .bothParents{color:var(--hue)}
+#artBook .skillLayout .inspector button:disabled{color:#dfd3c2;background:#2f271f}
+#artBook .skillLayout .inspector.learned button:disabled{color:#b5efa7;background:#233622}
+#artBook .skillLayout .echoNote,#artBook .skillLayout .trainingSteps{color:#dacfbf}
+#artBook .skillLayout .trainingSteps strong{font-size:15px;color:#f1d9ac}
+#artBook .skillLayout .loreScroll{scrollbar-color:#896948 #150f0d}
+#artBook .skillLayout .grimoire,#artBook .skillLayout .special,#artBook .skillLayout .techniques{background:#130e0d80}
+@container (width < 735px) or (height < 410px){
+ #artBook .gem:not(.signature) b{display:none}
+ #artBook .gem.signature b{font-size:10px}
+ #artBook .gem{--size:clamp(34px,min(9cqw,13cqh),60px)}
+}
+@container (width < 620px){
+ #artBook .gem.signature b{display:none}
+ #artBook .gem i{font-size:10px;line-height:14px;min-width:14px;right:-3px}
+}
+@media(max-height:800px),(max-width:1050px){
+ #artBook .skillLayout .treeLore .inspector{padding:12px 15px}
+ #artBook .skillPlate{aspect-ratio:2.28}
+ #artBook .skillLayout .inspector button{margin-top:10px;padding:9px}
+ #artBook .treeStats{padding-block:9px;min-height:48px}
+ #artBook .branchTitles{padding-top:10px}
+ #artBook .mapKey{padding:6px 0 8px}
+ #artBook .branchTitles button{gap:5px;letter-spacing:.04em;font-size:14px}
+ #artBook .branchTitles button:before,#artBook .branchTitles button:after{width:6%}
+}
+@media(max-width:1120px){
+ #artBook[open] .treeList button b{display:none}
+ #artBook[open] .treeList button{font-size:11px;padding:0 6px;gap:4px}
+ #artBook .skillLayout{grid-template-columns:minmax(0,1fr) clamp(266px,30vw,320px)}
+ #artBook .branchTitles button:after,#artBook .branchTitles button:before{display:none}
+}
+@media(max-width:960px){
+ #artBook[open] .treeList button:not([aria-pressed=true]) span{display:none}
+ #artBook .branchTitles small{display:none}
+ #artBook .treeStats{gap:10px;padding-inline:8px}
+ #artBook .treeStats .pointBalance span{display:none}
+ #artBook .mapKey{font-size:10px;gap:12px}
+}
+@media(max-width:760px){
+ #artBook[open] .treeList{height:41px}
+ #artBook[open] .treeList button{min-width:0;padding:0 4px}
+ #artBook[open] .treeList button svg{width:20px;height:20px}
+ #artBook[open] .treeHead{height:auto;min-height:42px;flex-wrap:wrap;padding:5px 9px}
+ #artBook[open] .treeHead h2{font-size:17px}
+ #artBook[open] .treeHead .bloodlines{order:5;flex-basis:100%;justify-content:center}
+ #artBook .skillLayout{display:block;flex:none;min-height:0}
+ #artBook .branchBoard{height:clamp(365px,49dvh,520px)}
+ #artBook .branchTitles button{font-size:clamp(10px,3vw,14px)}
+ #artBook .mapKey{gap:9px;font-size:9px}
+ #artBook .treeStats .treeRank{font-size:14px}
+ #artBook .treeStats button{font-size:10px;padding:6px}
+ #artBook .xpGauge{font-size:11px;max-width:200px}
+ #artBook .skillLayout .treeLore .inspector{display:block;padding:12px 16px}
+ #artBook .skillPlate{height:clamp(98px,14dvh,160px);aspect-ratio:auto}
+ #artBook .skillPlate img{object-position:50% 53%}
+ #artBook .skillLayout .treeLore .inspector button{max-width:100%;width:100%;margin-top:10px}
+ #artBook .skillLayout .treeLore .inspector p{line-height:1.35}
+}
+@media(max-height:560px) and (min-width:761px){
+ #artBook .skillLayout{min-height:398px}
+ #artBook .skillLayout .treeLore{display:block}
+ #artBook .mapKey{display:none}
+ #artBook .skillPlate{aspect-ratio:2.6}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduced) #artBook .gem.ready i{animation:skillShine 2.3s ease-in-out infinite alternate}
+ body:not(.reduced) #artBook .gem.learned[aria-pressed=true] .facet{animation:skillLearn .55s ease-out}
+}
+@keyframes skillShine{to{box-shadow:0 0 0 2px #351a0a,0 0 12px #ffce68}}
+@keyframes skillLearn{from{filter:brightness(2.8);transform:scale(1.24)}}

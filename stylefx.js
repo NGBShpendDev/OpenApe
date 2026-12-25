@@ -1,4 +1,4 @@
-import {ultimateWakes,wakeMaterial} from './ultimate-wakes.js'
+import {ultimateWakes,wakeMaterial,rippleMaterial} from './ultimate-wakes.js'
 import {strikeFlow} from './strike-flow.js'
 import {comboMaterial,createFinishers} from './combo-fx.js'
 import {weaponTrail} from './weapon-trail.js'
@@ -85,6 +85,8 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
  // Reuse common trail materials and instance buffers across actions.
  // Pool only a bounded number of idle batches, keyed by mesh and capacity.
  const spare=new Map()
+ const ripple=new T.RingGeometry(.22,1,low?48:80)
+ ripple.userData.ripple=true
  const geo=name=>forms.getObjectByName(name).geometry
  const shard=flowForms.getObjectByName('Splinter').geometry,matrix=new T.Object3D()
  // Turn the Blender light mask into polished edges, with a bright spine.
@@ -111,14 +113,15 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      cached.material.opacity=0
      return cached
    }
-   const material=g.userData.wake?wakeMaterial(color,impacts.atlas):
-     g.userData.combo||g.userData.flow?comboMaterial(color,impacts.atlas):
+   const material=g===ripple?rippleMaterial(color,impacts.atlas):
+     g.userData.wake?wakeMaterial(color,impacts.atlas):
+     g.userData.combo||g.userData.flow?comboMaterial(color,impacts.atlas,!!g.userData.flow):
      g===short||g===wide?edgeMaterial(color,impacts.atlas):
      new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,vertexColors:!!g.attributes.color,side:T.DoubleSide})
    material.forceSinglePass=true
    const o=count?new T.InstancedMesh(g,material,count):new T.Mesh(g,material)
    if(count){o.frustumCulled=false;o.instanceMatrix.setUsage(T.DynamicDrawUsage)}
-   if(count||g===short||g===wide)o.userData.fxKey=key
+   if(count||g===short||g===wide||g===ripple)o.userData.fxKey=key
    return o
  }
  function batch(g,c,n,d,pose,owner){
@@ -384,11 +387,15 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      for(const e of victims)if(e!==a.e)combat.lightning(center,up(e.pos,e.h*.48),c)
    }
    if(f==='dome'||f==='comet'||f==='volcano'){
-     const sun=mesh(geo('Diadem'),m.variant?c:0xffde8b)
-     sun.position.copy(at);sun.position.y+=.29
-     add(sun,.74,u=>{
-       sun.rotation.set(-PI/2,0,u*.65)
-       sun.scale.setScalar(r*ease(u)*.54);sun.material.opacity=fade(u)
+     const front=mesh(ripple,c),uniforms=front.material.uniforms
+     uniforms.kind.value=f==='comet'?0:f==='dome'?1:2
+     front.position.copy(at);front.position.y+=.18
+     front.rotation.set(-PI/2,0,yaw)
+     add(front,.74,u=>{
+       const calm=reduced()
+       front.scale.setScalar(r*(calm?.84:.19+.99*ease(u)))
+       uniforms.age.value=calm?.45:u
+       uniforms.fade.value=fade(u)*(calm?.46:.95)
      })
    }
    if(!victims.length&&m.power&&!ult)return

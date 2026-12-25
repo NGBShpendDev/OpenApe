@@ -1,3 +1,4 @@
+import {packed} from './art/stream/index.js'
 import {climate,compositor} from './climate.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -5,16 +6,30 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), assets=new Map()
+export function preload(id){
+  if(!assets.has(id)){
+    const file=packed.has(id)?'stream/'+id.replaceAll('/','-'):id
+    assets.set(id,loader.loadAsync('./art/'+file+'.glb').catch(err=>{assets.delete(id);throw err}))
+  }
+  return assets.get(id)
+}
 export async function load(id){
-  if(!assets.has(id)) assets.set(id,loader.loadAsync('./art/'+id+'.glb').catch(err=>{assets.delete(id);throw err}))
-  const gltf=await assets.get(id), root=clone(gltf.scene)
+  const gltf=await preload(id), root=clone(gltf.scene)
   root.animations=gltf.animations
   return root
 }
-export function fit(mesh,h,yaw=0){
+export function fit(mesh,h,yaw=0,boundsCache){
   mesh.rotation.y+=yaw
   mesh.updateMatrixWorld(true)
-  const b=new T.Box3().setFromObject(mesh,true), m=b.getCenter(new T.Vector3())
+  // Instances of the same creature share a bind pose. Skin its vertices
+  // only once for the exact bounding box. Never cache a posed actor.
+  const key=boundsCache&&mesh.getObjectByProperty('isMesh',true).geometry
+  let b=boundsCache?.get(key)
+  if(!b){
+    b=new T.Box3().setFromObject(mesh,true)
+    boundsCache?.set(key,b)
+  }
+  const m=b.getCenter(new T.Vector3())
   const root=new T.Group(),wrap=new T.Group()
   mesh.position.sub(new T.Vector3(m.x,b.min.y,m.z))
   mesh.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false}})
@@ -50,13 +65,16 @@ export function fit(mesh,h,yaw=0){
 }
 const v=(...a)=>new T.Vector3(...a)
 export function atmosphere(canvas,height){
- const low=new URLSearchParams(location.search).get('low')==='1'
+ const settings=new URLSearchParams(location.search)
+ const low=settings.get('low')==='1',ultra=!low&&settings.get('ultra')==='1'
+ const pixels=low?1100000:ultra?2560*1440:2300000
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.085,1100)
  const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
+ camera.layers.enable(3)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.91
  function resize(){
-   renderer.setPixelRatio(Math.min(devicePixelRatio,low?1:1.5,Math.sqrt((low?1100000:2300000)/(innerWidth*innerHeight))))
+   renderer.setPixelRatio(Math.min(devicePixelRatio,low?1:ultra?2:1.5,Math.sqrt(pixels/(innerWidth*innerHeight))))
    renderer.setSize(innerWidth,innerHeight,false)
    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
  }
@@ -67,13 +85,14 @@ export function atmosphere(canvas,height){
  scene.environment=pmrem.fromScene(room,.06).texture;scene.environmentIntensity=.27
  room.dispose();pmrem.dispose()
  const sun=new T.DirectionalLight(0xffcb85,4.35)
- sun.castShadow=true;sun.shadow.mapSize.setScalar(low?1024:2048)
+ sun.castShadow=true;sun.shadow.mapSize.setScalar(low?1024:ultra?4096:2048)
  Object.assign(sun.shadow.camera,{left:-24,right:24,bottom:-24,top:24,near:1,far:110})
  sun.shadow.bias=-.00028;sun.shadow.normalBias=.026;sun.shadow.radius=2
  scene.add(sun,sun.target)
  const rim=new T.PointLight(0x87e7ff,3.8,4.8);scene.add(rim)
  const rimOffset=v(),dayRim=rim.color.clone(),emberRim=new T.Color(0xffc68c)
  const twilightRim=new T.Color(0xffcb87),moonRim=new T.Color(0x95bcff),right=v(),back=v()
+ const fill={hero:new T.Color(0xffdeaf),sage:new T.Color(0xffd5b7),razz:new T.Color(0xff9c79)}
  let hatch=0
  function lightHatch(f){
    hatch=f
@@ -99,6 +118,22 @@ export function atmosphere(canvas,height){
    gl_Position=projectionMatrix*mv;gl_PointSize=clamp(88./-mv.z,2.,27.);
   }`,fragmentShader:`varying float a;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.87,.37,a*(.65*exp(-9.*r)+.95*(1.-smoothstep(.03,.13,r))));}`}))
  dust.frustumCulled=false;scene.add(dust)
+ // Static parts of the map can have thousands of descendants. Keep explicit
+ // pose updates working while skipping dormant branches in the render traversal.
+ const dormant=new WeakSet()
+ scene.updateMatrixWorld=function(force){
+   if(this.matrixAutoUpdate)this.updateMatrix()
+   this.matrixWorld.copy(this.matrix)
+   this.matrixWorldNeedsUpdate=false
+   for(const o of this.children){
+     if(!force&&!o.visible){dormant.add(o);continue}
+     o.updateMatrixWorld(dormant.delete(o)||force)
+   }
+ }
+ const shadowAnchor=v(),frustum=new T.Frustum(),projection=new T.Matrix4()
+ const hidden=[],bound=new T.Sphere()
+ renderer.shadowMap.autoUpdate=false
+ let shadowAt=-Infinity,shadowDeferred=false
  let drift=0,lastDustTime=0
  function draw(t,p){
    dust.visible=scene.userData.rain<.18
@@ -120,9 +155,64 @@ export function atmosphere(canvas,height){
    rim.position.copy(right).lerp(rimOffset,hatch).add(p)
    sun.target.position.copy(p);sun.position.copy(p).addScaledVector(dir,53)
    rim.position.y+=2.2*T.MathUtils.smoothstep(scene.userData.flightHeight||0,0,3)
-   render()
+   const portrait=scene.userData.stageLight
+   if(portrait){
+    // Reuse the existing point light for a high, off-axis soft key.
+    const scale=portrait.large?1.55:1
+    rim.color.copy(fill[portrait.who])
+    rim.position.copy(portrait.target).addScaledVector(back,1.45*scale)
+    rim.position.addScaledVector(right.set(1,0,0).applyQuaternion(camera.quaternion),-.86*scale)
+    rim.position.y+=.76*scale
+    rim.intensity=(3.35+night*1.28)*scale*scale
+   }
+   // Keep the previous light projection with its depth map. Refresh on a
+   // cut, movement, large clock jump or the next shadow sampling interval.
+   const age=t-shadowAt
+   // Even at Ultra, a 4096² shadow map can cover two adjacent frames.
+   // Never hold it for a third frame on Ultra, or through a portrait cut.
+   if((ultra&&shadowDeferred)||portrait||age<=0||age>=(low?.064:.032)||shadowAnchor.distanceToSquared(p)>1.44){
+     renderer.shadowMap.needsUpdate=true
+     shadowAnchor.copy(p);shadowAt=t;shadowDeferred=false
+   }else shadowDeferred=true
+   scene.userData.refreshShadows=renderer.shadowMap.needsUpdate
+   camera.updateMatrixWorld()
+   frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   // Skinned bounds in bind pose are unreliable. Cull whole distant actors
+   // with generous world-space envelopes, including weapons and wing arcs.
+   if(!portrait&&scene.combatants)for(const e of scene.combatants){
+     if(!e.o.visible||e.o.position.distanceToSquared(p)<225)continue
+     bound.center.copy(e.o.position);bound.center.y+=e.h*.55
+     bound.radius=e.h*1.65+2
+     if(!frustum.intersectsSphere(bound)){hidden.push(e.o);e.o.visible=false}
+   }
+   try{render()}finally{
+     for(const o of hidden)o.visible=true
+     hidden.length=0
+   }
  }
- return {scene,camera,renderer,draw,lightHatch,weather:(p,t,front,reduced)=>weather(p,t,camera,front,reduced)}
+ // Submit common shader variants while the remaining actors and UI load.
+ // A flat traversal avoids moving live objects or compiling the whole map.
+ function prepare(roots){
+   if(!renderer.extensions.has('KHR_parallel_shader_compile'))return
+   const seen=new Set(),samples=[]
+   for(const root of roots)root?.traverse(o=>{
+     if(!o.material||Array.isArray(o.material))return
+     const key=o.material.id*8+(o.isSkinnedMesh?4:0)+(o.isInstancedMesh?2:0)+(o.geometry?.attributes.color?1:0)
+     if(!seen.has(key)){samples.push(o);seen.add(key)}
+   })
+   const batch=new T.Group()
+   batch.traverse=visit=>samples.forEach(visit)
+   // Match the linear HDR pass, or the canvas on low-end hardware.
+   const prev=renderer.getRenderTarget()
+   const target=!low&&renderer.extensions.has('EXT_color_buffer_float')?new T.WebGLRenderTarget(1,1):null
+   try{
+     if(target)renderer.setRenderTarget(target)
+     renderer.compileAsync(batch,camera,scene).catch(console.warn)
+   }finally{
+     if(target){renderer.setRenderTarget(prev);target.dispose()}
+   }
+ }
+ return {scene,camera,renderer,draw,prepare,lightHatch,weather:(p,t,front,reduced)=>weather(p,t,camera,front,reduced)}
 }
 const tex=document.createElement('canvas');tex.width=tex.height=128
 const ctx=tex.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64)
@@ -168,6 +258,18 @@ export function effects(scene){
  function flash(at,col,size){
    flare.color.set(col);flare.intensity=Math.min(70,size*15);flare.position.copy(at);flare.position.y+=.45
  }
+ // Keep a small pool of instance buffers. Each burst uses one draw and
+ // one material, with the original individual direction, radius and fade.
+ const pool=[],pose=new T.Object3D()
+ function sparks(n){
+   const i=pool.findIndex(o=>o.instanceMatrix.count>=n)
+   if(i>=0)return pool.splice(i,1)[0]
+   const material=new T.MeshBasicMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false})
+   const batch=new T.InstancedMesh(spark,material,Math.max(32,n))
+   batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   return batch
+ }
+ pool.push(sparks(32))
  function emit(at,col,size,n=18){
   if(n>=14){
     flash(at,col,size)
@@ -179,25 +281,48 @@ export function effects(scene){
   const ring=new T.Mesh(circle,new T.MeshBasicMaterial({color:col,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false}))
   ring.rotation.x=-Math.PI/2;ring.position.copy(at);ring.position.y+=.06;scene.add(ring)
   active.push({o:ring,age:0,d:.56,run:u=>{ring.scale.setScalar(size*Math.sqrt(u));ring.material.opacity=1-u}})
+  if(n<=0)return
+  const batch=sparks(Math.ceil(n)),pieces=[]
+  batch.count=Math.ceil(n);batch.position.copy(at);batch.material.color.set(col)
+  batch.boundingSphere=new T.Sphere(v(),size*1.21+1.6)
+  let duration=0
   for(let i=0;i<n;i++){
-    const o=new T.Mesh(spark,new T.MeshBasicMaterial({color:col,transparent:true,blending:T.AdditiveBlending,depthWrite:false}))
-    o.position.copy(at);scene.add(o)
     const dir=v(Math.random()-.5,Math.random(),Math.random()-.5).normalize()
-    o.quaternion.setFromUnitVectors(v(0,1,0),dir)
-    const origin=at.clone(),r=size*(.4+Math.random()*.8)
-    active.push({o,age:0,d:.3+Math.random()*.55,run:u=>{
-      o.scale.set(.04,.18,.04).multiplyScalar(1-u)
-      o.position.copy(origin).addScaledVector(dir,r*(2-u)*u);o.position.y-=1.35*u*u
-    }})
+    const rotation=new T.Quaternion().setFromUnitVectors(v(0,1,0),dir)
+    const r=size*(.4+Math.random()*.8),life=.3+Math.random()*.55
+    duration=Math.max(duration,life)
+    pieces.push({dir,rotation,r,life})
   }
+  scene.add(batch)
+  const run=u=>{
+    let count=0
+    for(const piece of pieces){
+      const f=u*duration/piece.life
+      if(f>=1)continue
+      pose.quaternion.copy(piece.rotation)
+      pose.scale.set(.04,.18,.04).multiplyScalar(1-f)
+      pose.position.copy(piece.dir).multiplyScalar(piece.r*(2-f)*f)
+      pose.position.y-=1.35*f*f
+      pose.updateMatrix()
+      batch.setMatrixAt(count++,pose.matrix)
+    }
+    batch.count=count;batch.instanceMatrix.needsUpdate=true
+  }
+  run(0)
+  active.push({o:batch,age:0,d:duration,run})
  }
  function tick(dt){
   flare.intensity*=Math.exp(-dt*10)
   for(let i=active.length-1;i>=0;i--){
     const a=active[i];a.age+=dt
-    if(a.age>=a.d){scene.remove(a.o);a.o.material.dispose();active.splice(i,1)}
+    if(a.age>=a.d){
+      scene.remove(a.o)
+      if(a.o.isInstancedMesh&&pool.length<12)pool.push(a.o)
+      else{if(a.o.isInstancedMesh)a.o.dispose();a.o.material.dispose()}
+      active.splice(i,1)
+    }
     else a.run(a.age/a.d)
   }
  }
- return {emit,tick,seal,flash}
+ return {emit,tick,seal,flash,sample:pool[0]}
 }

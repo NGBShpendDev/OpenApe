@@ -1,3 +1,4 @@
+import {districts,record} from './marches.js'
 import {marches,stones,surveyed,discoveries,passages,lengthLabel,heading} from './outlands.js'
 import {trails} from './pilgrimage.js'
 import {ports,portState} from './ports.js'
@@ -65,6 +66,10 @@ export function drawAtlas(sheet,p,save,quest,route,change,sites=[],travel,back){
  place('Lantern Mire',[0,12],'Home')
  place('Cypress Rise',[0,32],'Home')
  for(const d of coasts){
+   const region=districts[d.i],log=record(save,d.i)
+   place(region.village,region.residents[0],region.npc+' · Village',log.helped)
+   place(region.name,region.gate,'Dungeon',log.taken)
+   place(region.beast,region.nests[0],'Hunt')
    const town=ports[d.i]
    place(town.village,d.camp,d.name,save.coast?.camps&1<<d.i)
    place(town.name,town.gate,'Dungeon',portState(save,d.i).taken)
@@ -141,7 +146,7 @@ export function drawAtlas(sheet,p,save,quest,route,change,sites=[],travel,back){
    g.beginPath();g.moveTo(X(p.x),Y(p.z))
    for(const [x,z] of route)g.lineTo(X(x),Y(z))
    g.strokeStyle='#091d28';g.lineWidth=8;g.stroke();g.lineWidth=4;g.strokeStyle='#7affea';g.setLineDash([13,8]);g.stroke();g.setLineDash([])
-   if(back||!save.story.roam)text('◆',X(quest[1]),Y(quest[2]),'#ffd04a',40)
+   text('◆',X(quest[1]),Y(quest[2]),'#ffd04a',40)
    route.forEach(([x,z],i)=>{dot(X(x),Y(z),21,'#104843','#86ffe8');text(i+1,X(x),Y(z)+1,'#dffff1',26)})
    dot(X(p.x),Y(p.z),12,'white','#0c1824',4);dot(X(p.x),Y(p.z),21,'transparent','#fff',2)
    g.restore()
@@ -223,7 +228,7 @@ export function drawAtlas(sheet,p,save,quest,route,change,sites=[],travel,back){
  tool('clear').onclick=()=>{add=false;edit([])}
  tool('undo').onclick=()=>{route=undo.pop();change(route);update()}
  tool('add').onclick=()=>{add=!add;update(add?'Appending stops · Select a place or click the map':null)}
- tool('goal').hidden=!back&&!!save.story.roam
+ tool('goal').hidden=false
  tool('goal').onclick=()=>{focus(quest[1],quest[2],3);update(quest[0])}
  tool('home').onclick=()=>focus(0,0,scale)
  tool('here').onclick=()=>focus(p.x,p.z,3.6)
@@ -295,8 +300,7 @@ export function drawAtlas(sheet,p,save,quest,route,change,sites=[],travel,back){
 }
 
 function underground(sheet,p,save,quest,i){
- if(save.story?.roam)quest=['Free roam']
- const d=interior(i),state=i>=4?portState(save,i-4):discovery(save,i),{cx,cells,shrines,wing}=layout(i)
+ const d=interior(i),state=i>=12?record(save,i-12):i>=4?portState(save,i-4):discovery(save,i),{cx,cells,shrines,wing}=layout(i)
  const canvas=document.createElement('canvas'),info=document.createElement('div')
  sheet.querySelector('h2').textContent=d.name
  canvas.width=canvas.height=1024
@@ -337,7 +341,7 @@ function underground(sheet,p,save,quest,i){
    label(trails[i].hall,u,Y(wing.z)+92,accent,22)
  }
  label('Exit',512,975)
- if(!save.story?.roam)label('◆',X(quest[1]),Y(quest[2])+12,'#f3c359',34)
+ label('◆',X(quest[1]),Y(quest[2])+12,'#f3c359',34)
  g.beginPath();g.arc(X(p.x),Y(p.z),12,0,Math.PI*2)
  g.lineWidth=6;g.strokeStyle='#0b1819';g.fillStyle='#fff';g.fill();g.stroke()
 }

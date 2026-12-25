@@ -4,8 +4,8 @@ import {relief} from './art/world/detail.js'
 // Local two-dimensional irradiance field. Rasterising the actual wall and
 // prop footprints keeps lamps and contact darkening aligned in either aisle.
 // Coordinates are relative to the vault origin so one material serves all tiles.
-export function vaultStone(i,hue){
-  const scale=3, w=64*scale, h=88*scale
+export function vaultStone(i,hue,width=64){
+  const scale=3, w=width*scale, h=88*scale
   const data=new Uint8Array(w*h*4)
   const mask=new T.DataTexture(data,w,h)
   mask.minFilter=mask.magFilter=T.LinearFilter
@@ -13,7 +13,7 @@ export function vaultStone(i,hue){
   const tint=new T.Color(hue)
   const clock={value:0}
   function paint(x,z,a,b,spread,channel,strength=1){
-    const u=(x+32)*scale,v=(z+80)*scale
+    const u=(x+width/2)*scale,v=(z+80)*scale
     const dx=(a+spread)*scale,dz=(b+spread)*scale
     for(let y=Math.max(0,Math.floor(v-dz));y<Math.min(h,v+dz);y++)
       for(let j=Math.max(0,Math.floor(u-dx));j<Math.min(w,u+dx);j++){
@@ -39,7 +39,7 @@ export function vaultStone(i,hue){
     m.customProgramCacheKey=()=>rock?'vault-stone':'vault-metal'
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,{
-        vStoneMask:{value:mask},vStoneTile:{value:relief()},
+        vStoneWidth:{value:width},vStoneMask:{value:mask},vStoneTile:{value:relief()},
         vStoneTint:{value:tint},vStoneTime:clock,vStoneKind:{value:i}
       })
       s.vertexShader='varying vec3 vVault;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -52,7 +52,7 @@ export function vaultStone(i,hue){
         varying vec3 vVault;
         uniform vec3 vStoneTint;
         uniform sampler2D vStoneMask,vStoneTile;
-        uniform float vStoneTime, vStoneKind;
+        uniform float vStoneTime, vStoneKind, vStoneWidth;
       `+s.fragmentShader
       s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
@@ -61,7 +61,7 @@ export function vaultStone(i,hue){
         vec3 veins=texture2D(vStoneTile,uvStone*.116+grain.bg*.027).rgb-.5;
         float reliefDepth=dot(grain,vec3(.76,.27,.34))+dot(veins,vec3(.76,.71,.21));
         float crust=clamp(.85+2.27*reliefDepth,.23,1.78);
-        vec3 pools=texture2D(vStoneMask,(vVault.xz+vec2(32.,80.))/vec2(64.,88.)).rgb;
+        vec3 pools=texture2D(vStoneMask,(vVault.xz+vec2(.5*vStoneWidth,80.))/vec2(vStoneWidth,88.)).rgb;
         float floorArea=1.-smoothstep(.0,.22,vVault.y);
         float humidity=clamp(.32+.84*pools.r+veins.r*2.+grain.b,0.,1.);
         float shadow=1.-(.46*pools.r+.43*pools.b)*(1.-smoothstep(.0,1.75,vVault.y));

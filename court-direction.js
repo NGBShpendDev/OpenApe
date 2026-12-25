@@ -84,6 +84,8 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
   stage.visible=true;time=0
  }
  function stop(){
+  scene.userData.portraitFocus=0
+  scene.userData.stageLight=null
   voice.stop()
   for(const face of faces)face.detach()
   for(const body of bodies)body.reset()
@@ -198,6 +200,9 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
   camera.position.copy(eye);camera.lookAt(target)
   camera.fov=2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(fov/2))*Math.max(1,(faceBoss?.92:1.15)/camera.aspect)))
   camera.updateProjectionMatrix()
+  const close=frame===shots.hero||frame===shots.sage||shot==='confess'||(shot==='giant'&&fov<=44)
+  scene.userData.portraitFocus=close?eye.distanceTo(target):0
+  scene.userData.stageLight=close?{target,who,large:faceBoss}:null
   halo.position.copy(sage.position);halo.position.y+=1.62;halo.position.z-=.42
   halo.quaternion.copy(camera.quaternion);halo.rotateZ(still?0:time*.14)
   halo.material.opacity=locked?0:.72

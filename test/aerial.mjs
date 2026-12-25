@@ -57,6 +57,15 @@ test('Airborne E hits, applies an element and resets without leaking effects or 
           return foe.hp===before&&!flight.channeling
         }finally{world.solids.splice(world.solids.indexOf(barrier),1)}
       },
+      rear(n){
+        keys.add('KeyW');run(n);keys.clear()
+        const r=dragon.root.position
+        camera.position.set(r.x+5,r.y+3.3,r.z+11)
+        camera.lookAt(r.x,r.y+2.15,r.z);camera.fov=43;camera.updateProjectionMatrix()
+        draw(t,p)
+        const bone=name=>dragon.root.getObjectByName(name)
+        return ['Root','Withers','HindL','ForeR'].map(name=>bone(name).quaternion.toArray())
+      },
       ground(){
         sky.alt=alt=0;p.y=floor(p.x,p.z);run(40)
         keys.add('KeyW');run(16);keys.clear()
@@ -105,6 +114,14 @@ test('Airborne E hits, applies an element and resets without leaking effects or 
      await page.keyboard.press('g')
      await page.evaluate(()=>skyTest.ground())
      await shot('walk')
+     const a=await page.evaluate(()=>skyTest.rear(3))
+     await shot('rear')
+     const b=await page.evaluate(()=>skyTest.rear(9))
+     await shot('push')
+     for(let i=0;i<a.length;i++){
+       assert(Math.abs(Math.hypot(...a[i])-1)<.00001)
+       assert(Math.hypot(...b[i].map((v,j)=>v-a[i][j]))>.01)
+     }
      await page.evaluate(()=>skyTest.reset())
      assert(await page.evaluate(()=>skyTest.wall()),'hit through a wall')
      assert.deepEqual(errors,[])

@@ -1,3 +1,4 @@
+import {districtGoal,chapterDone} from './marches.js'
 import {portTitle,portGoal,guildDone} from './ports.js'
 import {chartTitle,chartGoal} from './shoals.js'
 import {ferryTitle,ferryGoal} from './crossing.js'
@@ -46,8 +47,9 @@ export const wrecks=[
  ['Hollow Reed',-113,242,'A boy brought us a lantern. We had lost the rudder. He said to follow his moth and save the light for somebody else.'],
  ['First Light',86,-256,'The king ordered us to leave the stragglers. We cut his flag into blankets and took them all. Tell Ivo he can stop counting.']
 ]
-export const pageNames=['The Mudwater Crown',...territories.map(a=>a.quest),'Royal hunts','The Missing Fleet','Below Mudtopia',ferryTitle,chartTitle,portTitle]
+export const pageNames=['The Mudwater Crown',...territories.map(a=>a.quest),'Royal hunts','The Missing Fleet','Below Mudtopia',ferryTitle,chartTitle,portTitle,'Tales of the High Road']
 export function objective(save,i){
+ if(i===11)return districtGoal(save)
  if(i===10)return portGoal(save)
  if(i===9)return chartGoal(save)
  if(i===8)return ferryGoal(save)
@@ -88,6 +90,7 @@ export function objective(save,i){
  return ['Return to '+r.npc,r.x*180,r.z*180]
 }
 export function finished(save,i){
+ if(i===11)return chapterDone(save)
  if(i===10)return guildDone(save)
  if(i===9)return !!save.coast?.ending
  if(i===8)return save.ferry?.stage==='done'

@@ -1,6 +1,7 @@
 // Timing is in simulation seconds. Animation, root travel and impact all
 // read the same move. The sixth slot is a charged ultimate, bound to Z.
-import {accessible,chosen,equipUltimate,ultimates,roots} from './paths.js'
+import {accessible,chosen,equipUltimate,ultimates,roots,trainingPlan,refundTalents} from './paths.js'
+import {styleXP,levelForXP,earned,rewardXP,mastery,honourCount} from './experience.js'
 import {spells} from './magic.js'
 const move=(name,form,icon,power,cost,cd,contact,duration,reach,description,extra={})=>
   ({name,form,icon,power,cost,cd,contact,duration,reach,description,...extra})
@@ -96,7 +97,7 @@ export const styles={
 }
 export const schools=Object.keys(styles)
 export const tint=id=>parseInt(styles[id].color.slice(1),16)
-export const milestones=[0,45,110,200,320,470,660,970,1300,1660,2050,2470,2920,3400,3910,4450,5020,5620,6250,6910,7600]
+export const milestones=styleXP
 export const paths=roots
 export function createSchools(save,skills,persist){
  const data=save.schools??={}
@@ -104,11 +105,21 @@ export function createSchools(save,skills,persist){
  if(!schools.includes(save.style))save.style='magic'
  const learned=id=>id==='magic'?save.skills.magic.learned:data[id].learned
  const has=(id,index)=>learned(id).includes(index)
- const rank=id=>id==='magic'?skills.level('magic')-1:milestones.filter(x=>x<=data[id].xp).length-1
+ const level=id=>id==='magic'?skills.level(id):levelForXP(data[id].xp,styleXP)
+ const rank=id=>level(id)-1
  const points=id=>id==='magic'
    ?skills.points('magic')
-   :rank(id)-learned(id).length
+   :Math.max(0,earned(level(id))-learned(id).length)
  const open=(id,n)=>accessible(id,n,i=>has(id,i))
+ const plan=(id,n)=>trainingPlan(id,n,i=>has(id,i))
+ function trainPath(id,n){
+   if(!schools.includes(id)||id==='magic')return false
+   const list=plan(id,n)
+   if(!list.length||points(id)<list.length)return false
+   learned(id).push(...list)
+   if(n===18||n===19)data[id].ultimate=n
+   persist();return true
+ }
  function train(id,n){
    if(id==='magic'||!Number.isInteger(n)||n<0||n>=paths.length||has(id,n)||points(id)<=0||!open(id,n))return false
    data[id].learned.push(n)
@@ -116,9 +127,12 @@ export function createSchools(save,skills,persist){
    persist();return true
  }
  function earn(id,xp){
-   if(id==='magic'||!Number.isFinite(xp)||xp<=0||rank(id)>=paths.length)return false
+   if(!schools.includes(id)||!Number.isFinite(xp)||xp<=0)return false
+   if(id==='magic')return !!skills.award?.('magic',xp)
+   const gain=rewardXP(data[id].xp,xp,styleXP)
+   if(!gain)return false
    const old=rank(id)
-   data[id].xp=Math.min(milestones.at(-1),data[id].xp+xp)
+   data[id].xp+=gain
    persist()
    return rank(id)>old
  }
@@ -176,8 +190,10 @@ export function createSchools(save,skills,persist){
      case 'dive':if(trait(10))m.cost=0;if(trait(16))m.reach+=3;break
      case 'gale':if(trait(9))m.reach+=3;if(trait(13))m.cd-=2;if(trait(17))m.power*=1.3;break
    }
-   m.power=Math.round(m.power)
+   const lv=level(id)
+   m.power=Math.round(m.power*(1+mastery(lv)))
+   m.cd/=1+.05*honourCount(lv)
    return m
  }
- return {equip,equipped,data,has,rank,points,open,train,earn,moveFor,learned,trainingBonus}
+ return {equip,equipped,data,has,rank,level,points,open,train,plan,trainPath,refund:id=>refundTalents(record(id),persist),earn,moveFor,learned,trainingBonus}
 }

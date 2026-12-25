@@ -6,6 +6,7 @@ export const spells = [
   {name:'Glacial Lock',type:'Control',icon:'wave',frame:5,color:0x7fcaff,power:38,cost:20,delay:6,speed:40,radius:5},
   {name:'Stormcall',type:'Chain lightning',icon:'slash',frame:6,color:0xffda64,power:83,cost:33,delay:8,speed:85}
 ]
+export const hasStarfall=skills=>skills.has('magic',5)||skills.has('magic',16)
 export const starfall={radius:4,delay:.58,power:42}
 export const chainWindow=3.3
 export const markDuration=skills=>(skills.has('magic',0)?5:3)+(skills.has('magic',10)?3:0)
@@ -48,7 +49,7 @@ export function spellNotes(skills){
     `Blast a ${spells[1].radius} m radius. Shatter ice for double damage. Consumes marks and ice.`,
     `Restore up to ${skills.has('magic',11)?36:24} health on hit.`+(skills.has('magic',4)?' Also gain 10 mana.':''),
     `Freeze foes within ${spells[3].radius} m for ${skills.has('magic',13)?5:3}s. Guardians and bosses slow for 1.6s instead.`,
-    `Chain to ${skills.has('magic',14)?5:3} foes. At full charge, hit up to ${skills.has('magic',14)?7:5} for 80% more damage.`+(skills.has('magic',5)?` Starfall adds ${damageFor(skills,6)} damage within ${starfall.radius} m.`:'')
+    `Chain to ${skills.has('magic',14)?5:3} foes. At full charge, hit up to ${skills.has('magic',14)?7:5} for 80% more damage.`+(hasStarfall(skills)?` Starfall adds ${damageFor(skills,6)} damage within ${starfall.radius} m.`:'')
   ]
 }
 export function spellbook(skills,selected){

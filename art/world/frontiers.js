@@ -200,7 +200,7 @@ function mushroom(simple) {
   return g.mesh()
 }
 
-function formation(type){
+function formation(type,simple=false){
   const g=sweep(type==='ice'?'Fjord glass':type==='ash'?'Columnar basalt':'Shattered shale')
   const rng=random(912),ice=type==='ice'
   const size=ice ? .136 : .187
@@ -212,8 +212,11 @@ function formation(type){
     const width=k===0?size:size*(.43+.29*rng())
     const tilt=k===0?.06:ice ? .214*rng() : .08*rng()
     const offset=k===0?.26:rng()*tau
-    const sides=ice?5:6
-    g.rings(sides,5,(j,i)=>{
+    // Keep the same pillar centres and crowns beyond the near field.
+    // Skip hidden lower loops on small satellites.
+    const sides=simple&&k?4:ice?5:6
+    g.rings(sides,simple?3:5,(j,i)=>{
+      if(simple)j=[0,ice?2:3,4][j]
       const a=tau*i/sides+offset
       const lean=sin(a*2+.44)
       const y=[-.52,.1,h*(ice ? .68 : .9)+.043*lean,h+.083*cos(a),h+.055][j]
@@ -235,23 +238,38 @@ function skin(kind,tex,clock) {
     s.uniforms.time=clock
     s.uniforms.grain={value:tex.mud}
     s.uniforms.fissure={value:tex.fracture}
-    s.vertexShader='varying vec2 localUV;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader='varying vec2 localUV; varying float stratum;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      localUV=uv;`)
+      localUV=uv;
+      stratum=fract(dot(instanceMatrix[3].xz,vec2(.2792,.3137)));`)
     const pattern={
       ash:`
         float corner=texture2D(fissure,v*vec2(1.,1.75)+.018*dust).r;
         float core=(1.-smoothstep(.0,.24,corner))*(1.-smoothstep(.07,.99,v.y));
-        totalEmissiveRadiance+=vec3(1.76,.102,.009)*core*(.79+.21*sin(time*2.+dust));
+        float flow=.73+.27*sin(time*1.8-8.*v.y+stratum*13.+3.*dust);
+        float seep=1.-smoothstep(.012,.09,corner);
+        float cooled=smoothstep(.16,.8,v.y+dust*.23);
+        diffuseColor.rgb*=mix(vec3(.68,.45,.41),vec3(1.06,.95,.99),cooled);
+        totalEmissiveRadiance+=vec3(1.68,.117,.014)*core*flow+vec3(1.74,.62,.022)*flow*core*seep;
+        roughnessFactor=mix(.77,.31,seep);
       `,
       ice:`
         float seam=texture2D(fissure,v*vec2(1.,1.48)+.009*dust).r;
         float cloud=smoothstep(.65,.97,v.y+.13*dust);
+        float facet=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+        float rift=1.-smoothstep(.0,.08,seam);
+        roughnessFactor=mix(.19,.59,cloud);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.83,.95,1.),cloud);
+        totalEmissiveRadiance+=vec3(.25,.51,.68)*(facet*.56+rift*(.5+.32*dust));
         totalEmissiveRadiance+=vec3(.016,.19,.35)*(.48+v.y*.91+.62*(1.-smoothstep(.01,.16,seam)));
       `,
       north:`
+        float vein=texture2D(fissure,v*vec2(.79,1.65)+.037*dust).r;
+        float quartz=(1.-smoothstep(.006,.087,vein))*smoothstep(.36,.91,v.y+.25*dust);
+        float sheen=1.-abs(dot(normal,normalize(vViewPosition)));
         diffuseColor.rgb*=.79+.23*sin(42.*v.y+9.*dust);
+        roughnessFactor=.51-.28*quartz;
+        totalEmissiveRadiance+=vec3(.68,.18,1.27)*(.087*sheen*sheen+quartz*(.18+.45*sheen));
       `,
       lumen:`
         float stripe=pow(abs(cos(v.x*113.097+.31*sin(v.y*23.)+.29*dust)),6.);
@@ -263,15 +281,15 @@ function skin(kind,tex,clock) {
         vec3 tint=diffuseColor.rgb;
         vec3 ghost=mix(vec3(.037,.102,.131),vec3(.232,.091,.337),v.y);
         diffuseColor.rgb=mix(ghost,tint,.67)*(.46+.41*dust+.36*stripe);
-        float pulse=.86+.14*sin(1.43*time+v.x*6.283);
+        float pulse=.86+.14*sin(1.43*time+v.x*6.283+stratum*11.);
         vec3 cyan=vec3(.023,1.08,.96);
         totalEmissiveRadiance+=pulse*((cyan*(.39+.69*stripe)+tint)*bell+cyan*rim*1.34+(cyan+vec3(.5))*spots*2.);
         totalEmissiveRadiance+=tint*(.22+.93*top)+vec3(.02,.046,.051)*(1.-top)*stripe;
       `
     }[kind]
-    s.fragmentShader='varying vec2 localUV; uniform sampler2D grain,fissure; uniform float time;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`
+    s.fragmentShader='varying vec2 localUV; varying float stratum; uniform sampler2D grain,fissure; uniform float time;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
-      vec2 v=localUV;
+      vec2 v=localUV+vec2(stratum,0.);
       float dust=texture2D(grain,v*vec2(1.43,1.23)).g;
       diffuseColor.rgb*=.26+1.34*dust;
       ${pattern}
@@ -412,7 +430,7 @@ export function populateFrontiers({scene,grove,updates,tex,clock,low,height,clea
   for(const kind of ['pine','lumen','ash','ice','north']){
     const m=kind==='pine'?silverNeedles():skin(kind,tex,clock)
     const geo=kind==='pine'?pine(false):kind==='lumen'?mushroom(false):formation(kind)
-    const far=kind==='pine'?pine(true):kind==='lumen'?mushroom(true):geo
+    const far=kind==='pine'?pine(true):kind==='lumen'?mushroom(true):formation(kind,true)
     const cutoff=low?22:39, horizon=low?91:144
     if(kind==='pine') {
       const trunk=new T.CylinderGeometry(.006,.032,1.1,6).translate(0,.39,0)

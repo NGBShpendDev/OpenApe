@@ -3,9 +3,11 @@ import {wallet,transact} from './wallet.js'
 import {makeTemplates,socket,validate,tradeable} from './items.js'
 import {createInventory} from './inventory.js'
 import {createRewards,quests,rollTable,tables} from './rewards.js'
+import {completeTask} from './fieldwork.js'
 import {additions,baseSlot,sockets,setsFor,regionFor,parts} from './tide.js'
 import {allWeapons,vestments,loadout} from './art/armory/catalog.js'
 import {skillNames,levelForXP} from './talents.js'
+import {styleXP} from './experience.js'
 
 export const tiers=[
   {name:'Common',color:'#d9d6c9'},
@@ -96,6 +98,7 @@ export function createEquipment(save,skills,persist=()=>true){
   // Switching companions must never lock equipment earned with another dragon.
   const stableLevels=Object.values(save.dragonStable??{}).reduce((n,d)=>n+levelForXP(d.xp)-1,0)
   const level=()=>1+stableLevels+skillNames.reduce((n,key)=>n+skills.level(key)-1,0)
+    +['staff','elements','warden','sky'].reduce((n,id)=>n+levelForXP(save.schools?.[id]?.xp||0,styleXP)-1,0)
   const player=()=>({level:level(),skills:Object.fromEntries(skillNames.map(k=>[k,skills.level(k)])),
     quests:quests(save),regions:save.inventory?.regions||[]})
   const inventory=createInventory(save,templates,player)
@@ -293,11 +296,12 @@ export function createEquipment(save,skills,persist=()=>true){
     const drops=[]
     const id=roll(e,random)
     if(id)drops.push(id)
-    if(boss){
+    const bonus=!boss&&!e.boss&&!e.seal&&completeTask(save,'hunts')
+    if(boss||bonus){
       const reward=regional(e,random)
       pending.push(reward);drops.push(reward)
     }
-    return {coins,drops}
+    return {coins,drops,boss,bonus}
   }
   function roll(e,random=Math.random){
     let id=signature(e)
