@@ -1,0 +1,82 @@
+// Speeds are in metres per second. Altitude is measured above local terrain.
+// Glide carries momentum after release, S brakes to hover, diving stores speed.
+const {max,min,abs,exp,sin,cos,hypot,atan2}=Math
+const clamp=(x,a,b)=>min(b,max(a,x))
+const damp=(a,b,k,dt)=>b+(a-b)*exp(-k*dt)
+export const ceiling=64
+export function flightState(){
+ return {alt:0,vertical:0,speed:0,bank:0,climb:0,dive:0,boost:0,touch:0,air:0,
+   exhausted:false,plunge:null,strikeCd:0,fireCd:0,contact:false,launch:false,impact:false,aimDown:0}
+}
+
+export function plunge(f,p,aim,target){
+ if(f.strikeCd>0||f.alt<4)return false
+ const d=clamp(f.alt*.75+f.speed*.26,7,28)
+ const x=target?.x??p.x+aim.x*d,z=target?.z??p.z+aim.z*d
+ f.plunge={x,z,duration:clamp(hypot(f.alt,hypot(x-p.x,z-p.z))/43,.52,1.65),age:0,height:f.alt}
+ f.strikeCd=7
+ return true
+}
+
+export function steer(f,dt,p,velocity,input){
+ const {forward,turn,rise,sprint,stamina,rate}=input
+ const air=f.alt>.01||rise>0
+ const brake=forward<0&&air
+ const previous=f.alt
+ f.fireCd=max(0,f.fireCd-dt)
+ f.strikeCd=max(0,f.strikeCd-dt)
+ f.exhausted=stamina<1||f.exhausted&&stamina<26
+ const driving=forward>0||abs(turn)>0||sprint
+ const boost=sprint&&air&&!brake&&!f.exhausted&&!f.plunge
+ f.boost=damp(f.boost,boost?1:0,boost?5:3.7,dt)
+ let yaw=input.yaw
+ if(air&&!f.plunge)yaw+=turn*dt*(1.95-.69*min(f.speed/34,1))
+ let vx,vz,drag
+ if(f.plunge){
+   const a=f.plunge
+   const remain=max(dt,a.duration-a.age)
+   vx=(a.x-p.x)/remain;vz=(a.z-p.z)/remain
+   a.age+=dt
+   f.alt=a.height*(1-Math.pow(min(1,a.age/a.duration),1.24))
+   f.vertical=(f.alt-previous)/dt
+   drag=Infinity
+ }else if(air){
+   const down=rise<0
+   const goal=down?-(brake?8:12+min(11,f.speed*.46)):rise*12.6
+   f.vertical=damp(f.vertical,goal,rise?6:8.2,dt)
+   f.alt=clamp(f.alt+f.vertical*dt,0,ceiling)
+   if(f.alt===ceiling)f.vertical=min(0,f.vertical)
+   const speed=hypot(velocity.x,velocity.z)
+   const cruise=rate*1.35
+   let target=brake?0:driving?cruise*(1+.87*f.boost):0
+   // Convert height to forward motion, then bleed it off gently on pull-up.
+   if(!brake&&down&&(speed>4||driving))target=max(target,min(48,cruise+abs(f.vertical)*1.21))
+   const thrust=brake?5.2:!driving&&!down?.66:speed>target?.97:boost?3.2:2.45
+   const magnitude=damp(speed,target,thrust,dt)
+   const heading=speed<.5?yaw:atan2(velocity.x,-velocity.z)
+   const diff=atan2(sin(yaw-heading),cos(yaw-heading))
+   const direction=heading+clamp(diff*(1-exp(-dt*6.7)),-dt*3.4,dt*3.4)
+   vx=sin(direction)*magnitude;vz=-cos(direction)*magnitude
+   drag=Infinity
+ }else{
+   const pace=rate*(sprint&&!f.exhausted?1.12:.68)/max(1,hypot(turn,forward))
+   vx=(sin(yaw)*forward+cos(yaw)*turn)*pace
+   vz=(-cos(yaw)*forward+sin(yaw)*turn)*pace
+   drag=9
+ }
+ velocity.x=damp(velocity.x,vx,drag,dt);velocity.z=damp(velocity.z,vz,drag,dt)
+ f.speed=hypot(velocity.x,velocity.z)
+ f.contact=previous>0&&f.alt===0
+ f.impact=f.contact&&!!f.plunge
+ f.launch=previous===0&&f.alt>0
+ f.touch=f.contact?min(1,abs(f.vertical)*.09):f.touch*exp(-dt*7)
+ if(f.contact){
+   f.vertical=0;f.plunge=null
+   if(f.impact){velocity.x*=.17;velocity.z*=.17}
+ }
+ f.air=damp(f.air,f.alt>0?1:0,5,dt)
+ f.dive=damp(f.dive,clamp(-f.vertical/20,0,1),6.8,dt)
+ f.climb=damp(f.climb,clamp(f.vertical/11,0,1),6.4,dt)
+ f.mode=f.impact?'Impact':f.plunge?'Plunge':!f.alt?'Grounded':f.dive>.36?'Diving':f.boost>.45?'Surging':f.climb>.35?'Climbing':f.speed<3?'Hovering':f.speed<10?'Cruising':'Gliding'
+ return {yaw,stamina:clamp(stamina+dt*(boost?-22:!air&&sprint&&driving&&!f.exhausted?-13:air?12:18),0,100)}
+}

@@ -10,6 +10,10 @@ From this folder, run `node serve.js` and open [Mudtopia](http://127.0.0.1:4173/
 
 ### Title screen and menus
 
+Choose **Autoplay** to watch an 11-chapter run from the first hatchling to the Mudwater Crown. The game cuts between locations and plays each activity in real time. Watch the ape gather herbs, fish, cook, spend skill points, build a shack, upgrade to a lodge and lookout, fly and fight the three guardians.
+
+Use **Pause** or **Space** to pause and resume. Click **1×** to cycle through 2× and 4×. **Exit** or **Esc** discards the run. While paused or after the crown, choose **Save to empty slot** to keep the earned progress and return to the title. Choose **Continue** to play it yourself. This option is available only when a slot is free. Autoplay always starts fresh and leaves existing characters alone.
+
 ![Main menu over an in-game capture of Lantern Mire](previews/mudtopia-title.jpg)
 
 Choose **Begin Journey** or **Continue** with the mouse or arrow keys and Enter. **Save Slots** lets you choose one of three independent journeys. Your original save is in slot 01. Starting in an empty slot preserves your other journeys. Use the same browser, hostname and port to see your saves.

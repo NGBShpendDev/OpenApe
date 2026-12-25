@@ -1,0 +1,42 @@
+#homeMenu #autoplay {color:#b9fff0;background:linear-gradient(100deg,#41857c,#94e3cb,#41857c)}
+#homeMenu #autoplay:before {background:linear-gradient(100deg,#123f40,#092529)}
+#homeMenu #autoplay .glyph {color:var(--mint)}
+#homeMenu #autoplay small {font-size:clamp(9px,1.3vh,12px);letter-spacing:0;font-weight:400;color:#d9eae5}
+#homeMenu #autoplay:hover:before,#homeMenu #autoplay:focus-visible:before {background:#104143}
+@media (orientation:landscape) and (max-height:780px) {
+ .titleContent #homeMenu {gap:1vh;margin-top:3vh}
+ #homeMenu button:not(.primary) {height:min(8vh,54px)}
+}
+@media (orientation:landscape) and (max-height:500px) {
+ #homeMenu #autoplay small {display:none}
+ #homeMenu button:not(.primary) {height:9vh}
+}
+.watching :is(#actions,#quest,#prompt kbd) {display:none!important}
+#director {position:fixed;right:clamp(12px,2vw,36px);top:clamp(12px,2vw,36px);width:clamp(260px,22vw,352px);color:#fcf3dd;
+ padding:15px 18px 17px;background:linear-gradient(120deg,#071c20f5,#0c1b1bea);border-block:1px solid #e4bc75;
+ box-shadow:0 8px 30px #040f1788;line-height:1.4}
+#overlay[hidden]+#director {display:none}
+.tourHeading {display:flex;justify-content:space-between;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mint)}
+.tourTrack {height:2px;margin:9px 0 12px;background:#a8e4d82e}
+.tourTrack i {display:block;height:100%;background:var(--mint)}
+#director strong {font:600 clamp(17px,1.4vw,22px) var(--serif);color:#ffe0a2}
+#goal {font-size:13px;margin:4px 0 13px;min-height:2.8em}
+#director nav {display:flex;gap:7px}
+#director button {flex:1;cursor:pointer;border:1px solid #e2c0807a;background:#1a302f;color:#ffebbc;font:600 13px Inter,sans-serif;padding:9px 5px;clip-path:none}
+#director #keep {margin-top:9px;width:100%;color:var(--mint)}
+#director button:hover,#director button:focus-visible {background:#305250;border-color:#ffde8e}
+@media (max-width:950px),(max-height:550px){
+ #director {width:221px;padding:8px 11px;top:7px;right:7px}
+ #director strong {font-size:14px}
+ #director button {padding:7px 4px;font-size:12px}
+ .tourTrack {margin:5px 0}
+ #goal {font-size:11px;margin:2px 0 6px}
+ .watching #compass {display:none}
+}
+@media (max-width:550px){
+ .watching :is(#radar,#provisions) {display:none}
+ #director {width:calc(100% - 24px);right:12px}
+ #director nav {margin-top:6px}
+ #goal {min-height:0}
+ .watching #target,.watching #reveal {top:30%}
+}

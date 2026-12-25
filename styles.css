@@ -48,3 +48,4 @@
  #artBook .techniques .move{flex:auto}
 }
 @media(max-width:380px){#bar{scale:.71}}
+#bar>button.queued,#bar #styleMeter button.queued{outline:2px solid var(--style);outline-offset:2px;box-shadow:0 0 13px color-mix(in srgb,var(--style) 55%,transparent)}

@@ -2,6 +2,7 @@ import {audioEnabled,toggleAudio} from './foley.js'
 import {checkpoints} from './frontier.js'
 
 const glyphs={
+ autoplay:'M20 8a9 9 0 1 0 1 6M20 3v5h-5M10 8l6 4-6 4z',
  play:'M4 3l4 1 11 12-3 3L4 7zM14 20l6-6m-2 4 4 4M3 21l5-5m-4-2 6 6m-3-4 3-3m4-6 3-3 4-1-1 4-4 4',
  slots:'M3 6l9-4 9 4-9 4zM3 11l9 4 9-4M3 16l9 5 9-5',
  guide:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2zM12 6v15M5 9l4 1M5 13l4 1M15 10l4-1M15 14l4-1',
@@ -88,8 +89,8 @@ const topics=[
  ['Style / talents','B / K'],['Ultimate','Z'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or right-click'],['Parry / dodge','X / F'],['Eat a meal','Q']
  ],'Press B to cycle styles. Train in K → Fighting styles. Hits and counters charge Z separately for each style. With Arcane, follow Arc Bolt with Fireburst for 50% extra damage, or shatter ice with fire for double damage. Land three hits to empower Stormcall. Parry just before impact.'],
  ['Camp & mounts',[
- ['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Pet / feed Cinder','P / N'],['Dragon fire / ride','L / Y']
- ],'Explore, share meals and fight to raise Cinder. At 30 bond Cinder assists in combat. At 100 you can fly together. Gather blue mushrooms and feed the Mosshorn two herbs. Fish by the skiff east of camp. Cook at the campfire or save fish for the Tideback. Cut cypresses and bring three logs south to build your first home.'],
+ ['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Pet / feed dragon','P / N'],['Breath / ride','L / Y']
+ ],'Explore, share meals and fight to raise your dragon. At 30 bond it assists in combat. At 100 you can fly together. Gather blue mushrooms and feed the Mosshorn two herbs. Fish by the skiff east of camp. Cook at the campfire or save fish for the Tideback. Cut cypresses and bring three logs south to build your first home.'],
  ['Parkour',[
  ['Vault a low obstacle','Sprint straight at it'],['Wall run','Sprint alongside a wall'],['Kick off the wall','Space'],['Catch a ledge','Sprint or jump toward it'],['Hang','Release direction on catch'],['Pull up','Keep moving in or tap Space'],['Drop','C or move away']
  ],'Look south from the Lantern Mire starting point. Sprint straight over the stone marked with a glowing arrow and keep going. The ape will run along the wall, catch the far ledge and pull up.']

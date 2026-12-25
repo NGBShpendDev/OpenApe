@@ -1,3 +1,4 @@
+import {elements,elementOf} from './dragon-elements.js'
 import {audioEnabled,toggleAudio,sound} from './foley.js'
 import {dialog,guideContent,bindGuide,icon,settings,preferences,saveKey,returnPoint} from './ui.js'
 import {beginTour} from './loading.js'
@@ -14,9 +15,28 @@ for(const b of home.children){
  b.insertAdjacentHTML('afterbegin',icon(b.id))
  b.insertAdjacentHTML('beforeend',icon('arrow'))
 }
+const chooser=document.createElement('section')
+chooser.id='dragonChoice'
+chooser.setAttribute('aria-label','Dragon companion')
+$('titleScreen').append(chooser)
+let element
+function choose(id){
+ element=id
+ const picked=elementOf({element})
+ for(const button of chooser.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.element===element))
+ chooser.querySelector('output').textContent=picked.name+'  ·  '+picked.attack
+}
 function select(n){
  slot=n
  const save=read(slot)
+ const current=elementOf(save?.dragon)
+ const choices=Object.values(elements)
+ if(current.id==='cinder')choices.unshift({...current,type:'Marsh'})
+ chooser.innerHTML='<h2>Choose your dragon</h2><div>'+choices.map(d=>
+   `<button data-element="${d.id}" style="--aura:${d.tint};--mist:${d.shade}"><img alt="" src="${d.portrait}"><span>${d.type}</span></button>`
+ ).join('')+'</div><output aria-live="polite"></output>'
+ for(const b of chooser.querySelectorAll('button'))b.onclick=()=>{choose(b.dataset.element);sound('take')}
+ choose(current.id)
  $('play').querySelector('span').innerHTML=save?'Continue<small>'+returnPoint(save)+' · Slot 0'+slot+'</small>':'Begin Journey'+(slot===1?'':'<small>Slot 0'+slot+'</small>')
  $('slots').title='Active slot 0'+slot
 }
@@ -69,16 +89,18 @@ async function stage(label,percent){
  // Let the browser paint each milestone before the next CPU-heavy step.
  await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
 }
-$('play').onclick=async()=>{
+$('play').onclick=()=>enter(false)
+$('autoplay').onclick=()=>enter(true)
+async function enter(autoplay){
  if(home.hidden)return
- const save=read(slot)
+ const save=!autoplay&&read(slot)
  sound('take')
- home.hidden=true
+ home.hidden=chooser.hidden=true
  $('titleScreen').querySelector('footer').hidden=true
  $('titleScreen').querySelector('.titleContent').hidden=true
  const tour=beginTour()
  $('arrival').textContent=save?returnPoint(save):'Lantern Mire'
- try{localStorage.setItem('openape.slot',String(slot))}catch{}
+ if(!autoplay)try{localStorage.setItem('openape.slot',String(slot))}catch{}
  if(preferences.low&&!new URL(location.href).searchParams.has('low')){
    const url=new URL(location.href)
    url.searchParams.set('low','1')
@@ -90,7 +112,7 @@ $('play').onclick=async()=>{
    await start(slot,async (label,percent)=>{
      await stage(label,percent)
      if(percent===100)await tour.finish()
-   })
+   },autoplay,element)
    $('overlay').hidden=false
    $('titleScreen').classList.add('depart')
    setTimeout(()=>{

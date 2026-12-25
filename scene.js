@@ -22,14 +22,26 @@ export function fit(mesh,h,yaw=0){
   if(mesh.animations.length){
     const mix=new T.AnimationMixer(mesh),actions={}
     for(const clip of mesh.animations)actions[clip.name]=mix.clipAction(clip)
-    let current
+    // Interruptible transitions start at the current normalized weights,
+    // even when a hit arrives halfway through a walk-to-attack blend.
+    let current,age=0,duration=0
+    const playing=new Map()
     root.animate=(name,dt,rate=1)=>{
       const act=actions[name]||actions.idle
       if(act!==current){
-        current?.fadeOut(.18)
-        act.reset().fadeIn(.18).play()
+        for(const prev of playing.keys())playing.set(prev,prev.weight)
+        const from=playing.get(act)??0
+        act.reset().setEffectiveWeight(from).play()
+        playing.set(act,from)
         if(['death','attack','special'].includes(name)){act.loop=T.LoopOnce;act.clampWhenFinished=true}
-        current=act
+        duration=!current?0:name==='hit'?.038:name==='death'?.085:current===actions.hit?.12:.18
+        age=0;current=act
+      }
+      age+=dt
+      const u=duration?T.MathUtils.smoothstep(age,0,duration):1
+      for(const [clip,start] of playing){
+        if(u===1&&clip!==act){clip.stop();playing.delete(clip)}
+        else clip.setEffectiveWeight(T.MathUtils.lerp(start,clip===act?1:0,u))
       }
       act.timeScale=rate;mix.update(dt)
     }

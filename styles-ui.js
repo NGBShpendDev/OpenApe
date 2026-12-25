@@ -54,7 +54,7 @@ export function disciplinePage(panel,save,book,fighting,magic){
       <div class="ab-pages">
         <div class="ab-info"><h3>${s.title}</h3><span>${rank===6?'Max rank':xp+' / '+next+' XP'}</span>
         <div class="ab-line"><div style="width:${rank===6?100:100*xp/next}%"></div></div>
-        <small>${learned} / 6 talents</small><small>${points} point${points===1?'':'s'} available</small></div>
+        <small>${learned} / 6 talents${id!=='magic'&&learned>1?' · +'+book.trainingBonus(id)+'% training':''}</small><small>${points} point${points===1?'':'s'} available</small></div>
         <div class="ab-sky"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           ${paths.map((from,i)=>from.map(j=>{
             const [x,y]=slots[j],[u,v]=slots[i],mid=(y+v)/2
@@ -71,7 +71,7 @@ export function disciplinePage(panel,save,book,fighting,magic){
         <div class="sequence"><b>${s.chain}</b><p>${s.hint}</p></div>
         ${s.moves.map((m,i)=>`<div class="move"><kbd>${m.ultimate?'Z':i+1}</kbd><div><b>${m.name}</b>
         <p>${m.description||notes[i]}</p></div></div>`).join('')}
-        <small>${id==='magic'?'Defeat enemies for Magic XP.':'Land hits to earn style XP.'} Fill Z with hits and counters.</small>
+        <small>${id==='magic'?'Defeat enemies for Magic XP.':'Earn XP on hit. Each talent after the first adds 10% base damage and 4% ultimate damage.'} Combos and counters fill Z faster.</small>
       </aside>
     </div>`
  }
@@ -100,7 +100,7 @@ export function createStyleHud(save,book,fighting,handle){
  cycle.onclick=()=>{cycle.blur();handle('KeyB')}
  ultimate.onclick=()=>{ultimate.blur();handle('KeyZ')}
  let current=''
- function update(){
+ function update(spellQueue){
    const id=save.style,s=styles[id],z=s.moves[5]
    if(current!==id){
      current=id
@@ -120,8 +120,10 @@ export function createStyleHud(save,book,fighting,handle){
    ultimate.style.setProperty('--charge',value)
    ultimate.classList.toggle('primed',fighting.charge===100)
    ultimate.querySelector('small').textContent=fighting.charge===100?'Ready':value
+   const queued=spellQueue??fighting.queuedKey
+   for(let i=0;i<6;i++)(i===5?ultimate:bar.children[i]).classList.toggle('queued',i===queued)
    const a=fighting.action
-   hint.textContent=a?.m.ultimate?'':fighting.hint()||a?.m.name||''
+   hint.textContent=queued!=null?'Next · '+s.moves[queued].name:a?.m.ultimate?'':fighting.hint()||a?.m.name||''
  }
  return {update}
 }

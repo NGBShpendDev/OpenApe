@@ -52,6 +52,12 @@ export function createSkills(save, onChange) {
   const has = (key, i=4) => data[key].learned.includes(i)
   const points = k => Math.min(6,level(k)-1) - data[k].learned.length
   const available = (k,i) => !parents[i].length || parents[i].some(j => has(k,j))
+  function learn(k,i){
+    if(!parents[i]||points(k)<=0||has(k,i)||!available(k,i))return false
+    data[k].learned.push(i)
+    onChange()
+    return true
+  }
   function blessing(k){
     const {complete=0,ending}=save.story || {}
     let extra=0
@@ -96,11 +102,7 @@ export function createSkills(save, onChange) {
         (bonuses[i]?'+'+Math.round(100*bonuses[i])+'% spell damage. ':i===4?arts.magic[2]+' ':'')+desc]),
       progress:()=>[data.magic.xp,threshold(level('magic')+1)],
       available:i=>available('magic',i),
-      train:i=>{
-        if(points('magic')>0&&!has('magic',i)&&available('magic',i)){
-          data.magic.learned.push(i);onChange()
-        }
-      }
+      train:i=>learn('magic',i)
     })
   }
   function draw() {
@@ -170,13 +172,10 @@ export function createSkills(save, onChange) {
       selected = parents.findIndex((_,i)=>!has(key,i)&&available(key,i))
       if (selected<0) selected=5
     } else if (knot!=null) selected = Number(knot)
-    else if (btn.hasAttribute('data-learn') && points(key)>0 && !has(key,selected) && available(key,selected)) {
-      data[key].learned.push(selected)
-      onChange()
-    }
+    else if (btn.hasAttribute('data-learn')) learn(key,selected)
     draw()
     panel.querySelector(art ? '[data-art="'+art+'"]' : '[data-knot="'+selected+'"]').focus({preventScroll:true})
   })
   panel.addEventListener('cancel', e=>{e.preventDefault(); close()})
-  return {bindStyles,award,level,power,speed,has,points,toggle,close,get open(){return panel.open}}
+  return {bindStyles,award,level,power,speed,has,points,learn,toggle,close,get open(){return panel.open}}
 }

@@ -12,3 +12,25 @@
 .cinder button:disabled{opacity:.48}
 .cinder button:hover:enabled{background:#435548}
 @media(max-width:530px){.cinder img{display:none}}
+
+#dragonChoice{position:absolute;width:min(43vw,65vh,706px);bottom:15%;right:5.2%;text-align:center;color:#fff0c9;isolation:isolate;text-shadow:0 2px 8px #000}
+#dragonChoice:before{content:'';position:absolute;inset:-22% -10%;z-index:-1;background:radial-gradient(ellipse,#020c14dd 24%,transparent 71%)}
+#dragonChoice h2{margin:0 0 13px;display:flex;align-items:center;gap:14px;font:600 clamp(12px,1.2vw,21px) var(--serif);letter-spacing:.16em;text-transform:uppercase}
+#dragonChoice h2:before,#dragonChoice h2:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#fcdc9b)}
+#dragonChoice h2:after{transform:rotate(180deg)}
+#dragonChoice>div{display:flex;gap:clamp(5px,.8vw,15px)}
+#dragonChoice button{position:relative;flex:1;padding:0;min-width:0;aspect-ratio:.89;clip-path:var(--cut);background:#e1c89599;isolation:isolate;transition:transform .18s}
+#dragonChoice button:before{content:'';position:absolute;inset:1px;clip-path:var(--cut);background:radial-gradient(ellipse at 54% 47%,var(--mist),#0b1b24 80%);z-index:-1}
+#dragonChoice button[aria-pressed=true]{background:#ffdf9b;transform:translateY(-5px)}
+#dragonChoice button[aria-pressed=true]:before{inset:3px;background:radial-gradient(ellipse at 57% 38%,var(--aura),var(--mist) 42%,#0a1920 79%)}
+#dragonChoice button:is(:hover,:focus-visible){background:#fff7d8;filter:brightness(1.25)}
+#dragonChoice button img{position:absolute;inset:3px;width:calc(100% - 6px);height:83%;object-fit:cover;clip-path:var(--cut);mask-image:linear-gradient(black 69%,transparent)}
+#dragonChoice span{position:absolute;inset:auto 0 7%;font:600 clamp(13px,1.4vw,25px) var(--serif);color:#fff1d2}
+#dragonChoice button[aria-pressed=true] span:before{content:'◆';font-size:.7em;margin-right:.5em;color:var(--aura)}
+#dragonChoice output{display:block;margin-top:7px;font:600 clamp(11px,1vw,16px) Inter,sans-serif;letter-spacing:.055em}
+@media(max-aspect-ratio: 1/1){
+ #dragonChoice{inset:2.5% auto auto 50%;transform:translateX(-50%);width:min(87vw,42vh)}
+ #dragonChoice h2{margin-bottom:9px;font-size:11px}
+ #dragonChoice button{aspect-ratio:1.18}
+ #dragonChoice span{font-size:12px}
+}

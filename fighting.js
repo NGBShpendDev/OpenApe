@@ -1,14 +1,30 @@
 import {Vector3,MathUtils} from 'three'
 import {schools,styles} from './styles.js'
+import {strikeProfile,techniqueProfile} from './reactions.js'
 import {techniqueSound} from './foley.js'
 const {max,min,hypot,round}=Math
 const gap=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const vec=()=>new Vector3()
 
+// Start the next windup during follow-through after a confirmed contact.
+// Spinning moves must finish their turn, and a miss pays full recovery.
+export function linkTime(a,assumeHit=false){
+ const {m}=a
+ if(m.ultimate||!a.landed&&!assumeHit)return m.duration
+ const hold={cut:.105,thrust:.105,spin:.19,smash:.17,cross:.125,wave:.103,
+   fork:.14,hail:.115,flame:.165,fault:.17,bash:.1,guard:.12,toll:.16,
+   return:.115,rise:.1,glide:.1,dive:.21,gale:.16,wing:.13}[m.form]??.16
+ const end=a.beats.at(-1)+hold
+ if(['wing','gale','spin'].includes(m.form)||m.form==='cut'&&a.chain===2)
+   return max(end,m.duration*.88)
+ return min(m.duration,end)
+}
+const queueWindow=.26
+
 // Each action commits a direction on entry. Travel is fed to the regular
 // collision solver. Damage samples the resulting position on the contact frame.
 export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hit,fail,
-  target,blocked,strike,read,spend,restore,launch,impact,notify,persist,resetCast}){
+  target,blocked,strike,read,spend,restore,launch,notify,persist,resetCast}){
  const charge={},ready={}
  for(const id of schools){charge[id]=0;ready[id]=Array(5).fill(0)}
  let action=null,pending=null,now=0,chain=0,until=0,guard=0,answer=0
@@ -30,15 +46,20 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
  function cycle(step=1){
    equip(schools[(schools.indexOf(save.style)+step+schools.length)%schools.length])
  }
- function credit(id,bonus=false){
+ function credit(id,bonus=false,slot){
+   if(action?.m.ultimate&&action.id===id)return
    const before=charge[id]
-   charge[id]=min(100,before+(bonus?34:20))
+   // Reward a completed combo or a timed defense. Free, repeatable attacks
+   // contribute less than committed moves. Multi-hit moves pay out once.
+   const gain=bonus?(id==='warden'?24:28):slot===0?(id==='magic'?16:12):20
+   charge[id]=min(100,before+gain)
    if(book.earn(id,bonus?24:15))notify(styles[id].name+' talent available   ·   K')
    if(before<100&&charge[id]===100&&id===save.style)hit(p,'Z · '+styles[id].moves[5].name,'#ffe7aa',2.52)
  }
  function parried(){
    if(save.style==='warden'){
      answer=now+3;guard=0;ready.warden[2]=0
+     if(action?.m.form==='guard')action.landed=true
      credit('warden',true)
    }
  }
@@ -48,7 +69,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    e.rush=null
    visual.reflect(e);techniqueSound('warden','block')
    hit(p,'Guarded · 3 Riposte','#a5ffdc',2.2)
-   if(has(2))strike(e,35,'Rebuke',styles.warden.color)
+   if(has(2))strike(e,35,'Rebuke',styles.warden.color,strikeProfile('reversal'))
    return true
  }
  function press(i,manual=true){
@@ -57,9 +78,11 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    const state=read(),m=book.moveFor(id,i)
    if(state.busy)return
    if(state.ride)return fail('Dismount with R to use this technique')
-   const wait=max((ready[id][i]||0)-now,action?action.m.duration-action.age:0,state.recovery)
+   const recovery=max((ready[id][i]||0)-now,state.recovery)
+   const wait=max(recovery,action?linkTime(action)-action.age:0)
    if(wait>0){
-     if(manual&&wait<.2)pending={i,end:now+.27}
+     const earliest=max(recovery,action?linkTime(action,true)-action.age:0)
+     if(manual&&earliest<=queueWindow)pending={i,end:now+queueWindow+.06}
      return
    }
    pending=null
@@ -77,11 +100,14 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    if(dir.lengthSq()<.001)dir.copy(aim)
    dir.normalize()
    const center=remote?e.pos.clone():p.clone()
-   const travel=m.travel?min(m.travel,max(0,d-1.9)):0
+   // Small footwork closes the last step of a melee attack on a retreating
+   // target. Both this and full lunges pass through the traversal solver.
+   const step=e&&['cut','bash','smash','cross'].includes(m.form)&&d<m.reach+.65
+   const travel=m.travel?min(m.travel,max(0,d-1.9)):step?min(.72,max(0,d-m.reach+.5)):0
    const primed=answer>now&&['return','heal'].includes(m.form)
    const airborne=state.air
    const a=action={id,i,m,age:0,beat:0,dir,center,e,remote,travel,offset:0,
-     primed,airborne,chain,landed:false,beats:m.beats||[m.contact]}
+     primed,airborne,chain,landed:false,beats:m.form==='comet'&&has(5)?[m.contact,m.contact+.26]:m.beats||[m.contact]}
    if(m.ultimate)charge[id]=0
    else ready[id][i]=now+m.cd
    spend(style.resource,m.cost)
@@ -96,10 +122,6 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    }
    visual.begin(a)
    techniqueSound(id,m.ultimate?'rise':'swing',i)
- }
- function interrupt(e,seconds){
-   if(e.boss||e.seal)return
-   combat.cancel(e);e.rush=null;e.stunned=now+seconds;e.cd=.45
  }
  function freeze(e,seconds){
    const duration=e.seal||e.boss?min(1.6,seconds):seconds
@@ -138,11 +160,11 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
      if(facing&&forward<.16*hypot(dx,dz))continue
      let power=m.power,label=''
      if(third||harvest){power*=2;label=third?'Flourish':'Reap'}
-     if(f==='smash'||f==='toll'||f==='fault')interrupt(other,1)
-     if(f==='wheel'&&last&&has(5)){power*=2;interrupt(other,1)}
+     const crush=f==='wheel'&&last&&has(5)
+     if(crush)power*=2
      if(f==='wave')other.soaked=now+(has(1)?8:5)
      if(f==='hail'&&(other.soaked>now||has(3)))freeze(other,other.soaked>now?3:1.5)
-     if(f==='fork'&&wet){label='Conduct';reacted=true}
+     if(f==='fork'&&wet){if(other===e)power*=1.5;label='Conduct';reacted=true}
      if(f==='flame'&&(other.soaked>now||other.frozen>now)){
        const ice=other.frozen>now
        if(ice)spellFx.ice(other,.72,true)
@@ -159,18 +181,18 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
      if(dive){power*=1+.4*a.chain;label='Dive ×'+a.chain}
      if(f==='orrery')other.charged=now+(has(0)?5:3)
      if(f==='comet'&&beat===1)power=90
-     if(strike(other,round(power),label,styles[id].color)){
+     const profile=techniqueProfile(a,!!label)
+     profile.crush=crush
+     if(strike(other,round(power),label,styles[id].color,profile)){
        victims.push(other);landed=true
      }
    }
-   if(f==='comet'&&beat===0&&has(5))a.beats=[m.contact,m.contact+.26]
    visual.contact(a,at,radius,victims,reacted)
    if(landed||!m.power||m.ultimate)techniqueSound(id,m.ultimate?'crash':'hit',i)
    if(!landed)return
-   impact(m.ultimate&&last?.095:reacted||harvest||third||dive||primed?.059:.027)
    if(a.landed)return
    a.landed=true
-   if(!m.ultimate)credit(id,reacted||harvest||third||dive||primed)
+   if(!m.ultimate)credit(id,reacted||harvest||third||dive||primed,i)
    if(id==='staff'){
      if(f==='cut'){chain=third?0:a.chain+1;until=now+2}
      if(f==='smash'&&has(4)){chain=2;until=now+2}
@@ -206,8 +228,9 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    const a=action
    const u=MathUtils.smoothstep(a.age,0,a.m.contact)
    const total=a.travel*u
-   a.stride=(total-a.offset)/dt
+   a.stride=(total-a.offset)/max(dt,.00001)
    a.offset=total
+   a.freedom=a.m.ultimate?0:MathUtils.smoothstep(a.age,a.beats.at(-1)+.035,a.m.duration)
  }
  function resolve(dt){
    const a=action
@@ -232,8 +255,9 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    return ''
  }
  return {cycle,equip,advance,resolve,press,reset,parried,block,credit,cancel,hint,
-   clearBuffer(){pending=null},hurt(){chain=answer=0},
-   get action(){return action},get pending(){return !!pending},
+   clearBuffer(){pending=null},hurt(){chain=answer=0;pending=null},
+   get action(){return action},get queuedKey(){return pending?.i},get pending(){return !!pending},
+   get protected(){return !!action?.m.ultimate&&action.age<=action.beats.at(-1)+.1},
    get guarded(){return guard>now},get charge(){return charge[save.style]},
    cooldown:i=>max(0,ready[save.style][i]-now)}
 }

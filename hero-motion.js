@@ -52,7 +52,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
   let stow=0,returnStaff=0
   let phase=0,speed=0,ride=0,air=0,turn=0,drive=0,ready=0
   let mx=0,mz=1,wasFlying=false,lead=1,landing=1,impact=0,lastVertical=0
-  let reach=0,stroke=0
+  let reach=0,stroke=0,defense=0
   const axis=new Vector3(), pivot=new Vector3()
   let lastCast=0, lastBolt=-10, arc=0, previousSpell, interrupted
 
@@ -78,7 +78,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     const act=fightingPose(state,dt)
     const move=state.parkour,pk=traversalPose(move,t)
     const free=1-(pk?.fold||0)
-    returnStaff=pk||state.petting ? .15 : max(0,returnStaff-dt)
+    returnStaff=pk||state.petting||state.dragonFlight?.air>.1 ? .15 : max(0,returnStaff-dt)
     stow=damp(stow,returnStaff>0&&!state.cast?1:0,pk||state.cast?35:17,dt)
     const {vertical=0,clearance=0,cast=0,dodge=0,hit=0,parry=0,work=0}=state
     const running=min(9,state.speed||0),flying=!!state.airborne&&!state.ride
@@ -117,7 +117,8 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     lastCast=cast
     const {wind,strike,follow,lift,sweep,pull,slam,combo}=spell
     const ward=state.guarded?.74:0
-    const guard=max(pulse(1-parry,0,.15,.58,1),state.technique?0:ward)
+    defense=damp(defense,state.technique?0:ward,22,dt)
+    const guard=max(pulse(1-parry,0,.15,.58,1),defense)
     const flinch=pulse(1-hit,0,.16,.18,.94)
     const evade=state.ride ? 0 : pulse(1-dodge,0,.24,.76,1)
     const dx=sin(state.dodgeYaw||0),dz=cos(state.dodgeYaw||0)
@@ -154,7 +155,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     const swing=gait*cos(stride+.36)
     const bank=turn*moving
     const push=drive*(1-air)*(1-ride)
-    const lean=act.lean+.045+(pk?.lean||0)+.32*gait*mz+.18*push+.13*ride+.39*tuck+.48*cushion+
+    const lean=(state.dragonFlight?.air||0)*.18+(state.dragonFlight?.dive||0)*.16+act.lean+.045+(pk?.lean||0)+.32*gait*mz+.18*push+.13*ride+.39*tuck+.48*cushion+
       1.25*evade+.1*ready+.15*strike+.17*slam-.15*lift-.22*flinch+.29*stroke+.016*breath
     const twist=act.twist+(pk?.twist||0)+.22*swing*mz+.17*lead*tuck+.14*wind+.42*strike-.26*pull+.39*sweep-.32*guard+
       .19*evade+.25*flinch+.15*stroke+.06*shift+.54*combo
@@ -177,8 +178,8 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     axis.set(dz,0,-dx)
     pivot.set(0,.83,.32*evade)
     body.quaternion.setFromAxisAngle(axis,angle)
-    if(act.turn)body.quaternion.setFromAxisAngle(axis.set(0,1,0),act.turn)
-    if(act.flip)body.quaternion.setFromAxisAngle(axis.set(1,0,0),act.flip)
+    if(act.turn)body.quaternion.multiply(inverse.setFromAxisAngle(axis.set(0,1,0),act.turn))
+    if(act.flip)body.quaternion.multiply(inverse.setFromAxisAngle(axis.set(1,0,0),act.flip))
     body.position.copy(pivot).applyQuaternion(body.quaternion).negate().add(pivot)
     body.position.y+=-1.008*ride+evade*(-.018+.13*sin(angle)*dz+.11*max(0,dx*sin(angle)))-.16*brace-.065*exit
 

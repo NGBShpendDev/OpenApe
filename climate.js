@@ -105,7 +105,7 @@ export function climate(scene,sun,dir,skyTex,low){
    }
    function add(a,b,f){a.r+=b.r*f;a.g+=b.g*f;a.b+=b.b*f}
    function blend(k){return profiles.reduce((sum,profile,j)=>sum+profile[k]*f[j],0)}
-   scene.fog.density=blend(1);sun.intensity=blend(3);hemi.intensity=blend(6)
+   scene.fog.density=blend(1)*(1-.46*T.MathUtils.smoothstep(scene.userData.flightHeight||0,4,56));sun.intensity=blend(3);hemi.intensity=blend(6)
    if(inside>=0){
      scene.fog.color.setHex(vaults[inside].shade)
      scene.fog.density=.026

@@ -74,8 +74,8 @@ test('Five disciplines, trees, chains, counters, charge and finishers',{
    assert.match(st.hint,/Thresh/)
    await shot('staff')
    st=await step(720,3)
-   assert.equal(st.harm,31+22*2+92)
-   assert.equal(st.charge,94)
+   assert.equal(st.harm,35+22*2+92)
+   assert.equal(st.charge,20+12+12+28)
    assert.equal(st.xp,69)
    await page.keyboard.press('k')
    await page.click('[data-styles]')
@@ -102,7 +102,7 @@ test('Five disciplines, trees, chains, counters, charge and finishers',{
    assert.ok((await step(540,1)).wet)
    assert.ok((await step(760,3)).frozen)
    st=await step(820,4)
-   assert.equal(st.harm,21+36+114)
+   assert.equal(st.harm,21+36+122)
    assert.ok(!st.wet&&!st.frozen)
    await prepare('warden',4)
    await step(440,2)
@@ -116,17 +116,17 @@ test('Five disciplines, trees, chains, counters, charge and finishers',{
    for(const k of [2,1,3])assert.ok((await step(500,k)).falling)
    st=await step(940,4)
    assert.equal(st.falling,false)
-   assert.equal(st.harm,31+36+39+119)
+   assert.equal(st.harm,31+36+39+110)
    // Cover the secondary attacks and verify that multi-hit attacks grant
    // one charge per input. Grip was learned earlier in this profile.
    for(const [id,k,expected] of [
-     ['staff',4,68],['staff',5,86],['elements',2,44],['elements',5,68],
-     ['warden',1,25],['warden',5,56],['sky',5,70]
+     ['staff',4,68],['staff',5,94],['elements',2,44],['elements',5,68],
+     ['warden',1,25],['warden',5,56],['sky',5,56]
    ]){
      await prepare(id,3)
      const result=await step(950,k)
      assert.equal(result.harm,expected,id+' '+k)
-     assert.equal(result.charge,20)
+     assert.equal(result.charge,k===1?12:20)
    }
    for(const [id,d] of [['magic',14],['staff',3],['elements',11],['warden',4],['sky',6]]){
      await prepare(id,d)

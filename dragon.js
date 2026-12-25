@@ -1,3 +1,6 @@
+import {elementOf} from './dragon-elements.js'
+import {dragonBreath} from './dragon-fx.js'
+import {dragonMotion} from './dragon-motion.js'
 import * as T from 'three'
 import {glow} from './scene.js'
 import {sound} from './foley.js'
@@ -21,55 +24,30 @@ export function drake(model){
      if(o.material.map)o.material.map.anisotropy=4
    }
  })
- let flap=0,stride=0,lift=0,pace=0
- function pose(dt,t,speed,air,bank,nuzzle,fire,young){
-   lift=damp(lift,air,6,dt)
-   pace=damp(pace,min(1,speed*.45),9,dt)
-   flap+=dt*(5.4+young*4.2)
-   stride+=dt*min(16,speed*3.1)
-   const walk=pace*(1-lift),breath=sin(2.6*t),beat=sin(flap),wag=1+2*nuzzle
-   model.position.y=lift*(.104*cos(flap)+.12)+.036*walk*(1-cos(2*stride))
-   model.rotation.z=lift*bank
-   b.Withers.rotation.x=.022*breath-.09*lift
-   b.Neck.rotation.x=.047*sin(t*2.1)-.24*lift-.22*nuzzle
-   b.Nape.rotation.z=.095*sin(1.8*t)*(1-fire)+.23*nuzzle
-   b.Skull.rotation.set(.18*lift+.04*breath+.22*nuzzle+.07*fire,.062*sin(1.9*t)+.23*nuzzle,.11*sin(1.05*t)*(1-fire))
-   b.Mandible.rotation.x=-.55*fire-.13*nuzzle*(1+sin(14*t))
-   const blink=.22+.78*smoothstep(Math.abs((t+1.7)%4.3-2),0,.1)
-   for(let i=0;i<7;i++){
-     const q=b['Tail'+i]
-     q.rotation.z=wag*.091*sin(2.24*t-i*.56)+bank*.17
-     q.rotation.x=-.017-.016*sin(2*t-i*.6)+lift*.026*cos(flap*.5-i*.4)
-   }
-   for(const s of [1,-1]){
-     b['Lid'+s].scale.z=blink
-     const side=s>0?'L':'R',wing=b['Wing'+side]
-     wing.scale.set(lerp(.46,1,lift),lerp(.71,1,lift),1)
-     wing.rotation.set(0,-s*lerp(.075+.025*breath,.01+.39*beat,lift),-s*.29*(1-lift))
-     b['Carpus'+side].rotation.y=-s*lerp(.16,.13*sin(flap-.68),lift)
-     b['Fan'+side].rotation.y=s*lerp(.69,.14*cos(flap),lift)
-     for(const front of [true,false]){
-       const leg=(front?'Fore':'Hind')+side
-       const step=s*(front?1:-1),swing=step*sin(stride)*walk,flex=max(0,step*cos(stride))*walk
-       b[leg].rotation.x=.38*swing+(front?-.58:-.31)*lift
-       b[leg+'Shin'].rotation.x=(front?1:-1)*(.46*flex+.46*lift)
-       b[leg+'Paw'].rotation.x=-.3*swing-.72*lift
-     }
-   }
+ const sample=dragonMotion()
+ model.rotation.order='YXZ'
+ function pose(...args){
+   const frame=sample(...args)
+   model.position.y=frame.bob
+   model.rotation.x=frame.pitch
+   model.rotation.z=-frame.bank
+   for(const name in frame.angles)b[name]?.rotation.fromArray(frame.angles[name])
+   for(const name in frame.scale)b[name]?.scale.fromArray(frame.scale[name])
+   return frame
  }
  return {root,pose,b}
 }
 
 // A jagged equator separates the two shell halves. Each sector breaks free.
-function emberEgg(model){
+function emberEgg(model,element){
  const group=new T.Group(),bits=[]
  let scales
- model.traverse(o=>{if(o.material?.name==='Petrol scales')scales=o.material})
- const shell=new T.MeshStandardMaterial({color:0x545057,metalness:0,roughness:.83,side:T.DoubleSide,
+ model.traverse(o=>{if(['Petrol scales','Drake skin'].includes(o.material?.name))scales=o.material})
+ const shell=new T.MeshStandardMaterial({color:element.shade,metalness:0,roughness:.83,side:T.DoubleSide,
    map:scales?.map,normalMap:scales?.normalMap})
- const light=glow(0xffb74c,1.5,.6)
+ const light=glow(element.tint,1.5,.6)
  group.add(light)
- const core=new T.Mesh(new T.SphereGeometry(.285,48,32),new T.MeshBasicMaterial({color:0xffc455}))
+ const core=new T.Mesh(new T.SphereGeometry(.285,48,32),new T.MeshBasicMaterial({color:element.core}))
  const pos=core.geometry.attributes.position
  for(let i=0;i<pos.count;i++){
    const taper=1-.144*pos.getY(i)/.285
@@ -110,61 +88,59 @@ function emberEgg(model){
  }}
 }
 
-export function createDragon({model,scene,p,save,hud,fx,persist,floor,aim,blocked,damage,reduced}){
+export function createDragon({model,breath,scene,p,save,hud,fx,persist,floor,aim,blocked,damage,reduced}){
  const state=save.dragon=dragonState(save.dragon)
+ const element=elementOf(state),{name,tint,core}=element
  const {root,pose,b}=drake(model),goal=vector(),origin=vector(),end=vector(),landing=vector()
  scene.add(root)
  let intro=!state.hatched,age=0,time=0,egg,caption,ready=0,meal=0,affection=0,pet=0
  let shot=null,assist=null,delay=0,reset=true,mounted=false,facing=0,walking=0
- const fire=Array.from({length:15},(_,i)=>{
-   const o=glow(i%3===0?0xffdc65:0xff5512,1)
-   o.visible=false;scene.add(o);return o
- })
+ const stream=dragonBreath(scene,breath,element,reduced)
  if(intro){
-   egg=emberEgg(model);scene.add(egg.group)
+   egg=emberEgg(model,element);scene.add(egg.group)
    landing.set(p.x+1.27,0,p.z-.84);landing.y=floor(landing.x,landing.z)
    egg.group.position.copy(landing);egg.group.position.y+=.405
    caption=document.createElement('div')
    caption.id='hatching'
-   caption.innerHTML='<small>The borrowed sun</small><strong>One ember escaped the king’s crown.</strong>'
+   caption.innerHTML='<small>The borrowed sun</small><strong>'+element.caption+'</strong>'
    document.getElementById('overlay').append(caption)
  }
  function hatch(){
    if(state.hatched)return
    state.hatched=true;persist()
    sound('hatch')
-   fx.emit(egg.group.position,0xffb551,.83,24)
-   caption.innerHTML='<small>Cinder &nbsp; · &nbsp; Hatchling</small><strong>It chose you.</strong>'
+   fx.emit(egg.group.position,tint,.83,24)
+   caption.innerHTML='<small>'+name+' &nbsp; · &nbsp; '+element.type+' hatchling</small><strong>It chose you.</strong>'
  }
  function skip(){
    if(!intro)return
    hatch();intro=false;egg.dispose();caption.remove()
-   hud.toast('Cinder hatched!  ·  P pet  ·  N feed  ·  L fire  ·  I pack',6800)
+   hud.toast(name+' hatched!  ·  P pet  ·  N feed  ·  L breath  ·  I pack',6800)
  }
  function earn(n){
    if(state.bond>=100||!state.hatched)return
    const from=state.bond,stage=strengthen(state,n)
    if(stage){
      if(stage==='Adult'&&save.selected==null)save.selected=3
-     hud.toast(stage==='Adult'?'Cinder is grown!   ·   Y to ride   ·   Space to fly':'Cinder fledged! Your dragon now joins your attacks.',5400)
-     fx.emit(root.position,0xffe7a0,1.7,22);sound('hatch')
+     hud.toast(stage==='Adult'?name+' is grown!   ·   Y to ride   ·   Space to fly':name+' fledged! Your dragon now joins your attacks.',5400)
+     fx.emit(root.position,core,1.7,22);sound('hatch')
    }
    if(stage||n>=1||Math.floor(from/4)!==Math.floor(state.bond/4))persist()
    return stage
  }
  function care(feed){
-   if(mounted)return hud.toast('Land and dismount to care for Cinder')
-   if(feed&&!save.meals)return hud.toast('Cook a meal for Cinder at the campfire')
-   if(time<(feed?meal:pet))return hud.toast(feed?'Cinder is still chewing':'Cinder wants to play again soon')
+   if(mounted)return hud.toast('Land and dismount to care for '+name)
+   if(feed&&!save.meals)return hud.toast('Cook a meal for '+name+' at the campfire')
+   if(time<(feed?meal:pet))return hud.toast(feed?name+' is still chewing':name+' wants to play again soon')
    if(feed){meal=time+6;save.meals--}else pet=time+12
    affection=time+2.2;sound('chirp')
-   if(!earn(feed?22:8))hud.toast((feed?'Shared a meal':'Cinder leans into your hand')+'  ·  Bond '+Math.floor(state.bond)+' / 100')
+   if(!earn(feed?22:8))hud.toast((feed?'Shared a meal':name+' leans into your hand')+'  ·  Bond '+Math.floor(state.bond)+' / 100')
    persist()
  }
  function command(e,alt,manual=true){
    const fail=msg=>{if(manual)hud.toast(msg)}
-   if(alt>2)return fail('Descend with C to breathe fire')
-   if(ready>time)return fail('Cinder needs '+Math.ceil(ready-time)+'s to breathe again')
+   if(alt>2)return fail('Descend with C to use '+element.attack)
+   if(ready>time)return fail(name+' needs '+Math.ceil(ready-time)+'s to breathe again')
    if(!e||e.dead||p.distanceTo(e.pos)>30)return fail('Face a target within 30 m')
    if(blocked(e))return fail(blocked(e))
    assist=null;shot={e,start:time,hit:false};ready=time+5
@@ -175,30 +151,19 @@ export function createDragon({model,scene,p,save,hud,fx,persist,floor,aim,blocke
    if(!shot)return 0
    const {e,start}=shot,h=time-start
    if(h>.93||alt>2||!shot.hit&&(e.dead||blocked(e)||p.distanceTo(e.pos)>32)){
-     shot=null;fire.forEach(o=>o.visible=false);return 0
+     shot=null;stream.hide();return 0
    }
    if(!shot.hit){
      end.copy(e.pos);end.y+=e.h*.52
      if(h>=.54){
        shot.hit=true
-       fx.emit(end,0xff782c,1.7,15)
-       damage(e,8,1,{amount:12+Math.floor(state.bond*.22),label:'Cinder',color:'#ffbf63'})
+       fx.emit(end,tint,1.7,15)
+       damage(e,8,1,{amount:12+Math.floor(state.bond*.22),label:name,color:tint})
      }
    }
    return smoothstep(h,0,.19)*(1-smoothstep(h,.58,.89))
  }
- function flame(){
-   b.Breath.getWorldPosition(origin)
-   const h=time-shot.start
-   fire.forEach((o,i)=>{
-     const f=(i/14)*smoothstep(h,.13,.54)+(1-i/14)*smoothstep(h,.55,.92)
-     o.visible=h>.13;o.position.lerpVectors(origin,end,f)
-     o.position.y+=sin(PI*f)*(.16+.13*sin(i*17+time*19))
-     o.scale.setScalar((.45+f*1.62)*(1+.26*sin(i*41+time*27)))
-     o.material.opacity=(1-smoothstep(h,.65,.92))*.86
-   })
- }
- function tick(dt,t,ride,alt,hero,travel,turn,solids){
+ function tick(dt,t,ride,alt,hero,travel,turn,solids,flight){
    time=t;age+=dt
    if(intro){
      egg.update(age)
@@ -224,7 +189,7 @@ export function createDragon({model,scene,p,save,hud,fx,persist,floor,aim,blocke
      mounted=true;reset=true
      root.position.copy(p);root.rotation.y=hero.rotation.y
      root.scale.setScalar(1)
-     air=smoothstep(alt,0,1.15);bank=clamp(-turn/dt*.065,-.36,.36);speed=travel/dt
+     air=smoothstep(alt,0,1.15);bank=flight.bank;speed=travel/dt
    }else{
      mounted=false
      const side=lerp(1.31+1.29*size,.36+size*1.89,nuzzle)
@@ -257,24 +222,35 @@ export function createDragon({model,scene,p,save,hud,fx,persist,floor,aim,blocke
      const a=delta(root.rotation.y,facing)
      root.rotation.y+=a*(1-Math.exp(-dt*(shot?18:6)));bank=clamp(-a*.29,-.32,.32)
    }
-   pose(dt,t,speed,air,bank,nuzzle,firing,young)
-   if(mounted)b.Rider.getWorldPosition(hero.position)
-   if(shot)flame()
+   const frame=pose(dt,t,speed,air,bank,nuzzle,max(firing,flight?.fire||0),young,flight)
+   if(mounted){
+     b.Rider.getWorldPosition(hero.position)
+     hero.rotation.x=-frame.pitch;hero.rotation.z=frame.bank
+     flight.roll=frame.bank;flight.thump=frame.thump
+   }
+   if(shot)stream.draw(b.Breath.getWorldPosition(origin),end,time-shot.start)
  }
  function camera(cam,look){
    if(!intro)return 0
    const fade=reduced()?1:1-smoothstep(age,3.64,4.6)
    const d=max(1,1.33/cam.aspect)
-   origin.copy(landing);origin.x+=.21;origin.y+=.89;origin.z+=1.78*d
+   origin.copy(landing);origin.x+=.21;origin.y+=.89;origin.z+=(element.id==='cinder'?1.78:2.12)*d
    end.copy(landing);end.y+=.46+.145*smoothstep(age,1.28,1.77)
    cam.position.lerp(origin,fade);cam.lookAt(end.lerp(look,1-fade))
    caption.style.opacity=fade
    return fade
  }
  function recall(){
-   skip();reset=true;shot=assist=null;fire.forEach(o=>o.visible=false)
+   skip();reset=true;shot=assist=null;stream.hide()
  }
- return {root,tick,camera,skip,recall,care,command,earn,
+ return {root,element,breath,tick,camera,skip,recall,care,command,earn,
+   mouth(out){return b.Breath.getWorldPosition(out)},
+   tip(s,out){
+     const side=s>0?'L':'R'
+     // Future rigs may supply tip sockets. The existing rig uses the outer digit.
+     if(b['Tip'+side])return b['Tip'+side].getWorldPosition(out)
+     return b['Fan'+side].localToWorld(out.set(s*2.11,-.528,-.65))
+   },
    support(e){if(state.bond>=30&&time>=ready&&!assist){assist=e;delay=time+.62}},
    get carePhase(){return time<affection?1-(affection-time)/2.2:0},
    get grown(){return dragonStage(state)==='Adult'}}

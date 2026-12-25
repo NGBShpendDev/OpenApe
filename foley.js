@@ -91,3 +91,33 @@ export function techniqueSound(id,phase,i=0){
  else voice(air*.3,air,.42,.26,true,.046)
  if(heavy)voice(320,60,.92,.52,true,.11)
 }
+
+// A short contact transient under the individual weapon and spell sounds.
+export function impactSound(weight,breakthrough){
+ voice(185+110*weight,50-weight*17,.11+.16*weight,.14+.17*weight)
+ voice(3750,520,.084+.066*weight,.16+.24*weight,true)
+ if(breakthrough)voice(920,112,.34,.31,true,.035)
+}
+
+// Wind is a single filtered noise bed routed through the game's mute bus.
+// A brief release after the last frame also silences it when a menu pauses play.
+let wind
+export function flightSound(speed,lift,thump){
+ if(!ac||ac.state!=='running')return
+ if(!wind){
+   if(!lift)return
+   const src=ac.createBufferSource(),gain=ac.createGain(),filter=ac.createBiquadFilter()
+   src.buffer=noise;src.loop=true;filter.type='bandpass';filter.Q.value=.46;gain.gain.value=0
+   src.connect(filter);filter.connect(gain);gain.connect(master);src.start()
+   wind={gain:gain.gain,freq:filter.frequency}
+ }
+ const now=ac.currentTime,r=Math.min(speed/40,1)
+ wind.freq.setTargetAtTime(260+1200*r,now,.17)
+ wind.gain.cancelScheduledValues(now)
+ wind.gain.setTargetAtTime(lift*(.017+.25*r*r),now,.1)
+ wind.gain.setTargetAtTime(0,now+.14,.09)
+ if(thump){
+   voice(590,87,.63,.36,true)
+   voice(98,37,.37,.095)
+ }
+}

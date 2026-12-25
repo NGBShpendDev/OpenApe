@@ -1,3 +1,5 @@
+import {elements} from './dragon-elements.js'
+import {bolt} from './dragon-fx.js'
 import * as T from 'three'
 import {glow} from './scene.js'
 import {spells,starfall} from './magic.js'
@@ -63,7 +65,7 @@ function strands(camera,color,count){
   return {mesh,update}
 }
 
-export function createSpellFx(scene,camera,hero,fx){
+export function createSpellFx(scene,camera,hero,fx,forms){
   const active=new Set()
   const loader=new T.TextureLoader()
   const sheets=spells.map(s=>{
@@ -151,9 +153,10 @@ export function createSpellFx(scene,camera,hero,fx){
     const tail=strands(camera,color,[2,3,3,3,2][i])
     const halo=glow(color,[1.7,3.8,2,2.3,3][i])
     head.add(halo)
-    const core=new T.Mesh(i===1?new T.IcosahedronGeometry(.21,1):new T.OctahedronGeometry(.13),
+    const element=[null,elements.fire,elements.dark,elements.ice][i]
+    const core=element&&forms?bolt(forms,element,[0,1.08,1.32,.84][i]):new T.Mesh(new T.OctahedronGeometry(.13),
       new T.MeshBasicMaterial({color:0xfff8eb,toneMapped:false}))
-    if(i!==1)core.scale.set(.74,.74,i===3?5:2.5)
+    if(!element)core.scale.set(.74,.74,i===3?5:2.5)
     head.add(core)
     group.add(head,tail.mesh)
     scene.add(group)
@@ -201,7 +204,7 @@ export function createSpellFx(scene,camera,hero,fx){
   // A single draw for an entire ice crown. Tint the facets from deep blue
   // at the base to a bright edge so they stay legible against a bright sky.
   function ice(enemy,duration,broken=false){
-    const geo=new T.OctahedronGeometry(1)
+    const geo=forms&&!broken?forms.getObjectByName('glacier').geometry.clone().scale(5.5,2,6):new T.OctahedronGeometry(1)
     const {position,normal}=geo.attributes
     const colors=[],tint=new T.Color()
     for(let j=0;j<position.count;j++){

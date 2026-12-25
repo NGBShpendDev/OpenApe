@@ -1,0 +1,26 @@
+#flightBar,#skyTarget,.ridingDragon #battleDock,.ridingDragon #provisions,.ridingDragon #quest,.ridingDragon:before{display:none!important}
+#overlay.ridingDragon #flightBar{display:flex!important;align-items:center;gap:12px;position:absolute;bottom:30px;left:50%;transform:translateX(-50%);transform-origin:center bottom;background:linear-gradient(90deg,transparent,#090f13df 13% 87%,transparent);padding:7px 44px 13px;color:var(--cream);text-shadow:0 2px 4px #000;white-space:nowrap;line-height:1}
+#flightBar .flightNumber{text-align:center;width:52px}
+#flightBar b{display:block;font:600 25px var(--serif);font-variant-numeric:tabular-nums}
+#flightBar small{font:600 10px Inter,sans-serif;text-transform:uppercase;letter-spacing:.13em;color:#efcc90}
+#flightBar .pilot{text-align:center}
+#flightBar strong{display:flex;align-items:center;gap:10px;text-transform:uppercase;letter-spacing:.22em;font:600 14px var(--serif)}
+#flightBar strong:before,#flightBar strong:after{content:'';height:1px;flex:1;background:linear-gradient(90deg,transparent,#f4d59f)}
+#flightBar strong:after{transform:scaleX(-1)}
+#flightBar .reserves{margin:6px 0 8px;border-radius:10px;border:1px solid #ba9056;overflow:hidden;background:#100f10;display:grid;gap:2px;padding:2px}
+#flightBar i{height:4px;display:block;background:linear-gradient(90deg,#b6362d,#ff9770);transform-origin:left}
+#flightBar i+i{background:linear-gradient(90deg,#26a3a3,#b5ffdf)}
+.flightKeys{font:500 12px Inter,sans-serif;display:flex;gap:13px}
+#flightBar kbd{font:600 11px Inter,sans-serif;padding:1px 4px;color:#fff6dc;background:#181713;border:1px solid #cdb78a87;border-radius:4px}
+#flightBar button{pointer-events:auto;position:relative;width:55px;height:55px;border:2px solid #e2ba79;border-radius:50%;box-shadow:inset 0 0 0 3px #231813,0 0 14px #ff9b3944;background:radial-gradient(#c9490d,#280e0b);color:#fff1ac;display:grid;place-items:center;padding:0}
+#flightBar button+button{background:radial-gradient(#197c8d,#0a1920);color:#c8ffff}
+#flightBar svg{width:32px;fill:currentColor;filter:drop-shadow(0 0 3px currentColor)}
+#flightBar em{position:absolute;inset:0;display:grid;place-items:center;font:600 16px Inter,sans-serif;color:white}
+#flightBar button:disabled svg{opacity:.17;filter:none}
+#flightBar button:disabled{border-color:#948465}
+#flightBar button:hover:enabled{filter:brightness(1.3)}
+#flightBar button kbd{position:absolute;bottom:-9px}
+#flightBar .landHint{position:absolute;top:100%;left:50%;transform:translateX(-50%);color:#fff1d0;white-space:pre}
+#overlay.ridingDragon #skyTarget:not([hidden]){display:block!important;position:absolute;pointer-events:none;width:32px;height:32px;transform:translate(-50%,-50%) rotate(45deg);border:2px solid #ffe49a;filter:drop-shadow(0 0 3px #311500);clip-path:polygon(0 0,30% 0,30% 30%,70% 30%,70% 0,100% 0,100% 30%,70% 30%,70% 70%,100% 70%,100% 100%,70% 100%,70% 70%,30% 70%,30% 100%,0 100%,0 70%,30% 70%,30% 30%,0 30%)}
+@media(max-width:760px),(max-height:540px){#overlay.ridingDragon #flightBar{transform:translateX(-50%) scale(.76);bottom:20px}}
+@media(max-width:470px){#overlay.ridingDragon #flightBar{transform:translateX(-50%) scale(.61)}}

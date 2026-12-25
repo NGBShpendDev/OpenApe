@@ -140,7 +140,7 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
      }
      talk('Lantern Mire · Ferryman','The borrowed sun',[
       'The old king borrowed daylight from four villages and hammered it into a crown. He promised us a sun that would never set. He kept the sun.',
-      save.dragon?.bond>=100?'I know those wings. I saw their shadow on the water the night the king stole the sun. Now you two can chase him all the way to the throne.':'See that little ash drake? I hid the last warm egg under my coat the night the king took our sun. Cinder heard your footsteps and started tapping back.',
+      save.dragon?.bond>=100?'I know those wings. I saw their shadow on the water the night the king stole the sun. Now you two can chase him all the way to the throne.':'See that little drake? I hid the last warm egg under my coat the night the king took our sun. Your dragon heard your footsteps and started tapping back.',
       'Take back the crown. Or head west now and ask the bellfounder what it cost him. Your journal keeps both roads open.'
      ],[['Open journal',()=>journal()],...s.moth?[]:[['Ask about the fleet',()=>journal(6)]],['Return here on death',()=>{bind(0);finish('Return point · Lantern Mire')}],['Leave',close]])
    }else if(a.kind==='keeper')keeper(a.number)

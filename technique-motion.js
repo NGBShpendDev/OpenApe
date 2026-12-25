@@ -91,16 +91,37 @@ const guards={
 }
 export function combatPose(){
  const stance={...rest}
+ let last=null,previous=null,from=null,time=0,duration=0
  return (state,dt)=>{
    const relaxed=state.technique||state.dodge||state.cast||state.parry||state.work||state.parkour||
      state.guarded||state.airborne||state.ride||!state.locked||state.speed>1
    const guard=!relaxed&&guards[state.style]
-   const pose=techniquePose(state.technique)
+   const a=state.technique
+   if(last&&last!==a&&previous){
+     from=previous
+     time=0
+     duration=a?Math.min(.135,a.m.contact*.82):.095
+   }
+   last=a
+   const pose=techniquePose(a)
    const out=pose===rest?{...rest}:pose
    for(const k in stance){
      stance[k]=MathUtils.damp(stance[k],guard?.[k]||0,relaxed?19:10,dt)
      out[k]+=stance[k]
    }
+   // Blend the already displayed pose, including interrupted blends.
+   // A completed spin is equivalent to zero, never rewind a full turn.
+   if(from){
+     time+=dt
+     const alpha=s(time,0,duration)
+     for(const k in from){
+       let value=from[k]
+       if(k==='turn'||k==='flip')value=Math.atan2(sin(value),Math.cos(value))
+       out[k]=MathUtils.lerp(value,out[k],alpha)
+     }
+     if(time>=duration)from=null
+   }
+   previous=out
    return out
  }
 }

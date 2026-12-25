@@ -1,3 +1,4 @@
+import {elementOf} from './dragon-elements.js'
 import {styles,schools} from './styles.js'
 import {dragonStage} from './dragon-bond.js'
 import {bindGuide,guideContent,icon,bookNav} from './ui.js'
@@ -175,14 +176,14 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
    const {weapon,outfit}=loadout(save.gear)
    sheet.querySelector('h2').insertAdjacentHTML('afterend',`<button class="openForge"><img src="art/armory/icon-${weapon.id}.webp" alt="">
      <span>Armory<small>${weapon.name} · ${outfit.name}</small></span><b>›</b></button>`)
-   const d=save.dragon
+   const d=save.dragon,starter=elementOf(d)
    sheet.querySelector('.openForge').insertAdjacentHTML('afterend',`<section class="cinder">
-    <img src="art/dragon/portrait.jpg" alt="">
-    <div><strong>Cinder</strong> · ${dragonStage(d)}
+    <img src="${starter.portrait}" alt="">
+    <div><strong>${starter.name}</strong> · ${starter.type} · ${dragonStage(d)}
     <small>Bond ${Math.floor(d.bond)} / 100 · ${d.bond===100?'Space to rise · C to land':'Explore, share meals and win battles'}</small>
     <progress max="100" value="${d.bond}"></progress>
     <div><button data-dragon="P">Pet · P</button><button data-dragon="N" ${save.meals?'':'disabled'}>Feed · N</button>
-    <button data-dragon="L">Fire · L</button><button data-dragon="Y" ${d.bond<100?'disabled':''}>Ride · Y</button></div>
+    <button data-dragon="L">${starter.attack} · L</button><button data-dragon="Y" ${d.bond<100?'disabled':''}>Ride · Y</button></div>
     </div></section>`)
    for(const btn of sheet.querySelectorAll('[data-dragon]'))btn.onclick=()=>{panel.close();handle('Key'+btn.dataset.dragon)}
    sheet.querySelector('.openForge').onclick=()=>{

@@ -17,10 +17,10 @@ export const styles={
   chain:'2 → 1 → 1 → 3',hint:'Close the gap. Two light hits prime a double-damage sweep for 2s.',
   moves:[
    move('Reed Cut','cut','slash',22,0,.31,.14,.35,3.5,'Alternate cuts. The third strike spins through nearby enemies for double damage.'),
-   move('Vault Step','thrust','staff',31,12,2.4,.29,.49,11,'Lunge up to 8 m and thrust. Stops at terrain and walls.',{travel:8}),
+   move('Vault Step','thrust','staff',35,12,2.4,.29,.49,11,'Lunge up to 8 m and thrust. Stops at terrain and walls.',{travel:8}),
    move('Thresh','spin','spiral',46,15,3.6,.31,.61,4.7,'Sweep in all directions. Spend two cuts for double damage.'),
    move('Bell Breaker','smash','hammer',61,18,4.2,.42,.72,4.5,'Drive the staff down. Interrupt ordinary foes for 1s.'),
-   move('Split Bamboo','cross','cross',38,22,6,.18,.73,5,'Cut across the target and reverse into a second strike.',{beats:[.18,.49]}),
+   move('Split Bamboo','cross','cross',42,22,6,.18,.73,5,'Cut across the target and reverse into a second strike.',{beats:[.18,.49]}),
    ultimate('Hundredfold','wheel','sun',56,.33,1.63,6,'Spin through four widening strikes, then crush the ground.',{beats:[.33,.56,.79,1.18]})
   ],
   talents:[
@@ -37,9 +37,9 @@ export const styles={
   chain:'1 → 3 → 4',hint:'Soak an enemy, freeze it with Hail and ignite the ice for a steam explosion.',
   moves:[
    move('Undertow','wave','water',21,4,.5,.22,.45,26,'Soak enemies within 3 m of your target for 5s.',{radius:3}),
-   move('Forked Sky','fork','bolt',44,15,3,.28,.56,26,'Lightning strikes one foe. Soaked targets conduct the hit to nearby enemies.'),
+   move('Forked Sky','fork','bolt',44,15,3,.28,.56,26,'Lightning strikes one foe. Soaked targets take 50% more and conduct the hit to nearby enemies.'),
    move('Hail','hail','ice',36,14,4,.38,.66,26,'Freeze soaked foes in a 4 m radius for 3s. Bosses slow instead.',{radius:4}),
-   move('Flash Boil','flame','flame',57,21,4.4,.39,.69,26,'Scald a 5 m area. Steam deals 50% extra to wet foes or double to ice.',{radius:5}),
+   move('Flash Boil','flame','flame',61,21,4.4,.39,.69,26,'Scald a 5 m area. Steam deals 50% extra to wet foes or double to ice.',{radius:5}),
    move('Fault Line','fault','peak',68,23,6,.46,.75,20,'Raise a 4 m wide ridge of stone that interrupts ordinary enemies in its path.'),
    ultimate('Worldsplitter','volcano','peak',76,.48,1.85,28,'A frozen eye, a pillar of fire and a thunderclap engulf an 8 m area.',{beats:[.48,.9,1.38],radius:8,remote:true})
   ],
@@ -79,8 +79,8 @@ export const styles={
    move('Wingbeat','wing','wing',26,0,.34,.16,.36,5,'Cut a crescent. In the air, strike harder and briefly lift on contact.'),
    move('Updraft','rise','rise',31,12,2,.17,.41,6,'Leap into the air and launch a rising wave.'),
    move('Cloudstep','glide','swift',39,11,2.6,.26,.44,12,'Rush up to 8 m toward a foe. Gain height for a diving finish.',{travel:8}),
-   move('Kingfisher','dive','dive',54,16,3.8,.31,.68,6,'Dive into a shockwave. Each air hit adds 40% damage, up to three.'),
-   move('Gale Wheel','gale','spiral',35,22,5,.17,.65,7,'Send two spirals across the ground and rise on the wind.',{beats:[.17,.43]}),
+   move('Kingfisher','dive','dive',50,16,3.8,.31,.68,6,'Dive into a shockwave. Each air hit adds 40% damage, up to three.'),
+   move('Gale Wheel','gale','spiral',28,22,5,.17,.65,7,'Send two spirals across the ground and rise on the wind.',{beats:[.17,.43]}),
    ultimate('Heavenfall','comet','dive',214,1.14,1.74,9,'Soar above the fight, turn in the air and dive into a 9 m crater.',{travel:8})
   ],
   talents:[
@@ -117,10 +117,18 @@ export function createSchools(save,skills,persist){
    persist()
    return rank(id)>old
  }
+ function trainingBonus(id){
+   // Magic scales through its existing levels. Additional technique talents
+   // keep the other disciplines competitive as the campaign progresses.
+   return Math.max(0,learned(id).length-1)*10
+ }
  function moveFor(id,i){
    const m={...styles[id].moves[i]}
    if(id==='magic')return m
-   if(has(id,0))m.power=Math.round(m.power*1.12)
+   if(has(id,0)){
+     const bonus=12+trainingBonus(id)*(m.ultimate?.4:1)
+     m.power=Math.round(m.power*(100+bonus)/100)
+   }
    if(id==='staff'){
      if(has(id,1)&&[0,2,3].includes(i))m.reach++
      if(i===1&&has(id,3)){m.cost=0;m.cd=1.5}
@@ -133,5 +141,5 @@ export function createSchools(save,skills,persist){
    }
    return m
  }
- return {data,has,rank,points,open,train,earn,moveFor,learned}
+ return {data,has,rank,points,open,train,earn,moveFor,learned,trainingBonus}
 }
