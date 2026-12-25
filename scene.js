@@ -90,7 +90,7 @@ export function atmosphere(canvas,height){
  const dust=new T.Points(lights,new T.ShaderMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,
   uniforms:{t:{value:0},centre:{value:v()},gust:{value:0}},vertexShader:`uniform float t,gust;uniform vec3 centre;varying float a;void main(){
    vec3 q=position*vec3(40.,7.,40.);q.x+=sin(t*.42+q.z);q.y+=sin(q.x+t*.55)*.52;
-   q.xz+=vec2(.22,.07)*t*(1.+gust);
+   q.xz+=vec2(.22,.07)*gust;
    vec3 cell=vec3(40.,7.,40.);
    q=mod(q-centre+.5*cell,cell)-.5*cell;
    vec4 mv=modelViewMatrix*vec4(q,1.);
@@ -99,11 +99,14 @@ export function atmosphere(canvas,height){
    gl_Position=projectionMatrix*mv;gl_PointSize=clamp(88./-mv.z,2.,27.);
   }`,fragmentShader:`varying float a;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.87,.37,a*(.65*exp(-9.*r)+.95*(1.-smoothstep(.03,.13,r))));}`}))
  dust.frustumCulled=false;scene.add(dust)
+ let drift=0,lastDustTime=0
  function draw(t,p){
    dust.visible=scene.userData.rain<.18
    dust.position.copy(p);dust.position.y+=2;dust.material.uniforms.t.value=t
    dust.material.uniforms.centre.value.copy(dust.position)
-   dust.material.uniforms.gust.value=scene.userData.wind||0
+   // Integrate wind so a change of forecast never teleports the motes.
+   drift+=(t-lastDustTime)*(1+(scene.userData.wind||0));lastDustTime=t
+   dust.material.uniforms.gust.value=drift
    // Reuse the hatch light as a soft key for dark cloth. Follow the
    // camera azimuth so orbiting between sun and shade keeps the edge lit.
    const {night=0,twilight=0,underground}=scene.userData

@@ -1,3 +1,4 @@
+import {weaponTrail} from './weapon-trail.js'
 import * as T from 'three'
 import {height} from './world.js'
 import {glow} from './scene.js'
@@ -10,7 +11,9 @@ const up=(p,h)=>p.clone().add(V(0,h,0))
 const ease=u=>1-(1-u)**3
 const fade=u=>min(1,u*10,(1-u)*2)
 const palette={wave:0x4cdfff,fork:0xffdf7b,hail:0x80deff,flame:0xff5b21,fault:0xffa248}
-const colorOf=a=>palette[a.m.form]??tint(a.id)
+const variants={magic:[0xffb236,0x7baaff],staff:[0xcaff83,0xff8239],elements:[0x86ecff,0xff5217],
+  warden:[0xffd06a,0x5effdc],sky:[0xfc89f0,0x71cdff]}
+const colorOf=a=>a.m.variant?variants[a.id][a.m.variant-18]:palette[a.m.form]??tint(a.id)
 
 // Tapered crescent with a flared leading edge and a softer trailing edge.
 // All attacks reuse the same two geometries, even during a multi-hit spin.
@@ -18,15 +21,19 @@ function crescent(span,steps){
  const g=new T.BufferGeometry(),pos=[],light=[],idx=[]
  for(let j=0;j<=steps;j++){
    const u=j/steps,angle=(u-.5)*span,w=sin(PI*u)**.72
-   for(const [r,h,k] of [[1-.33*w,0,.015],[1-.045*w,.036*w,.5],[1,.052*w,1],[1+.024*w,0,.03]]){
-     pos.push(sin(angle)*r,h,cos(angle)*r)
-     light.push(k*w,k*w,k*w)
+   // Thin illuminated edge, a translucent wash and a counterstroke.
+   // Vertex alpha keeps overlapping sweeps from washing out the arena.
+   for(const [offset,h,k,alpha] of [[-.27,0,.36,0],[-.21,.018,1,.55],[-.196,.02,.6,.05],
+       [-.05,.041,.81,.46],[-.014,.052,1.8,1],[.002,.05,1,.71],[.029,0,.5,0]]){
+     const r=1+offset*w
+     pos.push(sin(angle)*r,h*w,cos(angle)*r)
+     light.push(k,k,k,alpha*w)
    }
-   if(j)for(let k=j*4;k<j*4+3;k++)idx.push(k-4,k,k+1,k-4,k+1,k-3)
+   if(j)for(let k=j*7;k<j*7+6;k++)idx.push(k-7,k,k+1,k-7,k+1,k-6)
  }
  g.setIndex(idx)
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- g.setAttribute('color',new T.Float32BufferAttribute(light,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(light,4))
  return g
 }
 
@@ -48,43 +55,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    }
    geo(name).setAttribute('color',new T.Float32BufferAttribute(values,3))
  }
- // Keep the weapon trail in world space so the blade follows both the grip
- // animation and the collision-corrected travel of the player.
- const history=[],ribbon=new T.BufferGeometry(),indices=[],colors=[]
- const coords=new T.BufferAttribute(new Float32Array(12*3*3),3)
- coords.setUsage(T.DynamicDrawUsage)
- for(let i=0;i<12;i++){
-   const k=3*i,g=1-i/12
-   colors.push(.02*g,.01*g,0,g,.9*g,.68*g,.1*g,.05*g,.01*g)
-   if(i)indices.push(k-3,k,k+1,k-3,k+1,k-2,k-2,k+1,k+2,k-2,k+2,k-1)
- }
- ribbon.setAttribute('position',coords)
- ribbon.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- ribbon.setIndex(indices)
- const trail=mesh(ribbon,0xffbc57)
- trail.material.blending=T.AdditiveBlending
- trail.frustumCulled=trail.visible=false;scene.add(trail)
- function trace(dt,a){
-   for(const row of history)row.age+=dt
-   while(history.at(-1)?.age>.145)history.pop()
-   if(a&&(a.id==='staff'||a.id==='sky')){
-     trail.material.color.setHex(tint(a.id))
-     history.unshift({age:0,tip:hero.tip.getWorldPosition(V()),grip:hero.staff.getWorldPosition(V())})
-     if(history.length>12)history.pop()
-   }
-   trail.visible=history.length>=2
-   if(!trail.visible)return
-   const q=V()
-   for(const [i,row] of history.entries()){
-     for(const [j,r] of [.66,.04,0].entries()){
-       q.copy(row.tip).lerp(row.grip,r*(1-row.age/.145))
-       coords.setXYZ(i*3+j,q.x,q.y,q.z)
-     }
-   }
-   coords.needsUpdate=true
-   trail.material.opacity=.63*(1-history[0].age/.145)
-   ribbon.setDrawRange(0,(history.length-1)*12)
- }
+ const trace=weaponTrail(scene,hero,low,reduced)
  function add(o,d,run,owner){
    scene.add(o);active.push({o,d,run,owner,age:0})
    return o
@@ -98,7 +69,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      return cached
    }
    const material=new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,
-     vertexColors:!!g.attributes.color,blending:g===short||g===wide?T.AdditiveBlending:T.NormalBlending,side:T.DoubleSide})
+     vertexColors:!!g.attributes.color,side:T.DoubleSide})
    material.forceSinglePass=true
    const o=count?new T.InstancedMesh(g,material,count):new T.Mesh(g,material)
    if(count){o.frustumCulled=false;o.instanceMatrix.setUsage(T.DynamicDrawUsage)}
@@ -124,7 +95,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      const size=r*(.5+.62*ease(u))
      o.scale.set(size,size*(1-u),size)
      o.rotation.set(0,yaw+spin*(u-.34)*(full?3:1.6),tilt,'YZX')
-     o.material.opacity=(1-u*u)*(reduced()?.64:1.06)
+     o.material.opacity=(1-u*u)*(reduced()?.56:.98)
    })
  }
  // All simultaneous hit showers share a fixed buffer, including crowd hits.
@@ -178,7 +149,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
  }
  // Use a single instanced formation per finisher. Its silhouette follows
  // the actual impact footprint, with a shorter arc on reduced motion.
- function finishLink(id,point,dir,branch,radius){
+ function finishLink(id,point,dir,branch,radius,reach){
    const at=point.clone(),yaw=atan2(dir.x,dir.z),calm=reduced()
    const c=({staff:0xffb143,magic:branch.mana?0xd692ff:0xff9364,elements:branch.power?0xffd259:0x62ebff,warden:0x67ffbd,sky:0xc696ff})[id]
    const fault=id==='elements'&&branch.power
@@ -196,7 +167,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
        q.rotation.set(0,yaw,-angle,'YXZ')
        if(branch.mana)q.position.lerp(p,u*u)
      }else if(fault){
-       q.position.addScaledVector(dir,1.2+18*i/count)
+       q.position.addScaledVector(dir,reach*(i+.5)/count)
        const side=(i%2?1:-1)*2.6
        q.position.x+=cos(yaw)*side;q.position.z-=sin(yaw)*side
        q.position.y=max(.05,height(q.position.x,q.position.z))+.4+sin(PI*u)*1.35
@@ -213,17 +184,21 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
  }
  function spires(at,c,r,scale,dir){
    const origin=at.clone()
-   batch(geo('Spire'),c,dir?10:12,.89,(q,u,i,b)=>{
-     const v=min(1,max(0,u*1.36-(dir?i*.04:i%3*.09)))
+   const toward=atan2(p.x-origin.x,p.z-origin.z)
+   const n=dir?Math.ceil(r/2):12
+   batch(geo('Spire'),c,n,.89,(q,u,i,b)=>{
+     const v=min(1,max(0,u*1.36-(dir?i*.4/n:i%3*.09)))
      const growth=sin(PI*v**.58)
      q.position.copy(origin)
      if(dir){
-       q.position.addScaledVector(dir,i*2+1)
+       q.position.addScaledVector(dir,(i+.5)*r/n)
        q.position.y=max(.05,height(q.position.x,q.position.z))
      }
      else q.position.add(V(r*sin(b),0,r*cos(b)))
      q.rotation.set(.25,dir?atan2(dir.x,dir.z):b,0,'YXZ')
-     q.scale.setScalar(growth*scale*(.7+i%3*.19))
+     const near=dir?0:T.MathUtils.smoothstep(cos(b-toward),.12,.9)
+     const size=growth*scale*(.7+i%3*.19)
+     q.scale.set(size,size*(1-.66*near),size)
    })
  }
  function begin(a){
@@ -248,7 +223,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      },a)
    }
    if(a.id==='sky'){
-     batch(geo('Pinions'),0x986aff,2,d+.19,(q,u,i)=>{
+     batch(geo('Pinions'),m.variant?c:0x986aff,2,d+.19,(q,u,i)=>{
        const side=i?1:-1,s=(m.ultimate?1:.54)*sin(PI*u)**.55
        q.position.copy(p).addScaledVector(dir,-.24);q.position.y+=1.39
        q.rotation.set(0,yaw+side*.37*sin(PI*u),side*(.53-.95*u),'YXZ')
@@ -257,7 +232,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    }
    if(f==='orrery'){
      const target=up(at,a.e.h*.52)
-     batch(geo('Diadem'),0x92f3ff,7,d,(q,u,i,b)=>{
+     batch(geo('Diadem'),m.variant?c:0x92f3ff,7,d,(q,u,i,b)=>{
        const r=(1-u**5)*4.3
        q.position.copy(target).add(V(sin(b+3*u)*r,cos(b+3*u)*r,0).applyAxisAngle(V(0,1,0),yaw))
        q.rotation.set(0,yaw,u*3,'YXZ');q.scale.setScalar(.54*fade(u))
@@ -265,8 +240,8 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      fx.seal(target,c,11,dir)
    }
    if(f==='dome'){
-     batch(geo('Lancet'),0x58ffbe,11,1.58,(q,u,i)=>{
-       const b=yaw+(i-5)*.397,r=6.2
+     batch(geo('Lancet'),m.variant?c:0x58ffbe,11,1.58,(q,u,i)=>{
+       const b=yaw+(i-5)*.397,r=6.2*(m.radius||9)/9
        q.position.copy(at).add(V(r*sin(b),0,r*cos(b)))
        q.rotation.y=b
        q.scale.set(1.14,1.6*min(1,max(0,u*3.8-.08*Math.abs(i-5)))*(1-u**9),1)
@@ -284,14 +259,14 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
  function contact(a,point,r,victims,reacted){
    const {m,dir,beat}=a,ult=m.ultimate,f=m.form,at=point.clone()
    let c=colorOf(a)
-   if(f==='volcano')c=[0x62dfff,0xff5921,0xffdf7b][beat]
+   if(f==='volcano'&&!m.variant)c=[0x62dfff,0xff5921,0xffdf7b][beat]
    const yaw=atan2(dir.x,dir.z),height=a.remote?a.e.h*.46:1
    const center=up(at,height)
    strokes.contact(a,at,r,victims)
    const spin=f==='spin'||f==='wheel'||f==='gale'||f==='cut'&&a.chain===2
    const reverse=(beat+a.chain)%2?-1:1
    if(a.id==='staff'||f==='wing'||f==='glide'||f==='gale'||f==='bash'){
-     const slam=f==='smash'||f==='wheel'&&beat===3
+     const slam=f==='smash'||f==='wheel'&&beat===3&&m.variant!==18
      const tilt=slam?0:spin?.21*reverse:f==='cross'?.78*reverse:.38*reverse
      const origin=slam?up(at,.22):center
      const size=f==='thrust'||f==='glide'?3:r
@@ -303,17 +278,17 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      if(ult||reacted||a.id==='warden')fx.seal(at,c,max(3,r*1.9))
    }
    if(f==='comet'||f==='dive'||f==='rise'||f==='dome'||f==='orrery'||f==='toll'){
-     for(let j=0;j<(reduced()?1:a.branch?2:3);j++)arc(up(at,.43+j*.59),j===1?0xffedb4:c,(r||4)*(.53+.17*j),yaw,.24*(j-1),true,.48+.11*j)
+     for(let j=0;j<(reduced()||a.branch?1:ult?3:2);j++)arc(up(at,.43+j*.59),j===1?0xffedb4:c,(r||4)*(.53+.17*j),yaw,.24*(j-1),true,.48+.11*j)
    }
-   if(f==='fault')spires(p,c,0,1.13,dir)
-   if(f==='hail'||f==='volcano'&&beat===0)spires(at,c,r*.48,ult?2.48:1.08)
-   if(f==='return'||f==='fork'||f==='volcano'&&beat===2||f==='orrery'){
+   if(f==='fault')spires(p,c,m.reach,1.13,dir)
+   if(f==='hail'||f==='volcano'&&(m.variant===18?beat===2:!m.variant&&beat===0))spires(at,c,r*.48,ult?2.48:1.08)
+   if(f==='return'||f==='fork'||f==='volcano'&&!m.variant&&beat===2||f==='orrery'&&m.variant!==19){
      const from=f==='return'?hero.tip.getWorldPosition(V()):up(at,15)
      combat.lightning(from,center,c)
      for(const e of victims)if(e!==a.e)combat.lightning(center,up(e.pos,e.h*.48),c)
    }
    if(f==='dome'||f==='comet'||f==='volcano'){
-     const sun=mesh(geo('Diadem'),0xffde8b)
+     const sun=mesh(geo('Diadem'),m.variant?c:0xffde8b)
      sun.position.copy(at);sun.position.y+=.29
      add(sun,.74,u=>{
        sun.rotation.set(-PI/2,0,u*.65)
@@ -353,6 +328,22 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      q.rotation.set(.2,a,.46);q.scale.set(.07,.32,.07)
    })
  }
+ // A successful defense throws the equipped style's crest away from
+ // the actual intercept. Keep the start fixed through the recovery roll.
+ function defend(id,direction,parry){
+   const at=p.clone(),dir=direction.clone()
+   dir.y=0;dir.normalize()
+   const yaw=atan2(dir.x,dir.z)
+   if(!reduced())batch(glyph(id),tint(id),parry?6:4,parry?.38:.29,(q,u,i,b)=>{
+     const r=(.28+.78*ease(u))*(parry?1:.7)
+     q.position.copy(at).addScaledVector(dir,parry?.86+.52*u:-.68*u)
+     q.position.x+=cos(yaw)*r*sin(b);q.position.z-=sin(yaw)*r*sin(b)
+     q.position.y+=(parry?1.3:.81)+r*cos(b)
+     q.rotation.set(0,yaw,-b,'YXZ')
+     q.scale.setScalar((parry?.47:.28)*fade(u))
+   })
+   if(parry)burst(up(at,1.25).add(dir),tint(id),1.38,12)
+ }
  function reflect(e){
    const dir=e.pos.clone().sub(p).normalize()
    strokes.reflect(dir)
@@ -377,5 +368,5 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      }else x.run(x.age/x.d)
    }
  }
- return {begin,contact,tick,reflect,tide,finishLink,castSpell,clear:()=>tick(Infinity)}
+ return {begin,contact,tick,reflect,defend,tide,finishLink,castSpell,spellHit:strokes.spellHit,clear:()=>tick(Infinity)}
 }

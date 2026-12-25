@@ -1,12 +1,48 @@
 import * as T from 'three'
+import {finish} from './art/world/detail.js'
 import {seaHeight,seaTrail,coasts,bearing} from './shoals.js'
 
 // Stream an annulus of two-metre cells. The original island still has its
 // finer grid. Distant patches release their GPU buffers as the player moves.
-export function banks(parent,soil,kit,low){
+export function banks(parent,soil,kit,low,fronds,reeds){
  const tiles=new Map(),span=96,reach=low?225:276
- const rock=new T.MeshStandardMaterial({vertexColors:true,roughness:.83})
+ const rock=finish(new T.MeshStandardMaterial({vertexColors:true,roughness:.83}),1.4,.83)
  const colors=[0xa3a2fb,0x88ccff,0x85eaff,0xffb864,0x72f6af,0xf68e43,0xc088ed,0xb4ef67]
+ // Local reed clusters reuse the original marsh wind shader. Snap to
+ // fixed patches so movement never causes the plants to reshuffle.
+ const extent=low?5:7,tufts=new T.InstancedMesh(fronds,reeds,(2*extent+1)**2*18)
+ tufts.visible=false;tufts.receiveShadow=true;parent.add(tufts)
+ const sprig=new T.Object3D(),tint=new T.Color(),straw=new T.Color(0xffda9b)
+ let lastX,lastZ
+ function undergrowth(p){
+   if(p.x*p.x+p.z*p.z<304**2){tufts.visible=false;lastX=null;return}
+   const u=Math.floor(p.x/5),v=Math.floor(p.z/5)
+   if(u===lastX&&v===lastZ)return
+   lastX=u;lastZ=v;tufts.count=0
+   for(let i=u-extent;i<=u+extent;i++)for(let j=v-extent;j<=v+extent;j++){
+     let seed=Math.imul(i,387187)^Math.imul(j,916771)
+     const roll=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
+     for(let patch=0;patch<3;patch++){
+       const a=5*(i+roll()),b=5*(j+roll())
+       if(seaHeight(a,b)<-.06||seaTrail(a,b)>.5)continue
+       tint.set(colors[bearing(a,b)]).lerp(straw,.43)
+       for(let n=0;n<6;n++){
+         const x=a+roll()*2-1,z=b+roll()*2-1
+         sprig.position.set(x,seaHeight(x,z)-.03,z)
+         sprig.rotation.y=roll()*6.28
+         const h=.27+roll()**2*.64
+         sprig.scale.set(h*1.5,h,h*1.5);sprig.updateMatrix()
+         tufts.setMatrixAt(tufts.count,sprig.matrix)
+         tufts.setColorAt(tufts.count++,tint)
+       }
+     }
+   }
+   tufts.visible=tufts.count>0
+   if(tufts.visible){
+     tufts.instanceMatrix.needsUpdate=tufts.instanceColor.needsUpdate=true
+     tufts.computeBoundingSphere()
+   }
+ }
  function tile(cx,cz){
    const g=new T.PlaneGeometry(span,span,48,48).rotateX(-Math.PI/2).translate(cx,0,cz)
    const a=g.attributes.position,road=new Float32Array(a.count),mix=new Uint8Array(a.count*4)
@@ -27,7 +63,7 @@ export function banks(parent,soil,kit,low){
    for(const type of ['Grove','Spar']){
      const count=type==='Grove'?28:39
      const batch=new T.InstancedMesh(kit.getObjectByName(type).geometry,rock,count)
-     batch.count=0
+     batch.receiveShadow=true;batch.count=0
      for(let j=0;j<count;j++){
        const x=cx+(random()-.5)*span,z=cz+(random()-.5)*span,y=seaHeight(x,z)
        if(y<.28||seaTrail(x,z)>.02)continue
@@ -45,14 +81,22 @@ export function banks(parent,soil,kit,low){
    parent.add(o)
    return o
  }
+ function detail(o,d){
+   o.visible=d<reach**2
+   for(const batch of o.children){
+     batch.visible=d<(low?145:192)**2
+     batch.castShadow=d<107**2
+   }
+ }
  let x0=Infinity,z0=Infinity
  return p=>{
+   undergrowth(p)
    if((x0-p.x)**2+(z0-p.z)**2<16**2)return
    x0=p.x;z0=p.z
    for(const [key,o] of tiles){
      const {x,z}=o.geometry.boundingSphere.center
      const d=(x-x0)**2+(z-z0)**2
-     o.visible=d<reach**2
+     detail(o,d)
      if(d>(reach+48)**2){
        parent.remove(o);o.geometry.dispose()
        for(const m of o.children)m.dispose()
@@ -64,6 +108,7 @@ export function banks(parent,soil,kit,low){
      const x=(i+.5)*span,z=(j+.5)*span,r=x*x+z*z,key=18*i+j
      if(r<278**2||r>840**2||(x0-x)**2+(z0-z)**2>=reach**2||tiles.has(key))continue
      const o=tile(x,z)
+     detail(o,(x0-x)**2+(z0-z)**2)
      o.geometry.computeBoundingSphere()
      tiles.set(key,o)
    }

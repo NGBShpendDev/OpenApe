@@ -67,12 +67,23 @@ for i in range(5):
     shaft((0,0,-.3),(.46*x,.46*y,.71+.24*i),.31,.11,ink,ice,5)
     shaft((.46*x,.46*y,.71+.24*i),(.53*x,.53*y,1.06+.24*i),.11,.001,ice,gem,5)
 finish('Spar')
-shaft((0,0,-.48),(.16,.04,4.95),.36,.09,ink,copper)
-for i in range(8):
-    x,y=cos(2.4*i),sin(2.4*i);r=1.52-.135*i;h=2+.48*i
-    shaft((0,0,h-.89),(x*r,y*r,h),.15,.046,ink,copper,6)
-    orb(x*r,y*r,h,r*1.13,r*1.04,.83,(.44,.64,.47),7)
-orb(.13,0,5.84,.86,.86,1.2,(.76,.77,.46),7)
+# Windswept cedars, swept eaves with ragged, split branch tips.
+shaft((0,0,-.62),(.36,.04,5.66),.31,.059,ink,copper)
+for i in range(7):
+    a=i*2.4;x,y=cos(a),sin(a)
+    r=1.95-.21*i;h=1.88+.63*i
+    shaft((.03*i,0,h-.73),(.8*x*r,.8*y*r,h+.1),.12,.04,ink,copper,5)
+    for j in range(9):
+        angle=a+(j-4)*.39
+        X,Y=cos(angle),sin(angle)
+        v=1+.19*cos(j*33+i)
+        def leaf(s,t,z):
+            return (.06*i+r*(X*s-Y*t+.24*x),r*(Y*s+X*t+.24*y),h+z+.21*sin(j+i))
+        k=len(V)
+        V.extend([leaf(.04,0,.73),leaf(.64,-.24,.08),leaf(.7,0,.29),leaf(1.17*v,0,-.2),leaf(.64,.24,.08),leaf(.79,0,-.21)])
+        C.extend([(*col,1) for col in [( .1,.22,.18),(.24,.51,.32),(.52,.73,.39),(.86,.82,.57),(.27,.5,.42),slate]])
+        for f in [(0,1,2),(2,1,3),(2,3,4),(0,2,4),(0,5,1),(1,5,3),(3,5,4),(4,5,0)]:
+            F.append(tuple(k+l for l in f))
 finish('Grove')
 for i in range(6):
     x,y=.48*cos(i*2.4),.48*sin(i*2.4);h=.4+.15*(i%3)
@@ -138,3 +149,55 @@ for name in ['Ray','Moth','Stag','Crab']:
 bpy.ops.export_scene.gltf(filepath=str(Path(__file__).resolve().parents[1]/'art/coast.glb'),
     export_meshopt_compression_enable=True,export_meshopt_extension='EXT_meshopt_compression',
     export_materials='NONE',export_vertex_color='ACTIVE',export_format='GLB',export_texcoords=False)
+
+# Optional menu portraits. Only the selected page loads its image.
+# blender -b --factory-startup -P blender/coast.py -- --portraits
+import sys
+if '--portraits' in sys.argv:
+    from mathutils import Color
+    scene=bpy.context.scene
+    scene.render.engine='CYCLES'
+    scene.cycles.device='CPU'
+    scene.cycles.samples=6
+    scene.render.resolution_x=scene.render.resolution_y=384
+    scene.render.resolution_percentage=100
+    scene.render.film_transparent=True
+    scene.render.image_settings.file_format='WEBP'
+    scene.render.image_settings.color_mode='RGBA'
+    scene.render.image_settings.quality=88
+    scene.world=bpy.data.worlds.new('Daylight')
+    scene.world.color=(.44,.52,.68)
+    for ob in scene.objects:ob.hide_render=True
+    material=bpy.data.materials.new('Shell');material.use_nodes=True
+    nodes=material.node_tree.nodes;links=material.node_tree.links
+    vertex=nodes.new('ShaderNodeVertexColor');vertex.layer_name='Pigment'
+    mix=nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY'
+    mix.inputs[0].default_value=.86
+    links.new(vertex.outputs[0],mix.inputs[1])
+    links.new(mix.outputs[0],nodes.get('Principled BSDF').inputs[0])
+    for m in bpy.data.meshes:m.materials.append(material)
+    bpy.ops.object.camera_add(location=(0,-11,5.1));cam=scene.camera=bpy.context.object
+    cam.data.type='ORTHO'
+    for rot,energy,tint in [((.77,-.67,0),3.9,(1,.81,.64)),((-1.2,.26,0),5,(.47,.8,1))]:
+        bpy.ops.object.light_add(type='SUN',rotation=rot)
+        light=bpy.context.object.data;light.color=tint;light.energy=energy
+    for i,(name,tint) in enumerate(zip(['Ray','Moth','Crab','Stag','Moth','Crab','Ray','Stag'],
+                                       [0xbb9aff,0x8df4ff,0xe6eaff,0xff9554,0x73ff9b,0xff6931,0xe47aff,0xc3fa65])):
+        col=Color(tuple((tint>>b&255)/255 for b in (16,8,0))).from_srgb_to_scene_linear()
+        mix.inputs[2].default_value=(*col,1)
+        o=scene.objects[name];o.hide_render=False;o.rotation_euler.z=-.52
+        limbs=[]
+        for side in (-1,1):
+            for z in ([.54,-.54] if name=='Stag' else [0]):
+                a=scene.objects[name+'Limb'].copy();limbs.append(a)
+                scene.collection.objects.link(a);a.hide_render=False;a.parent=o
+                a.location=(side*dict(Stag=.23,Crab=.45,Ray=.22,Moth=.22)[name],z,dict(Stag=1.09,Crab=.66,Ray=1.42,Moth=1.42)[name])
+                a.scale.x=side
+                if name=='Stag':a.rotation_euler.x=side*z*.45
+                if name=='Moth':a.rotation_euler.y=-.43*side
+        cam.rotation_euler=(Vector((0,0,dict(Stag=1.53,Ray=1.42,Moth=2.05,Crab=.7)[name]))-cam.location).to_track_quat('-Z','Y').to_euler()
+        cam.data.ortho_scale=dict(Stag=3.64,Ray=4.59,Moth=4.2,Crab=3.98)[name]
+        scene.render.filepath=str(Path(__file__).resolve().parents[1]/('art/chronicle/shore%d.webp'%i))
+        bpy.ops.render.render(write_still=True)
+        o.hide_render=True
+        for a in limbs:a.hide_render=True

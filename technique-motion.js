@@ -2,7 +2,7 @@ import {MathUtils} from 'three'
 const {smoothstep:s}=MathUtils
 const {sin,PI}=Math
 const rest={lean:0,twist:0,bank:0,sink:0,right:0,left:0,reach:0,open:0,pitch:0,roll:0,turn:0,flip:0,knee:0,
-  hipX:0,hipZ:0,hipTurn:0}
+  hipX:0,hipZ:0,hipTurn:0,plant:0,stepLift:0,trailLift:0,spreadFeet:0}
 
 // Offsets in the skeleton's local frame. Each stroke passes the target at the
 // same time as its hit test. Rotations through full turns use unwrapped angles.
@@ -162,6 +162,38 @@ export function techniquePose(a){
    }
    pose.sink+=.053*finish*emphasis
    pose.reach+=.18*finish
+ }
+ // These channels feed the ankle targets before the leg IK solve. They
+ // blend through early links using the very same clock as the upper body.
+ if(!a.airborne&&a.id!=='sky'){
+   const stride=Math.min(1,(a.travel||0)/.65)
+   const vault=f==='thrust'
+   const brace=f==='guard'||f==='bash'||f==='toll'||f==='smash'
+   const plant=s(t,c*.19,c*.94)*(1-s(t,end+.035,d))
+   const takeoff=s(t,0,c*.45)*(1-s(t,c*.46,c*.96))
+   pose.plant=plant*(vault?.18:.086)*stride
+   pose.stepLift=takeoff*(vault?.17:.076)*stride
+   pose.trailLift=s(t,c*.37,c*.88)*(1-s(t,c,d))*(vault?.14:.071)*stride
+   pose.spreadFeet=(brace?.076:.024)*weight
+   if(vault){
+     pose.sink+=.065*load+.048*settle
+     pose.lean+=stride*(.22*takeoff-.095*settle)
+     pose.left+=.31*stride*takeoff
+   }
+   if(spin||f==='wheel'){
+     // The free leg sweeps under the pelvis while the pivot leg carries it.
+     const sweep=Math.sin(.5*pose.turn)**2
+     pose.stepLift=.116*sweep
+     pose.plant=-.085*sweep
+     pose.hipX-=.054*sweep
+     pose.sink+=.045*sweep
+   }
+ }
+ if(a.id==='sky'&&f==='glide'){
+   pose.knee+=.48*load
+   pose.left+=.46*weight
+   pose.lean-=.29*settle
+   pose.bank+=.31*settle
  }
  return pose
 }

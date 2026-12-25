@@ -285,6 +285,11 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       let z=-.035+offset*gait*mz+s*(.054*idle+.095*ready+.09*reach)
       let y=.112+gait*((.105+.21*sprint)*heel+.12*kick)*(1-.55*lateral)
       let pitch=gait*(.82*kick-.13*pulse(u,.68,.84,.87,1))*mz
+      const footLift=(right?act.trailLift:act.stepLift)*weight
+      x+=s*act.spreadFeet*weight
+      z+=s*act.plant*weight
+      y+=footLift
+      pitch+=(right?2.34:-.63)*footLift
       y=max(y,.112*cos(pitch)+.312*sin(pitch))
       // The leading knee rises while the takeoff leg extends behind. Both
       // feet return beneath the hips before impact, even on sloping ground.

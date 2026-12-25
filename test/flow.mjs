@@ -20,6 +20,7 @@ test('Follow, shoulder cast and dodge',{
  const main=(await readFile('main.js','utf8')).replace('draw(t,p)','renderer.info.autoReset=false;renderer.info.reset();draw(t,p);samples.push([now,renderer.info.render.calls,renderer.info.render.triangles]);if(samples.length>12)samples.shift()').replace('frame(0);',`
    const samples=[]
    window.checkFlow={
+     kit(){return !!(hero.root.getObjectByName('Kingfisher')?.visible&&scene.getObjectByName('Lantern Mire procession')?.visible)},
      pose(){return {x:p.x,z:p.z,arm,fov:camera.fov,t,lock:!!locked,dodge,cast,hp:locked?.hp}},
      engage(){locked.stunned=0;locked.angry=20},
      stage(d=15){
@@ -57,6 +58,7 @@ test('Follow, shoulder cast and dodge',{
  const pose=()=>page.evaluate(()=>checkFlow.pose())
  const log=async label=>console.log(label,await pose(),await page.evaluate(()=>checkFlow.sample()))
  await frames(10);await shot('start')
+ assert.ok(await page.evaluate(()=>checkFlow.kit()))
  await page.keyboard.press('Backquote')
  await page.evaluate(()=>checkFlow.go(17*40,0,156,Math.PI,.035))
  await frames();await log('arcade');await shot('gate')
@@ -77,6 +79,7 @@ test('Follow, shoulder cast and dodge',{
  await page.waitForFunction(()=>checkFlow.pose().fov<47)
  await frames(7);await log('aim');await shot('aim')
  assert.equal(await page.$eval('#spellSight',e=>e.hidden),false)
+ assert.equal(await page.$eval('#overlay',e=>getComputedStyle(e,'::before').visibility),'hidden')
  await page.mouse.down({button:'left'});await page.mouse.up({button:'left'});await frames(6)
  await shot('cast')
  await page.keyboard.down('KeyD');await page.keyboard.press('KeyF')

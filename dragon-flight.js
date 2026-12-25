@@ -173,5 +173,5 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    instruments.update(f,health,stamina);mark=target()
    return mark
  }
- return {state:f,setMounted,move,skim,update,follow,stats,cameraFx,fire,strike}
+ return {target,state:f,setMounted,move,skim,update,follow,stats,cameraFx,fire,strike}
 }

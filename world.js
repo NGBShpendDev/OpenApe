@@ -3,6 +3,8 @@
 import {crossings} from './crossing.js'
 import * as T from 'three'
 import {vaults} from './depths.js'
+import {banks} from './banks.js'
+import {seaHeight,seaTrail} from './shoals.js'
 import {weights} from './biomes.js'
 import {invaders,wrecks} from './frontier.js'
 import {terrainMaterial} from './art/world/terrain.js'
@@ -166,8 +168,10 @@ function sample(a,x,z) {
   return u+v<=1 ? a[k]*(1-u-v)+a[k+1]*u+a[k+n]*v :
     a[k+n+1]*(u+v-1)+a[k+n]*(1-u)+a[k+1]*(1-v)
 }
-export function trailValue(x,z) { return sample(paths,x,z) }
-export function height(x,z) { return x>800 ? 1.6 : sample(field,x,z) }
+export function trailValue(x,z) { return x*x+z*z<346**2?sample(paths,x,z):max(sample(paths,x,z),seaTrail(x,z)) }
+export function height(x,z) { if(x>800)return 1.6
+  const old=sample(field,x,z)
+  return x*x+z*z<344**2?old:max(old,seaHeight(x,z)) }
 
 // Coarse cells share every perimeter vertex with the full metre grid so
 // the water line never opens into cracks when adjacent patches change LOD.
@@ -196,7 +200,7 @@ function ridgeIndices(x,z,width) {
   return out
 }
 
-function terrain(scene,tex,player,weather,low) {
+function terrain(scene,tex,player,weather,low,coast,clock) {
   const g=new T.PlaneGeometry(n-1,n-1,n-1,n-1).rotateX(-Math.PI/2)
   const p=g.attributes.position
   for(let k=0;k<field.length;++k) p.setY(k,field[k])
@@ -204,6 +208,8 @@ function terrain(scene,tex,player,weather,low) {
   g.setAttribute('road',new T.BufferAttribute(paths,1))
   g.setAttribute('region',new T.BufferAttribute(sectors,4,true))
   const m=terrainMaterial(tex,player,weather,low)
+  const reeds=breeze(new T.MeshLambertMaterial({map:tex.reed,side:T.DoubleSide,alphaTest:.48}),clock,player)
+  const updateBanks=banks(scene,m,coast,low,fronds(),reeds)
   // Share the attribute buffers but split indices for frustum culling.
   const tiles=[]
   const tile=53
@@ -227,6 +233,7 @@ function terrain(scene,tex,player,weather,low) {
     tiles.push({ground,patch,distant})
   }
   return position=>{
+    updateBanks(position)
     for(const {ground,patch,distant} of tiles){
       const c=patch.boundingSphere.center
       const d=(position.x-c.x)**2+(position.z-c.z)**2
@@ -316,7 +323,7 @@ function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
         #include <fog_fragment>
       }`
   }
-  const water=new Reflector(new T.PlaneGeometry(1200,1200),{shader,textureWidth:448,textureHeight:300,multisample:0})
+  const water=new Reflector(new T.PlaneGeometry(2200,2200),{shader,textureWidth:448,textureHeight:300,multisample:0})
   water.rotation.x=-Math.PI/2
   water.material.fog=true
   Object.assign(water.material.uniforms,{regions:{value:tint},depths:{value:depths},eddy:{value:tex.eddy},noiseMap:{value:tex.mud},actor:player,tick:clock,sunDirection,conditions})
@@ -585,7 +592,7 @@ function landscape(scene,models,tex,clock,player,low,flower) {
     add('e_boulders',x,z,.72+rng()*.63,{y:height(x,z)-.31})
     add('e_palmetto',x-.58,z+.81,.54+rng()*.57)
   }
-  const inner=o=>!(abs(o.x)<14&&o.z>30&&o.z<51)&&o.x*o.x+o.z*o.z<175**2 && clearPass(o.x,o.z,max(.75,(o.r||.55)))
+  const inner=o=>!(abs(o.x)<14&&o.z>30&&o.z<51)&&!(abs(o.x)<11&&o.z>19&&o.z<=30&&((trunks.get(o)||o).size>7))&&o.x*o.x+o.z*o.z<175**2 && clearPass(o.x,o.z,max(.75,(o.r||.55)))
   for(const k of Object.keys(items))items[k]=items[k].filter(inner)
   for(let i=solids.length-1;i>=0;i--)if(!inner(solids[i]))solids.splice(i,1)
   const trunksToDraw=['e_cypress','e_willow','e_mangrove'].flatMap(k=>items[k])
@@ -752,7 +759,7 @@ function mountains(scene,tex,fog,sunDirection,conditions) {
       const f=a+layer*4.72
       const ridge=1+.19*sin(7*f)+.2*cos(f*11)+.11*cos(19*f)+.06*sin(39*f)+.025*sin(99*f)+.017*cos(187*f)
       const reach=sin(a*13+layer)*5+sin(a*43)*3+sin(79*a+3*t)*2
-      const r=391+layer*92+86*t+2*reach
+      const r=810+layer*92+86*t+2*reach
       const summit=(30+25*layer)*ridge*(1-.46*smooth((.68-abs(sin(a+.04)))/.43))
       const h=-10+summit*(.79*t+.21*t*t)+3*t*sin(48*f+t*2)+1.5*t*cos(181*f-t*4)
       const v=j*(count+1)+i
@@ -811,8 +818,8 @@ export async function createWorld(scene,load) {
   const maps={bedding:'bedding.webp',moss:'alb_moss.jpg',mud:'det_mud.jpg',eddy:'det_caus.jpg',reed:'reed.webp',fern:'leafB.webp',lily:'lily.webp'}
   const tex={fracture:faultTexture()},models={}
   const assets=['e_cattail','e_palmetto','e_boulders','e_bush']
-  const [star]=await Promise.all([
-    low?null:load('world/marsh-star'),
+  const [star,coast]=await Promise.all([
+    low?null:load('world/marsh-star'),load('coast'),
     ...assets.map(async name=>{models[name]=await load('world/'+name)}),
     ...Object.entries(maps).map(async ([name,file])=>{
       const t=tex[name]=await loader.loadAsync('./art/world/'+file)
@@ -828,11 +835,11 @@ export async function createWorld(scene,load) {
   // controller updates the values just before the scene is rendered.
   const conditions={value:new T.Vector4(0,0,0,0)}
   const sunDirection={value:scene.userData.sunDirection||new T.Vector3(-.184,.276,-1).normalize()}
-  const refreshGround=terrain(outdoor,tex,player,conditions,low)
+  const refreshGround=terrain(outdoor,tex,player,conditions,low,coast,clock)
   mountains(outdoor,tex,scene.fog,sunDirection,conditions)
   estuary(outdoor,tex,clock,player,low,sunDirection,conditions)
   const {solids,refresh,tree}=landscape(outdoor,models,tex,clock,player,low,star?.children[0].geometry)
-  return {solids,tree,update(dt,time,position){
+  return {coast,solids,tree,update(dt,time,position){
     outdoor.visible=position.x<=800
     if(!outdoor.visible)return
     const sky=scene.userData

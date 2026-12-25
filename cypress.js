@@ -1,3 +1,4 @@
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import {Person} from './art/story/person.js'
 import {wall} from './parkour.js'
@@ -28,6 +29,17 @@ export async function createEstate({scene,world,site,save,load,low}){
    pieces.set(m.name,m);m.geometry.computeBoundingBox();m.geometry.computeBoundingSphere()
    m.material.side=T.FrontSide;m.receiveShadow=true;m.castShadow=!low
  })
+ // Use the original meshes for assembly and cutaways. Only the pennant moves
+ // outside, so batch the other components once when the layout changes.
+ let exterior
+ function batch(){
+   if(exterior){root.remove(exterior);exterior.geometry.dispose()}
+   const geometry=mergeGeometries([...built].filter(k=>k!=='Pennant').map(k=>pieces.get(k).geometry))
+   geometry.deleteAttribute('uv')
+   exterior=new T.Mesh(geometry,pieces.get('Board').material)
+   exterior.receiveShadow=true;exterior.castShadow=!low;exterior.visible=false
+   root.add(exterior)
+ }
  const nell=new Person(await load('story/t_granny'),1.92)
  scene.add(nell.root);nell.root.position.set(-3.45,1.25,32.65)
  const marker=new T.Mesh(new T.OctahedronGeometry(.18),new T.MeshBasicMaterial({color:0xffdb7b}))
@@ -65,13 +77,13 @@ export async function createEstate({scene,world,site,save,load,low}){
  let built,parts,job=null,view=0,insideView=0,drill=null
  const active=key=>key==='Builder'||built.has(key)||built.has(key+'Floor')
  function interior(p){
-   if(!save.house)return false
+   if(!save.house||p.y>5.4)return false
    if(abs(p.x)<(save.house===1?4:5)&&p.z>37.84&&p.z<(save.house===1?45:47))return true
    return abs(p.x)<12&&p.z>39&&p.z<46&&active(p.x>0?'Roost':'Arcade')
  }
  function refresh(){
    built=sections(save.house,data)
-   reset()
+   reset();batch()
    for(const s of stops)s.disabled=!active(s.key)
    const a=world.solids
    for(let i=a.length-1;i>=0;i--)if(a[i].home)a.splice(i,1)
@@ -159,6 +171,7 @@ export async function createEstate({scene,world,site,save,load,low}){
    const state=dragon.root.userData
    state.indoors=interior(p)
    state.homeGoal=null;ball.visible=false
+   state.homeAim=null
    if(!drill)return
    if(!state.indoors||p.x<4.7){drill=null;return}
    const {kind,from,finish}=drill
@@ -177,6 +190,7 @@ export async function createEstate({scene,world,site,save,load,low}){
      ball.position.lerp(target,f)
      if(f>0&&f<1)fx.emit(ball.position,0xffae42,.46,2)
      if(f===1&&drill.hit<=i){drill.hit++;fx.emit(target,0xffdb6b,1.1,17);sound('take')}
+     state.homeAim=40.1
      target.z=41.84
    }
    state.homeGoal=target
@@ -217,7 +231,10 @@ export async function createEstate({scene,world,site,save,load,low}){
    if(view>.001){camera.position.lerp(eye,view);focus.lerp(centre,view)}
    if(view>.001||insideView>.001)camera.lookAt(focus)
    const c=camera.position,open=indoors||insideView>.38||job?.indoor&&!reduce
-   for(const [name,m] of pieces)m.visible=parts.has(name)
+   const behind=c.z>37.5&&c.z<47.5&&abs(c.x)<12.5&&c.y<7&&p.y<4
+   exterior.visible=!open&&!job&&!behind
+   for(const [name,m] of pieces)m.visible=(!exterior.visible||name==='Pennant')&&parts.has(name)
+   if(exterior.visible)return
    const hide=name=>{pieces.get(name).visible=false}
    if(open){
      for(const name of ['KeepRoof','Crown','Sanctum','Pennant','Lights','Chimes','GardenGate','Canopy','Banner'])hide(name)
@@ -234,7 +251,7 @@ export async function createEstate({scene,world,site,save,load,low}){
        if(c.z>45.3||abs(c.x)>11.5)hide(prefix+'Back')
      }
      for(const key of ['Canopy','Banner'])if(parts.has(key)&&(job?.project?.id===key||c.z<42&&focus.x> -1))pieces.get(key).visible=true
-   }else if(!job&&c.z>37.5&&c.z<47.5&&abs(c.x)<12.5&&c.y<7&&p.y<4){
+   }else if(!job&&behind){
      // Looking out of a doorway from the courtyard.
      for(const name of parts)if(/Roof|Front|Back|Rear|East|West|Dome|Pennant|Crown/.test(name))hide(name)
    }

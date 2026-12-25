@@ -1,33 +1,35 @@
 import {vaults,depthIndex,layout,discovery} from './depths.js'
 import {height,trailValue} from './world.js'
+import {coasts,bearing} from './shoals.js'
 import {radius,weights} from './biomes.js'
 import {wrecks,territories,newBosses,checkpoints} from './frontier.js'
 import {landmarks} from './realm.js'
 
-// One texel per metre. The cartographer uses the same elevation and path
+// Two metres per atlas texel, one for the local radar. The cartographer uses the same elevation and path
 // samples as the ground shader so the fords and ridges match the game.
 let terrain
 function relief(){
  if(terrain)return terrain
- return terrain=terrainPatch(-radius,-radius,radius*2)
+ return terrain=terrainPatch(-radius,-radius,radius,2)
 }
 
 // The HUD requests just its local patch, leaving the full atlas lazy.
-export function terrainPatch(left,top,side){
+export function terrainPatch(left,top,side,stride=1){
  const map=document.createElement('canvas')
  map.width=map.height=side
  const ctx=map.getContext('2d'),image=ctx.createImageData(side,side),data=image.data
  const hues=[[137,79,54],[114,150,165],[52,112,89],[89,74,109]]
  for(let v=0;v<side;v++)for(let u=0;u<side;u++){
-   const x=u+left,z=v+top,d=Math.hypot(x,z)
+   const x=u*stride+left,z=v*stride+top,d=Math.hypot(x,z)
    if(d>radius)continue
-   const i=4*(u+side*v),h=height(x,z),road=trailValue(x,z),w=weights(x,z)
+   const i=4*(u+side*v),h=height(x,z),road=h>=0?trailValue(x,z):0,w=d>402?null:weights(x,z)
    const grain=((Math.imul(x,132751)^Math.imul(z,497523))&31)*.6-9
    const light=Math.min(62,Math.max(-48,(h-height(x-2,z-2))*32))+grain+Math.min(42,h*4)
    for(let c=0;c<3;c++){
      const base=[95,105,66][c]
      let color=base
-     for(let j=0;j<4;j++)color+=w[j]*(hues[j][c]-base)
+     if(!w)color=hues[coasts[bearing(x,z)].element-1][c]
+     else for(let j=0;j<4;j++)color+=w[j]*(hues[j][c]-base)
      const land=color+light+(Math.floor(h*3)%6===0?6:0)
      const sea=[20,54,62][c]+grain*.4+Math.max(0,1+h*2)*25
      data[i+c]=h<0?sea:land+road*([211,172,100][c]-land)*.88
@@ -45,7 +47,7 @@ export function drawAtlas(sheet,p,save,quest,pin,change){
  canvas.width=canvas.height=1024
  canvas.setAttribute('aria-label','Map of Mudtopia. Click to set a waypoint.')
  info.className='cartography'
- info.innerHTML='<span>◆ Objective &nbsp; <i>● You</i> &nbsp; ✧ Passage &nbsp; · &nbsp; Click to mark</span> <button>Zoom in</button> <button>Clear pin</button>'
+ info.innerHTML='<span>'+(save.story?.roam?'Free roam':'◆ Objective')+' &nbsp; <i>● You</i> &nbsp; ✧ Passage &nbsp; · &nbsp; Click to mark</span> <button>Zoom in</button> <button>Clear pin</button>'
  sheet.append(canvas,info)
  const [zoom,clear]=info.querySelectorAll('button')
  const g=canvas.getContext('2d'),tau=Math.PI*2,base=relief()
@@ -75,15 +77,26 @@ export function drawAtlas(sheet,p,save,quest,pin,change){
    g.drawImage(base,X(-radius),Y(-radius),2*k*radius,2*k*radius)
    g.strokeStyle='#ffeeaf26';g.lineWidth=1.5
    g.beginPath()
-   for(let j=-350;j<=350;j+=50){
+   for(let j=-750;j<=750;j+=50){
      g.moveTo(X(j),0);g.lineTo(X(j),1024);g.moveTo(0,Y(j));g.lineTo(1024,Y(j))
    }
    g.stroke()
+   for(const d of coasts){
+     const [x,z]=d.camp,known=save.coast?.camps&1<<d.i,lit=save.coast?.lit&1<<d.i
+     const [u,v]=d.at(585)
+     if(!close)type(d.name,X(u),Y(v)+(d.i===2||d.i===6?-31:0),lit?'#9cffcb':'#ffdfaa',24)
+     type(known?'✧':'◇',X(x),Y(z),known?'#ffdb90':'#bbc5c0',32)
+     type(lit?'✓':'♜',X(d.spire[0]),Y(d.spire[1]),lit?'#95efc5':'#ffe7c0',29)
+     if(close){
+       type(d.name,X(x),Y(z)+34)
+       type(d.task==='hunt'?'Hunt':d.task==='cipher'?'Dial':'Lens',X(d.trial[0]),Y(d.trial[1]))
+     }
+   }
    for(let i=0;i<4;i++){
     const r=territories[i],b=newBosses[i],x=X(b[2]),y=Y(b[3])
-    if(!close)type(r.name,X(r.x*252),Y(r.z*248)+(r.x?-64:r.z>0?90:0),r.css,26)
+    if(!close)type(r.name,X(r.x*259),Y(r.z*260)+(r.x?-47:r.z>0?58:-60),r.css,20)
     type(save.bosses&(1<<i)?'✓':'♛',x,y,'#ffb79d',38)
-    type(r.boss,x,y+35,'#fff2d5',21)
+    if(close)type(r.boss,x,y+35,'#fff2d5',21)
     const [,u,v]=checkpoints[i+1]
     type('✧',X(u),Y(v),save.story?.met&(1<<i)?'#ffdc91':'#c0c8c7',36)
     const d=vaults[i],state=discovery(save,i)
@@ -103,11 +116,11 @@ export function drawAtlas(sheet,p,save,quest,pin,change){
      if(close)type(name,X(x),Y(z)+35)
    })
    for(const [name,u,v] of landmarks.slice(0,9)){
-     if(!close&&name!=='Lantern Mire'&&name!=='Crown Clubhouse')continue
+     if(!close&&name!=='Lantern Mire')continue
      ring(X(u),Y(v),6,'#15201e',3,'#fff6c9')
      type(name,X(u),Y(v)+(v>0?32:-28),'#ffefc9',close?23:22)
    }
-   mark(quest[1],quest[2],'#ffca50',13)
+   if(!save.story?.roam)mark(quest[1],quest[2],'#ffca50',13)
    if(pin)mark(...pin,'#4efcd7',12)
    ring(X(p.x),Y(p.z),11,'#101e21',4,'#fff')
    ring(X(p.x),Y(p.z),21,'#fff',2)
@@ -137,6 +150,7 @@ export function drawAtlas(sheet,p,save,quest,pin,change){
 }
 
 function underground(sheet,p,save,quest,i){
+ if(save.story?.roam)quest=['Free roam']
  const d=vaults[i],state=discovery(save,i),{cx,cells,shrines}=layout(i)
  const canvas=document.createElement('canvas'),info=document.createElement('div')
  sheet.querySelector('h2').textContent=d.name
@@ -171,7 +185,7 @@ function underground(sheet,p,save,quest,i){
    label(state.lit&(1<<n)?'✓':'✧',X(x),Y(z)+11,accent,38)
  }
  label('Exit',512,975)
- label('◆',X(quest[1]),Y(quest[2])+12,'#f3c359',34)
+ if(!save.story?.roam)label('◆',X(quest[1]),Y(quest[2])+12,'#f3c359',34)
  g.beginPath();g.arc(X(p.x),Y(p.z),12,0,Math.PI*2)
  g.lineWidth=6;g.strokeStyle='#0b1819';g.fillStyle='#fff';g.fill();g.stroke()
 }

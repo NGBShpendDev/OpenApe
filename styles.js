@@ -1,5 +1,6 @@
 // Timing is in simulation seconds. Animation, root travel and impact all
 // read the same move. The sixth slot is a charged ultimate, bound to Z.
+import {accessible,chosen,equipUltimate,ultimates,roots} from './paths.js'
 import {spells} from './magic.js'
 const move=(name,form,icon,power,cost,cd,contact,duration,reach,description,extra={})=>
   ({name,form,icon,power,cost,cd,contact,duration,reach,description,...extra})
@@ -95,37 +96,48 @@ export const styles={
 }
 export const schools=Object.keys(styles)
 export const tint=id=>parseInt(styles[id].color.slice(1),16)
-export const milestones=[0,45,110,200,320,470,660]
-export const paths=[[],[0],[1],[0],[3],[2,4]]
+export const milestones=[0,45,110,200,320,470,660,970,1300,1660,2050,2470,2920,3400,3910,4450,5020,5620,6250,6910,7600]
+export const paths=roots
 export function createSchools(save,skills,persist){
  const data=save.schools??={}
  for(const id of schools.slice(1))data[id]??={xp:0,learned:[]}
  if(!schools.includes(save.style))save.style='magic'
- const learned=id=>id==='magic'?save.skills.magic.learned.filter(i=>i<6):data[id].learned
+ const learned=id=>id==='magic'?save.skills.magic.learned:data[id].learned
  const has=(id,index)=>learned(id).includes(index)
- const rank=id=>id==='magic'?Math.min(6,skills.level('magic')-1):milestones.filter(x=>x<=data[id].xp).length-1
+ const rank=id=>id==='magic'?skills.level('magic')-1:milestones.filter(x=>x<=data[id].xp).length-1
  const points=id=>id==='magic'
-   ?Math.min(skills.points('magic'),6-learned(id).length)
+   ?skills.points('magic')
    :rank(id)-learned(id).length
- const open=(id,n)=>paths[n].every(i=>has(id,i))
+ const open=(id,n)=>accessible(id,n,i=>has(id,i))
  function train(id,n){
-   if(id==='magic'||!Number.isInteger(n)||n<0||n>5||has(id,n)||points(id)<=0||!open(id,n))return false
-   data[id].learned.push(n);persist();return true
+   if(id==='magic'||!Number.isInteger(n)||n<0||n>=paths.length||has(id,n)||points(id)<=0||!open(id,n))return false
+   data[id].learned.push(n)
+   if(n>=18)data[id].ultimate=n
+   persist();return true
  }
  function earn(id,xp){
-   if(id==='magic'||rank(id)>=6)return false
+   if(id==='magic'||!Number.isFinite(xp)||xp<=0||rank(id)>=paths.length)return false
    const old=rank(id)
-   data[id].xp=Math.min(milestones[6],data[id].xp+xp)
+   data[id].xp=Math.min(milestones.at(-1),data[id].xp+xp)
    persist()
    return rank(id)>old
  }
  function trainingBonus(id){
    // Magic scales through its existing levels. Additional technique talents
    // keep the other disciplines competitive as the campaign progresses.
-   return Math.max(0,learned(id).length-1)*10
+   return Math.max(0,Math.min(6,learned(id).length)-1)*10
  }
+ const record=id=>id==='magic'?save.skills.magic:data[id]
+ const equipped=id=>chosen(record(id))
+ const equip=(id,n)=>schools.includes(id)&&equipUltimate(record(id),n,persist)
  function moveFor(id,i){
    const m={...styles[id].moves[i]}
+   const variant=m.ultimate&&equipped(id)
+   if(variant){
+     const [name,icon,description,power,radius]=ultimates[id][variant-18]
+     Object.assign(m,{variant,name,icon,description,power,radius})
+     if(!m.remote)m.reach=radius
+   }
    if(id==='magic')return m
    if(has(id,0)){
      const bonus=12+trainingBonus(id)*(m.ultimate?.4:1)
@@ -141,7 +153,31 @@ export function createSchools(save,skills,persist){
      if(i===1&&has(id,1))m.cost=0
      if(i===2&&has(id,2)){m.travel=11;m.reach=15;m.cd=1.6}
    }
+   const trait=n=>has(id,n)
+   switch(m.form){
+     case 'cut':if(trait(6))m.power*=1.2;break
+     case 'cross':if(trait(7))m.cost-=10;if(trait(13))m.cd-=2;if(trait(17))m.power*=1.25;break
+     case 'thrust':if(trait(8)){m.travel+=3;m.reach+=3}break
+     case 'smash':if(trait(9))m.reach+=2;if(trait(15))m.power*=1.4;break
+     case 'spin':if(trait(12))m.reach+=2;break
+     case 'wave':if(trait(6))m.cost=0;break
+     case 'fault':if(trait(7))m.cd-=2;if(trait(11))m.power*=1.3;if(trait(17))m.reach+=8;break
+     case 'hail':if(trait(8))m.radius+=2;break
+     case 'flame':if(trait(9))m.cost-=8;if(trait(13))m.radius+=2;break
+     case 'fork':if(trait(10))m.power*=1.25;break
+     case 'bash':if(trait(6))m.reach+=1.5;if(trait(10))m.power*=1.3;break
+     case 'heal':if(trait(7))m.cd-=3;break
+     case 'return':if(trait(8))m.cost=0;if(trait(12))m.power*=1.25;break
+     case 'toll':if(trait(9))m.reach+=3;break
+     case 'guard':if(trait(13))m.cost=0;break
+     case 'wing':if(trait(6))m.reach+=2;break
+     case 'glide':if(trait(7))m.cost=0;if(trait(12))m.power*=1.35;break
+     case 'rise':if(trait(8))m.power*=1.3;break
+     case 'dive':if(trait(10))m.cost=0;if(trait(16))m.reach+=3;break
+     case 'gale':if(trait(9))m.reach+=3;if(trait(13))m.cd-=2;if(trait(17))m.power*=1.3;break
+   }
+   m.power=Math.round(m.power)
    return m
  }
- return {data,has,rank,points,open,train,earn,moveFor,learned,trainingBonus}
+ return {equip,equipped,data,has,rank,points,open,train,earn,moveFor,learned,trainingBonus}
 }

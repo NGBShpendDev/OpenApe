@@ -1,3 +1,4 @@
+import {workRewards} from './field-talents.js'
 import {footfalls} from './footfalls.js'
 import {tiers,homeCost as buildCost,complete,quote} from './homestead.js'
 import {homeLife} from './home-life.js'
@@ -37,6 +38,9 @@ import {createDragon} from './dragon.js'
 import {animateMount} from './mounts.js'
 import {tradeEffects} from './handwork.js'
 import {timingBand,timedTap} from './crossing.js'
+import {radius as mapRadius} from './biomes.js'
+import {createLens} from './lens.js'
+import {createChronicle} from './chronicle.js'
 import {createSaga} from './saga.js'
 import {changePhase,recover,interrupt,resetEncounter,createCrowd} from './encounters.js'
 import {createCombat,phaseOf,ranged} from './combat.js'
@@ -54,12 +58,17 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  try{
   const previous=key&&localStorage.getItem(key)
   first=!previous
-  if(previous)Object.assign(save,JSON.parse(previous))
+  if(previous){
+   const data=JSON.parse(previous)
+   if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Invalid save')
+   Object.assign(save,data)
+   try{localStorage.setItem(key+'.previous',previous)}catch{/* Keep the live slot writable even if storage is full. */}
+  }
  }catch{storage=false}
  function persist(){
   if(autoplay||trial)return true
   if(!storage)return false
-  try{localStorage.setItem(key,JSON.stringify(save));return true}
+  try{save.savedAt=Date.now();localStorage.setItem(key,JSON.stringify(save));return true}
   catch{$('toast').textContent='Local save unavailable';return false}
  }
  if(element)chooseDragon(save,element)
@@ -75,7 +84,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  save.worldTime=readTime(save.worldTime)
  const almanac=$('almanac')
  await stage('Shaping the landscape',38)
- const [hero,world,forms,drake,breath,crests,kit,ornaments,shapes]=await Promise.all([createHero(load,save.gear),createWorld(scene,load),load('combat-forms'),load(starter.model),load('dragon/starters/breath'),load('boss-forms'),load('crossing'),load('finishers'),load('strike-shapes')])
+ const [hero,world,forms,drake,breath,crests,kit,ornaments,shapes,dialModel]=await Promise.all([createHero(load,save.gear),createWorld(scene,load),load('combat-forms'),load(starter.model),load('dragon/starters/breath'),load('boss-forms'),load('crossing'),load('finishers'),load('strike-shapes'),load('chronicle/dial')])
  await stage('Gathering the realm',65)
  const realm=await furnish(scene,world,save),fx=effects(scene)
  const combat=createCombat(scene,fx,crests,()=>preferences.motion)
@@ -86,7 +95,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  await stage('Preparing the first view',90)
  let fallingStar=null,impactTime=0,buffered=null
  const {enemies,sites,mounts}=realm
- const spawn=()=>Array.isArray(save.spawn)&&save.spawn.length===2&&save.spawn.every(Number.isFinite)&&Math.hypot(...save.spawn)<=380?save.spawn:[0,12]
+ const spawn=()=>Array.isArray(save.spawn)&&save.spawn.length===2&&save.spawn.every(Number.isFinite)&&Math.hypot(...save.spawn)<=mapRadius?save.spawn:[0,12]
  const [sx,sz]=spawn(),p=v(sx,floor(sx,sz),sz)
  scene.add(hero.root);hero.root.rotation.y=Math.PI
  $('actions').innerHTML=menuButtons()
@@ -103,12 +112,13 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      const at=changed==='weapon'?hero.tip.getWorldPosition(v()):hero.root.position.clone()
      fx.emit(at,gearCatalog[save.gear[changed]]?.color??0xffdf91,.8,8)
    }
- },book,enemies,sites)
+ },book,enemies,sites,persist)
  const growth=createGrowth(save,skills,book,scene,hero.root,handle)
  const drops=createLoot(scene,p,equipment,fx,hud,persist,handle)
  const {min,max,abs,cos,sin,atan2,hypot,PI}=Math
  const clamp=T.MathUtils.clamp,damp=T.MathUtils.damp
  const dist=a=>hypot(p.x-a.x,p.z-a.z)
+ const vital=i=>skills.has('vitality',i)
  const maxHp=()=>100*skills.power('vitality')
  const velocity=v(),keys=new Set(),missiles=[],cool=spells.map(()=>0)
  const aim=v(0,0,-1),dash=v(),look=v(),cameraGoal=v()
@@ -159,11 +169,12 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      fighting.press(i,manual)
    }
  }
- const dragon=createDragon({model:drake,breath,scene,p,save,skills,heal:n=>{hp=min(maxHp(),hp+n)},hud,fx,persist,floor,aim,blocked,damage,reduced:()=>preferences.motion})
+ const dragon=createDragon({enemies,handle,model:drake,breath,scene,p,save,skills,heal:n=>{hp=min(maxHp(),hp+n)},hud,fx,persist,floor,aim,blocked,damage,reduced:()=>preferences.motion})
  const flight=createFlight({dragon,aim,p,scene,camera,velocity,hero:hero.root,enemies,solids:world.solids,fx,hud,floor,damage,blocked,handle,reduced:()=>preferences.motion})
  const sky=flight.state
  const follow=chase(),convergence=v()
  function teleport(x,z){
+   chronicle.reset()
    follow.reset();convergence.set(0,0,0)
    flight.setMounted(false,t)
    if(t>0)dragon.recall()
@@ -183,10 +194,17 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(locked)locked.locked=false
    locked=null;yaw=x>800||(x===0&&z===12)?0:atan2(x,-z);hero.root.rotation.y=PI-yaw
  }
- if(save.spawn)teleport(sx,sz)
  const canTravel=()=>quiet<=0&&ride<0&&!work&&alt<1&&!falling&&!enemies.some(e=>!e.dead&&dist(e.pos)<18&&e.chasing)
- const saga=createSaga({kit,fx,scene,save,p,world,realm,skills,persist,hud,hero,camera,canTravel,teleport})
- const muted=()=>$('system').open||$('panel').open||skills.open||saga.open
+ const chronicle=createChronicle({save,fresh:first&&!trial&&!autoplay,model:dialModel,world,scene,realm,p,persist,hud,fx,floor,combat})
+ hud.route(chronicle.objective)
+ if(save.spawn)teleport(sx,sz)
+ const saga=createSaga({chronicle,kit,fx,scene,save,p,world,realm,skills,persist,hud,hero,camera,canTravel,teleport})
+ const lens=createLens(camera,$('view'),drawPhoto,floor)
+ function photo(){
+   if(muted()||director)return
+   keys.clear();drag=null;lens.open(look)
+ }
+ const muted=()=>lens.active||$('system').open||$('panel').open||skills.open||saga.open
  // Keep impact labels anchored in the world while the player turns.
  const hits=[],screen=v()
  function hit(at,text,color='#ffeac0',height=1.6){
@@ -318,7 +336,13 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(project&&quote(save,project,skills.has('construction')).reason)return
    const k=s.type,bag=save
    if(k==='merchant'){keys.clear();drag=null;return hud.open('Market',s.region)}
-   if(k==='story'){keys.clear();drag=null;return saga.interact(s)}
+   if(k==='dial'){keys.clear();drag=null;return chronicle.align(s.i)}
+   if(k==='story'){
+     keys.clear();drag=null
+     if(s.kind==='guide')chronicle.credit(1)
+     if(s.kind==='keeper'&&!(save.story.met&1<<s.number))chronicle.clear()
+     return saga.interact(s)
+   }
    if(k==='throne'){
     if(save.crowned)return rest()
     if(save.seals!==7)return hud.toast('Defeat both guardians and Gravemaw first')
@@ -355,11 +379,15 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
       if(s.bush||s.tree)s.ready=t+14
     }
     const base=k==='construction'?80:k==='taming'?75:30
-    if(this.perfect){
-      save.pearls=(save.pearls||0)+1
-      msg+=' · +1 river pearl · +20 bonus XP'
+    const extra=workRewards(k,i=>skills.has(k,i),this.perfect)
+    stamina=min(100,stamina+extra.stamina);mana=min(100,mana+extra.mana)
+    for(const [item,n] of Object.entries(extra.gains)){
+      bag[item]=(bag[item]||0)+n
+      msg+=' · +'+n+' '+(item==='pearls'?'river pearl'+(n>1?'s':''):item)
     }
-    fx.emit(p,0x9cffe0,1.6);gain(k,base+(this.perfect?20:0),msg)
+    if(extra.xp)msg+=' · +'+extra.xp+' bonus XP'
+    fx.emit(p,0x9cffe0,1.6);gain(k,base+extra.xp,msg)
+    if(k==='foraging')chronicle.credit(2)
    }}
  }
  function findSite(){
@@ -439,6 +467,10 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  const attuned=new Map()
  let iceShell=0
  function empower(raw,i){
+   if(i!==8&&raw>0&&chronicle.counter(t)){
+     raw*=1.5;hit(p,'Counter · +50%','#ffde82',2.6)
+     if(!preferences.motion)fx.emit(p,0xfacd68,1,12)
+   }
    if(i===8||!equipment.active.length||raw<=0)return raw
    for(const set of equipment.active){
      if(attuned.get(set.key)>t)continue
@@ -461,7 +493,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(e.dead)return
    if(blocked(e)){fail(blocked(e));return}
    const multiplier=reaction(e,i,t),shatter=multiplier===2,burst=multiplier>1
-   const raw=empower(styleHit?.amount??damageFor(skills,i,scale*multiplier),i)
+   const raw=i===8&&!styleHit.burn?dragon.empower(e,styleHit.amount,styleHit.variant):empower(styleHit?.amount??damageFor(skills,i,scale*multiplier),i)
    const amount=e.openUntil>t&&i!==8?Math.round(raw*1.25):raw
    if(i!==8){
      if(t>streak.until||!streak.hits){streak.hits=0;streak.total=0}
@@ -478,7 +510,15 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(!styleHit?.burn)ecology.signal(e,t)
    if(i===8&&!styleHit.burn){
      const frozen=e.frozen
-     const drain=dragonImpact(starter.id,e,t,dealt)
+     const drain=dragonImpact(starter.id,e,t,dealt,dragon.knows,styleHit.variant)
+     if(dragon.knows(14)){
+       if(dragon.kind==='fire')dragon.life.heal(6)
+       if(dragon.kind==='dark')dragon.life.heal(dealt*.2)
+     }
+     if(dragon.knows(15)){
+       if(dragon.kind==='ice')iceShell=max(iceShell,t+1)
+       if(dragon.kind==='dark')mana=min(100,mana+8)
+     }
      if(drain){
        const heal=min(drain,maxHp()-hp)
        hp+=heal
@@ -492,7 +532,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    }
    if(i===0)e.charged=t+markDuration(skills)
    if(i===3){
-     e.frozen=t+(e.boss||e.seal?1.6:3)
+     e.frozen=t+(e.boss||e.seal?1.6:skills.has('magic',13)?5:3)
      if(!e.boss&&!e.seal){combat.cancel(e);e.cd=.5}
      spellFx.ice(e,e.frozen-t)
    }
@@ -506,10 +546,12 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     e.hp=0;e.dead=e.seal||e.boss?Infinity:28;e.deathAge=0;e.ring.visible=false;e.soaked=e.charged=e.frozen=0;e.burn=null
     const gold=drops.spawn(e)
     hit(e.pos,'+'+gold+' gold','#ffdb75',e.h+.73)
-    save.seals|=e.seal;save.kills++;dragon.earn(8);dragon.train(20)
+    save.seals|=e.seal;save.kills++;if(vital(16))hp=min(maxHp(),hp+8)
+    dragon.earn(8);dragon.train(20)
     if(e.boss)save.bosses|=1<<(e.boss-1)
     const hadPin=save.story?.pin,hadSpark=save.story?.oracle
     saga.kill(e)
+    chronicle.kill(e)
     if(!hadPin&&save.story?.pin)hit(p,'Foundry pin recovered','#ffde85',2.4)
     if(!hadSpark&&save.story?.oracle)hit(p,'Lantern spark recovered','#97ffd4',2.4)
     fx.emit(e.pos,0xffc354,e.h*1.4,35)
@@ -557,7 +599,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    }
    const struck=new Set()
    let target=first,from=first.pos.clone();from.y+=27
-   while(target&&!target.dead&&struck.size<(empowered?5:3)){
+   while(target&&!target.dead&&struck.size<(empowered?5:3)+(skills.has('magic',14)?2:0)){
      const to=target.pos.clone();to.y+=target.h*.51
      combat.lightning(from,to,0xffc443)
      if(empowered)combat.lightning(from.clone().add(v(2,0,-1)),to,0x72faff)
@@ -603,6 +645,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
        if(i!==4)fx.emit(q,color,i===1?3.8:1.55,i===1?20:9)
      }
      if(landed){
+       visual.spellHit(i,q,detonated||empowered)
        const finisher=fighting.spellHit(ticket,q,detonated||empowered,i)
        if(finisher?.mana){
          mana=min(100,mana+finisher.mana)
@@ -613,7 +656,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
        const result=onSpellHit(skills,i,detonated,combo)
        if(result.mana)mana=min(100,mana+result.mana)
        if(i===2){
-         const restored=min(maxHp()-hp,24)
+         const restored=min(maxHp()-hp,skills.has('magic',11)?36:24)
          hp+=restored
          if(restored>.5)hit(p,'+'+Math.round(restored),'#a1ffd5')
        }
@@ -643,13 +686,20 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      dragon.hurt((e.boss||e.seal?19:12)*(a.beat>1?.74:1))
    }
    if(dodge>0&&(threatened||e.evading)){
-     mana=min(100,mana+20);hit(p,'Evaded · +20 mana','#acf1ff')
+     if(ride<0)visual.defend(save.style,dash,false)
+     const perfect=dodge>.65&&e.evading
+     mana=min(100,mana+20)
+     hit(p,perfect?'Perfect dodge · Counter ready':'Evaded · +20 mana',perfect?'#ffe095':'#acf1ff')
+     if(perfect){
+       chronicle.prime(t);impactTime=max(impactTime,.105)
+       if(!preferences.motion)fx.seal(p,new T.Color(0xfce6aa),2.2)
+     }
      gain('vitality',16,'',true)
    }else if(!threatened)return
    else if(parry>.39){
      const from=p.clone(),to=e.pos.clone();from.y+=1.4;to.y+=e.h*.56
      combat.lightning(from,to,0x83ffde)
-     fx.emit(from,0x88ffe1,2.9,23)
+     visual.defend(save.style,to.clone().sub(from),true)
      e.stunned=t+(e.boss?.78:1.5);e.rush=null;interrupt(e,t)
      mana=min(100,mana+25);stamina=min(100,stamina+15)
      hit(p,'Parried · +25 mana','#8affef',2.3)
@@ -659,18 +709,19 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      interrupt(e,t)
      iframe=.32;impactTime=.05;stagger=.08
    }else if(save.ward&&wardReady<=t){
-     save.ward--;wardReady=t+5;iframe=.45;persist()
+     save.ward--;wardReady=t+(vital(17)?3:5);iframe=.45;persist()
      fx.emit(p,0xfce693,2.3);hit(p,'Warded','#fce693')
    }else{
      const base=(e.boss?23+3*e.phase:e.seal?24:e.h>3?19:13)*(a.beat>1?.74:1)
-     const harm=Math.round(base*(skills.has('vitality')?.85:1)*(skills.has('vitality',8)?.9:1)*(1-equipment.stats.guard/100)*(iceShell>t ? .7 : 1))
+     const harm=Math.round(base*(vital(18)?.88:1)*(skills.has('vitality')?.85:1)*(skills.has('vitality',8)?.9:1)*(1-equipment.stats.guard/100)*(iceShell>t ? .7 : 1))
      if(ride===3&&dragonHit)dragon.hurt(harm)
      if(a.element===2)frostUntil=t+1.45
      if(a.name==='Sapping roots')e.hp=min(e.max,e.hp+harm)
-     fighting.hurt();streak.hits=0;buffered=null;hp-=harm;hit(p,'−'+harm+(a.element===2?' · Chilled':''),'#ff9685')
+     chronicle.hit();fighting.hurt();streak.hits=0;buffered=null;hp-=harm;hit(p,'−'+harm+(a.element===2?' · Chilled':''),'#ff9685')
      stagger=.17;hurt=.46;quiet=5;work=null;combo=0
      gain('vitality',9,'',true)
      if(hp<=0){
+       chronicle.death(e)
        teleport(...spawn())
        iframe=2;cool.fill(0)
        hp=maxHp();mana=stamina=100
@@ -758,7 +809,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     // the original line, so a lateral dodge creates a counterattack window.
     const dx=(chase?p.x:e.x)-e.pos.x,dz=(chase?p.z:e.z)-e.pos.z
     const gap=hypot(dx,dz),reach=e.h*.57+1.5
-    const lunges=['hellhound','frostclaw','shadeguard','ashknight'].includes(e.id)
+    const lunges=e.form==='Stag'||['hellhound','frostclaw','shadeguard','ashknight'].includes(e.id)
     const attackRange=e.boss?32:e.seal?26:ranged(e)?20:lunges&&!(e.turn%3)?9:reach
     let anim='idle',rate=1
     if(e.risingUntil>t){
@@ -847,7 +898,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
        if(work){work=null;return}
        if(locked){lock(null);return}
      }
-     pause(save,slot,persist,trial,p,trial?null:startAutoplay)
+     pause(save,slot,persist,trial,p,trial?null:startAutoplay,photo)
      return
    }
    if(['KeyM','KeyH','KeyK','KeyI','KeyJ','KeyU','KeyO'].includes(code)){
@@ -866,6 +917,12 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
        sound('take')
        fx.emit(work.target,0xffdb76,1.55,14)
      }
+     return
+   }
+   if(code==='Digit6'){
+     const variant=dragon.castUltimate(ride===3?flight.target():enemyTarget())
+     if(variant===19&&dragon.kind==='ice')iceShell=max(iceShell,t+6)
+     if(variant===19&&dragon.kind==='dark')mana=stamina=100
      return
    }
    if(code==='KeyY'&&!fighting.action)return rideOn(3)
@@ -893,8 +950,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      if(blocked(e))hud.toast(blocked(e))
    }
    if(code==='KeyX'&&!work&&parryReady<=t&&dodge<=0&&alt<=2){
-     if(stamina<15)return fail('Recover stamina to parry')
-     fighting.cancel();stamina-=15;parry=1;parryReady=t+.92
+     const cost=vital(14)?10:15
+     if(stamina<cost)return fail('Recover stamina to parry')
+     fighting.cancel();stamina-=cost;parry=1;parryReady=t+.92
      sound('roll')
    }
    if(code==='KeyE'&&ride<0&&near&&!work&&!falling&&!dodge)action(near)
@@ -903,22 +961,25 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(code==='KeyQ'){
      if(!save.meals)return hud.toast('Cook fresh fish at camp first')
      if(hp>=maxHp())return hud.toast('Already at full health')
-     const heal=min(maxHp()-hp,44*skills.power('cooking'))
+     const heal=min(maxHp()-hp,(skills.has('vitality',19)?88:44)*skills.power('cooking'))
+     if(skills.has('cooking',19)){mana=min(100,mana+40);stamina=min(100,stamina+40)}
      hp+=heal;save.meals--;persist();fx.emit(p,0x8aff89,1.75);hit(p,'+'+Math.round(heal),'#a1ffd5')
    }
    if(code==='Space'&&ride>=0&&ride<2&&!falling&&!work){dy=7.3;falling=true}
-   if(code==='KeyF'&&stamina>=22&&dodge<=0&&!work){
+   if(code==='KeyF'&&stamina>=(vital(12)?17:22)&&dodge<=0&&!work){
      for(const e of enemies)e.evading=combat.threatened(e,p)
      const z=held('KeyW')-held('KeyS'),x=held('KeyD')-held('KeyA')
      dash.copy(aim).multiplyScalar(z).addScaledVector(v(cos(yaw),0,sin(yaw)),x)
      if(dash.lengthSq()<.1)dash.copy(velocity.lengthSq()>.1?velocity:aim)
-     fighting.cancel();dash.normalize();parry=0;sound('roll');stamina-=22;dodge=1;fx.emit(p,0x89ffff,1.6)
+     fighting.cancel();dash.normalize();parry=0;sound('roll');stamina-=vital(12)?17:22;dodge=1;fx.emit(p,0x89ffff,1.6)
    }
 
  }
  addEventListener('keydown',e=>{
    if(e.metaKey||e.ctrlKey||e.altKey||$('system').open||$('overlay').hidden)return
+   if(lens.active)return lens.key(e)
    if(director)return director.keydown(e)
+   if(e.code==='F2'){e.preventDefault();if(!e.repeat)photo();return}
    if(e.code==='Home'||e.shiftKey&&e.code==='KeyH'){
      e.preventDefault();if(!e.repeat)handle('Home');return
    }
@@ -1001,7 +1062,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    }else{
      const response=ride<0?steeringRate(velocity.x,velocity.z,dir.x,dir.z):12
      if(!traversal.coast)velocity.lerp(dir.multiplyScalar(rate*(sprint?1.55:1)),1-Math.exp(-dt*response))
-     stamina=clamp(stamina+dt*(sprint?-13:18+equipment.stats.stamina),0,100)
+     stamina=clamp(stamina+dt*(sprint?(save.coast?.ending==='open'?-9:-13):18+equipment.stats.stamina+(ride<0&&vital(15)?4:0)+(ride<0&&save.chronicle.gift==='road'?4:0)),0,100)
    }
    if(tech){
      velocity.copy(tech.dir).multiplyScalar(tech.stride||0)
@@ -1043,13 +1104,13 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      }else p.y=damp(p.y,ground,28,dt)
    }
    const r=hypot(p.x,p.z)
-   if(p.x<=800&&r>380){
-     p.x*=380/r;p.z*=380/r
+   if(p.x<=800&&r>mapRadius){
+     p.x*=mapRadius/r;p.z*=mapRadius/r
      if(boundary<t){boundary=t+4;hud.toast('The outer tide turns you back')}
    }
    if(ride>=0){
      save.ridden+=min(stride*dt,hypot(p.x-fromX,p.z-fromZ))
-     if(save.ridden>=80){save.ridden-=80;gain('taming',35,'',true)}
+     if(save.ridden>=80){save.ridden-=80;gain('taming',skills.has('taming',19)?60:35,'',true)}
    }
    const speed=velocity.length()
    const e=enemyTarget(),f=hero.root
@@ -1165,9 +1226,19 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    // Contract immediately when a wall comes between the camera and player,
    // and ease back out when the view clears. Close walls lift the view.
    let clearance=distance
+   // The pillars and backdrop start just outside the 18 m arena ring.
+   // Keep the camera on the fighting side of them as an ultimate pulls
+   // back. Leave space for the shoulder when fighting at the perimeter.
+   const rangeToCenter=boss&&e.boss&&ride<0?hypot(p.x-e.x,p.z-e.z):Infinity
+   const arena=rangeToCenter<21
+   const arenaLimit=max(17.65,rangeToCenter+3.4)+distance*T.MathUtils.smoothstep(rangeToCenter,17,21)
    const samples=Math.ceil(distance/.19)
    for(let i=1;i<=samples;i++){
      const q=probe.lerpVectors(look,cameraGoal,i/samples)
+     if(arena&&hypot(q.x-e.x,q.z-e.z)>arenaLimit){
+       clearance=max(.13,(i-1)*distance/samples)
+       break
+     }
      if(q.y<max(.24,height(q.x,q.z)+.34)||closeSolids.some(a=>!a.person&&!a.cutaway&&cameraBlocked(a,q,height))){
        clearance=max(.13,(i-1)*distance/samples)
        break
@@ -1279,12 +1350,14 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    t+=dt;quiet-=dt;hurt=max(0,hurt-dt);cast=max(0,cast-dt/castDuration);dodge=max(0,dodge-dt/.46)
    parry=max(0,parry-dt/.55);iframe=max(0,iframe-dt)
    if(t>comboEnd)combo=0
-   if(quiet<0)hp=min(maxHp(),hp+dt*1.4*skills.speed('vitality'))
-   mana=min(100,mana+dt*((save.story.moth?12:9)+equipment.stats.mana))
+   if(quiet<0)hp=min(maxHp(),hp+dt*((save.coast?.ending==='veil'?2.4:1.4)*skills.speed('vitality')+(vital(11)?1:0)+(save.chronicle.gift==='kin'?1:0)))
+   mana=min(100,mana+dt*((save.story.moth?12:9)+equipment.stats.mana+(vital(13)?3:0)))
    cool.forEach((n,i)=>cool[i]=max(0,n-dt))
    fighting.advance(dt,t)
    motion(dt,rollSpeed)
+   if(chronicle.tick(dt,t))iframe=max(iframe,3)
    save.worldTime+=dt
+   save.played=(save.played||0)+dt
    const front=forecast(save.worldTime,p.x,p.z)
    weather(p,t,front,preferences.motion)
    if(t>hudDue){
@@ -1306,6 +1379,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     growth.check()
     hudDue=t+.066
     hud.setPowers(t,attuned,iceShell)
+    chronicle.survey(t,yaw)
     hud.compass(yaw);hud.stats(hp/maxHp()*100,mana,stamina,cool.map((n,i)=>min(1,n/cooldown(skills,i))),combo,max(0,comboEnd-t)/chainWindow,cool,fighting)
     styleHud.update(buffered?.i,t<streak.until?streak:null)
     if(director&&!work)hud.prompt('')
@@ -1321,7 +1395,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     }
     else if(ride===3)hud.prompt('')
     else if(ride>=0)hud.prompt(ride>=2?'Dismount  ·  Space rise  ·  C descend':'Dismount '+beasts[ride].name,0,'R')
-    else hud.prompt(t<ceremony?'':siteLabel(near))
+    else hud.prompt(t<ceremony||dodge>0||parry>0||cast>0||fighting.action?'':siteLabel(near))
     hud.target(ride===3?flight.stats(hp/maxHp(),stamina):t<ceremony?null:enemyTarget(true),t);$('hit').style.opacity=hurt*1.5
    }
    director?.tick(dt)
@@ -1333,6 +1407,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    yaw=-.19;pitch=.082;hero.root.rotation.y=PI-yaw
    sky.air=1;arm=10
  }
+ function drawPhoto(){draw(t,p)}
  frame(0);
  await stage('Passage open',100)
  if(!persist())hud.toast('Local save unavailable · Progress is temporary')

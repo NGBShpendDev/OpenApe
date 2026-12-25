@@ -1,0 +1,211 @@
+/* Nocturne. Brass edge light, ink blue silk and thin engraved dividers. */
+:is(#system,#saga,#panel,#artBook)[open]{
+ --gold:#ecd3a0;--leaf:#94dfeb;--rust:#e8ca91;--print:#e8e3d6;--mint:#ace7ff;
+ --line:#e8d09f42;--edge:#f1ce893d;--paper:linear-gradient(100deg,#1a2939f5,#0b1522ed);
+ color:#f5eedf;outline:0;border:1px solid #b9ab8878;
+ background:linear-gradient(115deg,#0b1019fc,#152434f7 54%,#0b121eee),url(art/lantern-mire.jpg) center/cover;
+ box-shadow:inset 0 1px #ecd6a43d,0 24px 90px #02030ab0;scrollbar-color:#9a8a69 #101924
+}
+:is(#system,#saga,#panel,#artBook)[open]::backdrop{background:#0308129c;backdrop-filter:blur(5px) saturate(.55)}
+:is(#artBook,#panel,#saga)[open] .bookNav{background:linear-gradient(90deg,#0a0d14,#18222e,#0a0d14);border-bottom:1px solid var(--line);height:52px}
+:is(#artBook,#panel,#saga)[open] .bookNav button{color:#c5cbd0;font:600 14px var(--serif);gap:9px;letter-spacing:.05em}
+:is(#artBook,#panel,#saga)[open] .bookNav button:is(:hover,[aria-current]){
+ color:#fff2c9;background:radial-gradient(ellipse at bottom,#cda25247,transparent 80%);box-shadow:inset 0 -2px #e1c793;text-shadow:0 0 14px #ffda7d88}
+:is(#panel,#system)[open] :is(.guideTabs button,.cartography button,.openForge,.mountList button,.cinder button,.homestead,.supplies>div),
+#saga[open] .saga-choice{background:#0c1524a3;border-color:var(--edge);color:#ede8db}
+:is(#panel,#system)[open] :is(.guideTabs button[aria-pressed=true],.guideTabs button:hover,.mountList button:enabled:hover,.openForge:hover,.cinder button:enabled:hover),
+#saga[open] .saga-choice:hover,#saga[open] .chapters nav button:is([aria-pressed=true],:hover){background:linear-gradient(95deg,#ebbe6638,transparent);color:#ffecca;box-shadow:inset 2px 0 #dabd88}
+#panel[open] .cinder,#saga[open] .chapters,#saga[open] .chapters section{background-color:#101b28}
+#panel[open] .cinder{background-image:linear-gradient(90deg,#1b2a3b,#0c1622)}
+#panel[open] .roostPage{box-shadow:inset 1px 0 var(--edge)}
+#sheet .roostPage :is(.bondPath,.dragonSize li,.roostOrders kbd,p){color:#bcc8d2;border-color:var(--edge)}
+#sheet .roostPage .dragonSize li[aria-current=true]{color:var(--leaf)}
+#sheet .roostPage button{background:#0e1828aa;border-color:var(--edge);color:#e7ddcd}
+#sheet .roostPage button:hover:enabled{background:#294058;color:white;border-color:var(--gold)}
+#sheet .roostPage .studyDragon,#sheet .roostPage .orderUltimate{background:linear-gradient(110deg,#735a37,#40341e);color:#ffedc9;width:100%}
+#sheet .roostPage .orderUltimate{margin-top:7px}
+#sheet .roostTrack progress::-webkit-progress-bar{background:#070e18}
+#sheet .roostPage .assistMode i:before{background:white}
+#drakeGauge .dgUltimate:not([hidden]){pointer-events:auto;display:block;position:absolute;top:100%;right:0;background:#09121eeb;color:#eee8d7;font:600 11px Inter;white-space:nowrap;padding:4px 7px;border:1px solid #b19e72}
+#drakeGauge .dgUltimate.charged{color:var(--element);box-shadow:0 0 10px var(--element)}
+#artBook[open]{width:min(1560px,97vw);height:min(1000px,95dvh);max-width:100%;max-height:100%;overflow-x:hidden;background:#0b111c}
+#artBook .treeHead{display:flex;align-items:center;gap:18px;padding:0 22px;height:64px;flex:none;border-bottom:1px solid var(--edge);background:linear-gradient(90deg,#172333,transparent)}
+#artBook .treeHead h2{font:400 25px var(--serif);color:#ffedc3}
+#artBook .treeHead>span{font-size:12px;color:#bebdbb}
+#artBook .treeHead button{color:var(--gold);font:600 13px Inter;gap:8px;padding:8px 11px;border:1px solid var(--edge)}
+#artBook .treeHead button:first-of-type{margin-left:auto}
+#artBook .treeHead button:last-child{border:0;padding:6px}
+#artBook .treeHead button:hover{background:#c7a66426}
+#artBook .treeHead button svg{width:18px;height:18px}
+#artBook .treeLayout{display:grid;grid-template-columns:clamp(184px,16vw,240px) minmax(0,1fr) clamp(275px,23vw,355px);flex:1;min-height:504px}
+#artBook .treeRail,#artBook .treeLore{background:linear-gradient(130deg,#162333,#0a111d 75%);min-width:0}
+#artBook .treeRail{border-right:1px solid var(--edge);display:flex;flex-direction:column;padding-top:23px}
+#artBook .treeRail .treeLabel{padding:0 18px 18px}
+#artBook .treeLabel{font:600 10px/1.4 Inter;text-transform:uppercase;letter-spacing:.18em;color:#d9c395;display:flex;align-items:center;justify-content:space-between;gap:4px}
+#artBook .treeList{min-width:0;display:flex;flex-direction:column;position:relative}
+#artBook .treeList button{position:relative;padding:0 7%;gap:9px;height:clamp(42px,6.5dvh,70px);font:500 clamp(12px,1vw,15px) Inter;color:#d6dbe2;justify-content:start;border-bottom:1px solid #c7c6c517}
+#artBook .treeList button svg{width:20px;height:20px;color:#c8b990}
+#artBook .treeList b{margin-left:auto;font:400 16px var(--serif);color:#d0bd97}
+#artBook .treeList i{font:600 10px Inter;color:#a1efff}
+#artBook .treeList button:is([aria-pressed=true],:hover){background:linear-gradient(95deg,#ccaa6f43,#ccaa6f0a);color:#fff3d8;box-shadow:inset 2px 0 #ffe8b8}
+#artBook .treeList button[aria-pressed=true] svg{color:var(--accent)}
+#artBook .treeKey{margin-top:auto;padding:18px;display:grid;gap:9px;color:#d3d6d7;font-size:12px}
+#artBook .treeKey span:before{content:'';display:inline-block;width:7px;height:7px;transform:rotate(45deg);margin-right:12px;border:1px solid #86939d}
+#artBook .treeKey span:first-child:before{background:var(--accent);border-color:var(--accent);box-shadow:0 0 8px var(--accent)}
+#artBook .treeKey span:nth-child(2):before{border-color:#ffe1a0}
+#artBook .treeMain{overflow:clip;display:grid;grid-template-rows:auto 1fr auto;isolation:isolate;position:relative;min-width:0;background:radial-gradient(ellipse at 50% 52%,color-mix(in srgb,var(--accent) 15%,#111b29),#080e19 88%)}
+#artBook .treeMain:before{content:'';position:absolute;inset:0;background:url(art/lantern-mire.jpg) center/cover;filter:grayscale(1);opacity:.16;mix-blend-mode:luminosity;mask-image:linear-gradient(transparent,#000 60%);z-index:-1}
+#artBook .treeHeading{display:flex;align-items:center;justify-content:space-between;margin:0 5%;padding:20px 0 14px;position:relative}
+#artBook .treeHeading h3{font:400 clamp(22px,2.2vw,34px) var(--serif);color:#fff2d9;letter-spacing:.06em}
+#artBook .treeRank{font:600 17px var(--serif);text-align:right;color:var(--accent)}
+#artBook .treeRank span{display:block;color:#dbdbdc;font:12px Inter}
+#artBook .treeXP{position:absolute;bottom:0;width:100%;background:#ffffff26;height:2px}
+#artBook .treeXP i{height:100%;background:var(--accent);display:block;box-shadow:0 0 8px var(--accent)}
+#artBook .bloodlines{display:flex;gap:14px}
+#artBook .bloodlines button{color:#c5ccd1;font-size:12px;padding-block:3px}
+#artBook .bloodlines button:is(:hover,[aria-pressed=true]){color:var(--accent)}
+#artBook .constellation{position:relative;isolation:isolate;container-type:size;margin:1% 3%}
+#artBook .constellation:before{content:'';position:absolute;inset:0;background:radial-gradient(circle,#ffebbe 0.7px,transparent 1.4px) 7px 4px/93px 81px,radial-gradient(circle,#fff8 0.5px,transparent 1px) 0 0/41px 43px;opacity:.32;mask-image:radial-gradient(ellipse,#000,transparent)}
+#artBook .armillary{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(90cqw,91cqh);aspect-ratio:1;border-radius:50%;border:1px solid #f6dd9e35;box-shadow:inset 0 0 0 1.8cqh #121a2726,0 0 0 6px #f4d8990a;outline:1px dashed #ffeda733;outline-offset:13px}
+#artBook .armillary:before,#artBook .armillary:after{content:'';position:absolute;inset:9%;border:1px solid #f2da972b;transform:rotate(45deg)}
+#artBook .armillary:after{inset:0;border-radius:50%;background:repeating-conic-gradient(#e2cc9447 0deg .32deg,transparent .4deg 3deg);mask:radial-gradient(transparent 34%,#000 34.4% 35%,transparent 35.3% 67%,#000 67.6%)}
+#artBook .constellation>svg{position:absolute;inset:0;width:100%;height:100%}
+#artBook .constellation>svg path{stroke:#a6b5c49c;stroke-width:1.5;fill:none;vector-effect:non-scaling-stroke}
+#artBook .constellation>svg .lit{stroke:var(--accent);filter:drop-shadow(0 0 3px var(--accent))}
+#artBook .constellation>svg .trace{stroke:#f7dda2;stroke-width:2}
+#artBook .constellation>svg .near{stroke:#c6ad7c}
+#artBook .constellation button{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:clamp(32px,min(7cqw,8.4cqh),56px);aspect-ratio:1;color:#b0bbca;border-radius:50%;background:#0c1321}
+#artBook .constellation button span{width:100%;height:100%;display:grid;place-items:center;border-radius:50%;border:1px solid currentColor;background:radial-gradient(ellipse at 50% 13%,#374456,#0a111e 85%);box-shadow:0 0 0 3px #0b121e,0 0 0 4px #ddccac37}
+#artBook .constellation button svg{width:58%;height:58%}
+#artBook .constellation button b{position:absolute;top:calc(100% + 6px);font:500 clamp(10px,1.65cqw,14px) Inter;white-space:nowrap;text-shadow:0 1px 3px #02040a,0 0 6px #02040a}
+#artBook .constellation .summit:before{content:'';position:absolute;inset:-3%;transform:rotate(45deg);border:1px solid #ffdc96;background:#0c1421;z-index:-1}
+#artBook .constellation .summit b{color:#efd199;top:calc(100% + 12px);font-weight:600}
+#artBook .constellation button.ready{color:#ffdfa5}
+#artBook .constellation button.learned{color:var(--accent)}
+#artBook .constellation button.learned span{background:radial-gradient(color-mix(in srgb,var(--accent) 37%,#061421),#0a1421);box-shadow:0 0 16px color-mix(in srgb,var(--accent) 44%,transparent),0 0 0 3px #080e19,0 0 0 4px var(--accent)}
+#artBook .constellation button:is(:hover,[aria-pressed=true]) span{outline:1px solid #ffe8b2;outline-offset:6px;color:#fff5cd;filter:drop-shadow(0 0 6px #eebd7188)}
+#artBook .constellation button:is(:hover,[aria-pressed=true]) b{color:#fff6cb}
+#artBook .constellation button i{position:absolute;top:-10px;right:-8px;color:#ffe3aa}
+#artBook .treeFooter{display:flex;align-items:center;justify-content:space-between;padding:14px 6%;font:600 13px var(--serif);color:#ebd09a;border-top:1px solid var(--line)}
+#artBook .treeFooter b{color:#dedede;font:12px Inter}
+#artBook .treeLore{border-left:1px solid var(--edge);display:flex;flex-direction:column;min-height:0;overflow:auto}
+#artBook .treeLore .inspector,#artBook .treeNotes,#artBook .special{padding:20px;border-bottom:1px solid var(--edge)}
+#artBook .treeLore .inspector{background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 7%,transparent),transparent)}
+#artBook .inspector h3{font:600 20px var(--serif);display:flex;gap:12px;align-items:center;margin:15px 0 8px;color:#fff3d2}
+#artBook .inspector h3 svg{width:26px;height:26px;stroke:var(--accent);stroke-width:1.35;fill:none;flex:none}
+#artBook .inspector p,#artBook .special p,#artBook .treeNotes p{font:13px/1.55 Inter;color:#d0d7df;margin-top:6px}
+#artBook .inspector em{font:600 12px Inter;letter-spacing:.04em;color:var(--accent);white-space:nowrap}
+#artBook .inspector small{display:block;color:#eed293;margin-top:9px}
+#artBook .inspector button{font:600 14px var(--serif);width:100%;padding:11px 5px;background:linear-gradient(90deg,#ab8649,#ffe4a9,#ab8649);color:#18171a;margin-top:15px}
+#artBook .inspector button:disabled{background:#090e1866;color:#c7c1b2;box-shadow:inset 0 0 0 1px var(--edge)}
+#artBook .inspector button:not(:disabled):hover{filter:brightness(1.2)}
+#artBook .loreScroll{overflow:auto;scrollbar-width:thin}
+#artBook .special strong{font-size:17px;display:block;margin-top:10px;color:var(--accent)}
+#artBook .special button{color:#f6dba6;justify-content:start;gap:8px;font:600 13px Inter;border-top:1px solid var(--edge);width:100%;padding:9px 0}
+#artBook .special button:hover{color:white}
+#artBook .special button:first-of-type{margin-top:14px}
+#artBook .special button span{margin-left:auto}
+#artBook .special button svg{width:18px;height:18px}
+#artBook .lineArt{display:block;width:85%;max-height:240px;object-fit:contain;margin:auto;background:radial-gradient(ellipse,color-mix(in srgb,var(--accent) 33%,transparent),transparent 68%)}
+@container (width < 600px){
+ #artBook .constellation button:not(.summit) b{display:none}
+ #artBook .constellation .summit b{font-size:11px}
+}
+@media(max-width:1120px){
+ #artBook .treeLayout{grid-template-columns:minmax(0,1fr) 274px;grid-template-rows:52px minmax(450px,1fr)}
+ #artBook .treeRail{grid-column:1/-1;padding:0;border-bottom:1px solid var(--edge)}
+ #artBook .treeRail .treeLabel,#artBook .treeKey{display:none}
+ #artBook .treeList{flex-direction:row;overflow:auto;scrollbar-width:thin}
+ #artBook .treeList button{height:49px;flex:auto;gap:5px;padding:0 10px}
+ #artBook .treeList b{display:none}
+ #artBook .treeHeading{padding-block:10px}
+}
+@media(max-width:900px){
+ :is(#artBook,#panel,#saga)[open] .bookNav button{flex-direction:column;font:600 10px Inter;gap:3px}
+ #artBook .treeHead{gap:9px;padding:0 12px;height:48px}
+ #artBook .treeHead>span{display:none}
+ #artBook .treeHead h2{font-size:18px}
+ #artBook .treeHead button{font-size:12px;padding:6px}
+}
+@media(max-width:760px){
+ #artBook[open]{width:100vw;height:100dvh}
+ #artBook .treeLayout{grid-template-columns:100%;grid-template-rows:44px clamp(415px,56dvh,555px) auto;min-height:auto;flex:none}
+ #artBook .treeList button{height:41px}
+ #artBook .treeList button span{display:none}
+ #artBook .treeList button i{position:absolute;right:3px;top:1px;font-size:9px}
+ #artBook .treeList button[aria-pressed=true]{box-shadow:inset 0 -2px var(--accent)}
+ #artBook .treeFooter{padding-block:8px;font-size:11px}
+ #artBook .treeLore{display:block;border-left:none;border-top:1px solid var(--edge)}
+ #artBook .treeLore .inspector{padding:12px 16px;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:6px}
+ #artBook .inspector .treeLabel,#artBook .inspector p,#artBook .inspector small{grid-column:1/-1}
+ #artBook .inspector h3{font-size:16px;margin:9px 0}
+ #artBook .inspector button{grid-column:2;grid-row:2;font-size:12px;padding:10px 8px;margin:4px 0 0}
+ #artBook .treeHeading h3{font-size:19px}
+ #artBook .treeRank{font-size:14px}
+ #artBook .treeHead button svg:not([data-dismiss] svg){display:none}
+ #artBook .treeHead{gap:6px;padding:0 7px}
+ #artBook .treeHead button{font-size:11px}
+ #artBook .constellation .summit b{font-size:10px}
+ #artBook .treeList{scrollbar-width:none}
+ #artBook .bloodlines{gap:10px}
+}
+@media(max-height:670px) and (min-width:761px){
+ #artBook .treeKey{display:none}
+ #artBook .treeRank{font-size:14px}
+ #artBook .treeList button{height:40px}
+ #artBook .treeLayout{min-height:470px}
+ #artBook .treeHead{height:48px}
+ #artBook .treeRail{padding-top:0}
+ #artBook .treeLayout{grid-template-rows:44px 450px}
+}
+#artBook .loreScroll>[data-equip]{width:calc(100% - 40px);margin:14px 20px 0;border-block:1px solid var(--edge);font:600 15px var(--serif);color:var(--accent);padding:9px;background:#ffffff0a}
+#artBook .loreScroll>[data-equip]:enabled:hover{background:#ffffff20}
+#artBook .loreScroll>[data-equip]:disabled{opacity:.8;cursor:default}
+#artBook .treeLayout{grid-template-rows:minmax(0,1fr)}
+@media(max-width:1120px){#artBook .treeLayout{grid-template-rows:52px minmax(450px,1fr)}}
+@media(max-width:760px){#artBook .treeLayout{grid-template-rows:44px clamp(415px,56dvh,555px) auto}}
+/* Keep the live world framed between the journey and party lists. */
+body:has(#system[open] #resume) #overlay{visibility:hidden}
+#system[open]:has(#resume){
+ width:100vw;height:100dvh;max-width:none;max-height:none;outline:0;border:0;box-shadow:none;
+ background:linear-gradient(90deg,#050811fa 1%,#07101bea 17%,#090e1945 48%,#07101b44 55%,#070e19ed 87%,#050a12fa),
+ linear-gradient(#050914c2,transparent 27%,transparent 65%,#050914bc);
+ padding:6dvh 6vw;text-align:left;display:grid;grid-template-columns:clamp(275px,26vw,460px) 1fr clamp(275px,24vw,410px);
+ grid-template-rows:auto auto 1fr auto;align-content:center;overflow:auto
+}
+#system[open]:has(#resume)::backdrop{background:#08102130;backdrop-filter:saturate(.7)}
+#system:has(#resume) .dismiss{display:none}
+#system:has(#resume)>:is(.eyebrow,h2,p,.pauseList){grid-column:1}
+#system:has(#resume)>.eyebrow{font-size:12px;padding-left:12px}
+#system:has(#resume) h2{display:block;font:400 clamp(28px,3vw,52px) var(--serif);letter-spacing:.035em;margin:6px 0 2dvh;padding-left:10px}
+#system:has(#resume)>p{grid-row:4;color:#d4c5a6;margin:2dvh 0 0 12px;font-size:12px}
+#system:has(#resume) .pauseList{grid-row:3;align-self:center;gap:1px}
+#system:has(#resume) .pauseList button{
+ background:none;clip-path:none;display:flex;justify-content:flex-start;height:clamp(40px,5.68dvh,69px);min-height:0;
+ border:0;padding:0 15px;font:400 clamp(15px,1.27vw,22px) var(--serif);color:#eae4d7;gap:18px;transform:none;outline:none;filter:none
+}
+#system:has(#resume) .pauseList button:before,#system:has(#resume) .pauseList button:after{content:none}
+#system:has(#resume) .pauseList button:is(:hover,:focus-visible),#system:has(#resume) .pauseList:not(:hover) button:focus{
+ background:linear-gradient(90deg,#d8ae6347,transparent);color:#fff1c7;box-shadow:inset 2px 0 var(--gold)
+}
+#system:has(#resume) .pauseList button svg{color:#e3cb9c}
+#system:has(#resume) .pauseList button kbd{margin-left:auto;color:#e1d7bd;border:1px solid #ffefbd55;font-size:11px}
+#system:has(#resume) .pauseList button small{font-size:10px;letter-spacing:0}
+#system:has(#resume) #startAutoplay{border-top:1px solid var(--edge);margin-top:10px;height:clamp(55px,7dvh,86px)}
+#system .pauseParty{grid-column:3;grid-row:1/-1;align-self:center;text-shadow:0 2px 6px #0008}
+#system .pauseParty h3{font:400 clamp(22px,2.3vw,37px)/1.25 var(--serif);margin:10px 0;color:#ffedc6}
+#system .pausedGoal{font:14px/1.6 Inter;color:#e2e7ef;margin-bottom:5dvh}
+#system .pauseParty button{display:flex;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:19px 0;gap:12px;text-align:left;color:#e9d8b7}
+#system .pauseParty button:hover{background:linear-gradient(90deg,transparent,#d8ae6333)}
+#system .pauseParty :is(svg,img){width:66px;height:66px;object-fit:contain}
+#system .pauseParty svg{padding:15px;stroke-width:1}
+#system .pauseParty button span,#system .pauseWealth span,#system .pauseParty small{font:12px Inter}
+#system .pauseParty button span{color:#c8cbd2}
+#system .pauseParty button b{display:block;font:600 clamp(17px,1.5vw,24px) var(--serif);color:#fff0ce;margin-top:4px}
+#system .pauseParty small{margin-left:auto}
+#system .pauseWealth{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:20px;color:#e9cf95}
+@media(max-width:760px){
+ #system[open]:has(#resume){grid-template-columns:100%;padding:4dvh 6vw;background:linear-gradient(90deg,#070c17fa,#050b17b3)}
+ #system .pauseParty{grid-column:1;grid-row:5;margin-top:50px}
+ #system:has(#resume) .pauseList button{font-size:16px;height:clamp(41px,6.3dvh,60px)}
+}

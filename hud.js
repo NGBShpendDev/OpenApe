@@ -6,7 +6,8 @@ import {growth} from './dragon-growth.js'
 import {bindGuide,guideContent,icon,bookNav} from './ui.js'
 import {spells,manaCost,spellNotes,cooldown,damageFor} from './magic.js'
 import {landmarks,beasts} from './realm.js'
-import {objective,tracking,pageNames,territories} from './frontier.js'
+import {coastAt} from './shoals.js'
+import {objective,tracking,finished,pageNames,territories} from './frontier.js'
 import {vaults,villageAt,depthIndex,vaultGoal} from './depths.js'
 import {drawAtlas} from './atlas.js'
 import {createMinimap} from './minimap.js'
@@ -24,7 +25,7 @@ const actions=[
 ]
 const supplies=[['logs','Cypress logs','Cut cypresses'],['herbs','Marsh herbs','Pick blue mushrooms'],['fish','Fresh fish','Fish by the skiff'],['meals','Cooked meals','Eat with Q'],['ward','Camp wards','Absorb one hit'],['pearls','River pearls','Trade with Ivo’s lamps'],['kills','Enemies slain','Lifetime total']]
 const portrait=key=>key==='pearls'?icon('skills'):key==='kills'?icon('play'):'<img alt="" src="art/hud/'+key+'.png">'
-export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[]){
+export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],persist){
  const dial=$('dial').getContext('2d')
  const map=createMinimap($('minimap'),p,enemies,sites.filter(s=>s.type==='merchant'))
  const gear=gearHud(save,equip,skills.equipment)
@@ -62,7 +63,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[]){
      }
      const s=spells[i]
      const detail=s?damageFor(skills,i)+' damage · '+manaCost(skills,i)+' mana · '+Number(cooldown(skills,i).toFixed(2))+'s cooldown':save.meals+' in pack'
-     tooltip.innerHTML='<strong>'+actions[i][0]+'</strong><small>'+detail+'</small>'+(s?spellNotes(skills)[i]:'Restore up to '+Math.round(44*skills.power('cooking'))+' health. Cook fish at a campfire to restock.')
+     tooltip.innerHTML='<strong>'+actions[i][0]+'</strong><small>'+detail+'</small>'+(s?spellNotes(skills)[i]:'Restore up to '+Math.round((skills.has('vitality',19)?88:44)*skills.power('cooking'))+' health. Cook fish at a campfire to restock.')
      tooltip.hidden=false
    }
    button.removeAttribute('title')
@@ -71,14 +72,36 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[]){
  }
  $('overlay').querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{btn.blur();handle(btn.dataset.key)})
  $('close').onclick=()=>panel.close()
- const quest=()=>p.x>800?vaultGoal(save,depthIndex(p.x)):objective(save,tracking(save))
+ let route
+ const quest=()=>route?.()??(p.x>800?vaultGoal(save,depthIndex(p.x)):objective(save,tracking(save)))
+ const story=save.story??={},arrow=$('guideArrow'),guide=$('guideToggle'),roam=$('roamToggle')
+ let bearing=0
+ guide.onclick=()=>{story.arrow=story.arrow===false;persist();compass(bearing);guide.blur()}
+ roam.onclick=()=>{
+   story.roam=!story.roam
+   if(story.roam)story.resume=tracking(save)
+   else{
+     if(story.resume!=null&&!finished(save,story.resume))story.track=story.resume
+     delete story.resume
+   }
+   persist();compass(bearing);roam.blur()
+ }
  function compass(yaw){
-  const [title,x,z]=quest()
+  bearing=yaw
+  const free=!!story.roam,enabled=story.arrow!==false
+  guide.disabled=free
+  guide.setAttribute('aria-pressed',String(enabled&&!free))
+  roam.setAttribute('aria-pressed',String(free))
+  guide.textContent=enabled&&!free?'Arrow on':'Arrow off'
+  roam.textContent=free?'Resume quest':'Free roam'
+  const [title,x,z,category,heading]=quest()
   const inside=depthIndex(p.x),town=villageAt(p.x,p.z),chapter=inside>=0?7:tracking(save)
-  $('quest').querySelector('.eyebrow').textContent=['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults','Ferry route'][chapter]
-  $('quest').querySelector('strong').textContent=chapter===5?(save.story?.ending==='share'?'Keeper of the Dawn':save.story?.ending==='bind'?'Sovereign of the Sun':'King Ape of Mudtopia'):pageNames[chapter]
-  $('objective').textContent=title+'  ·  '+Math.round(dist(p,x,z))+' m'
-  $('region').textContent=inside>=0?vaults[inside].name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0]
+  $('quest').querySelector('.eyebrow').textContent=free?'Exploration':category||['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults','Ferry route','Outer islands'][chapter]
+  $('quest').querySelector('strong').textContent=free?'Free roam':heading?heading:chapter===5?(save.story?.ending==='share'?'Keeper of the Dawn':save.story?.ending==='bind'?'Sovereign of the Sun':'King Ape of Mudtopia'):pageNames[chapter]
+  $('objective').textContent=free?'Open journal · J':title+'  ·  '+Math.round(dist(p,x,z))+' m'
+  arrow.hidden=free||!enabled||dist(p,x,z)<3
+  if(!arrow.hidden)arrow.style.transform='rotate('+(Math.atan2(x-p.x,p.z-z)-yaw)+'rad)'
+  $('region').textContent=coastAt(p.x,p.z)?.name||(inside>=0?vaults[inside].name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0])
   const g=dial.createLinearGradient(0,0,900,0)
   for(const [s,c] of [[0,'#fff1ce00'],[.2,'#ffeaca'],[.8,'#ffeaca'],[1,'#fff1ce00']])g.addColorStop(s,c)
   dial.clearRect(0,0,900,104);dial.fillStyle=g;dial.fillRect(0,66,900,2)
@@ -97,10 +120,10 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[]){
    dial.save();dial.translate(u,67);dial.rotate(Math.PI/4);dial.fillStyle='#32281c';dial.fillRect(-11,-11,22,22)
    dial.strokeStyle=color;dial.lineWidth=3;dial.strokeRect(-11,-11,22,22);dial.fillStyle=color;dial.fillRect(-5,-5,10,10);dial.restore()
   }
-  mark(x,z,'#ffce75')
+  if(!free)mark(x,z,'#ffce75')
   $('distance').textContent=inside>=0?'':pin?'◆  Waypoint · '+Math.round(dist(p,...pin))+' m':''
   if(inside<0&&pin){if(dist(p,...pin)<3){pin=null;toast('Waypoint reached')}else mark(...pin,'#7efbe7')}
-  map(yaw,x,z,pin)
+  map(yaw,free?null:x,z,pin)
  }
  function prompt(label,progress=0,k='E'){
   const a=$('prompt');a.hidden=!label
@@ -267,5 +290,5 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[]){
    }).join('')
    if(content!==lastPowers){powers.innerHTML=content;lastPowers=content}
  }
- return {pinHome:()=>{pin=[0,32]},setPowers,open,toast,stats,reveal,prompt,target,compass,cycleGear:gear.cycle,inspectDrop:id=>inspection=id}
+ return {route:fn=>route=fn,pinHome:()=>{pin=[0,32]},setPowers,open,toast,stats,reveal,prompt,target,compass,cycleGear:gear.cycle,inspectDrop:id=>inspection=id}
 }

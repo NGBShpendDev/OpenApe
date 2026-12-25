@@ -1,5 +1,6 @@
 import {terrainPatch} from './atlas.js'
 import {depthIndex,layout} from './depths.js'
+import {coasts} from './shoals.js'
 import {checkpoints} from './frontier.js'
 
 // North stays up. Cache a patch wider than the lens and redraw markers separately.
@@ -39,6 +40,9 @@ export function createMinimap(canvas,p,enemies,merchants=[]){
      ctx.lineTo(8,-1);ctx.lineTo(8,8);ctx.lineTo(-8,8);ctx.lineTo(-8,-1);ctx.closePath();ctx.fill();ctx.stroke()
      ctx.fillStyle='#133237';ctx.fillRect(-2,1,4,7);ctx.restore()
    }
+   if(inside<0)for(const d of coasts){
+     for(const [x,z] of [d.camp,d.spire,d.trial])if(Math.hypot(x-p.x,z-p.z)<mid/k)dot(x,z,'#ffdf99',6)
+   }
    for(const [,x,z] of checkpoints)dot(x,z,'#ffeac1',7)
    if(inside<0)for(const {x,z} of merchants){
      if(Math.hypot(x-p.x,z-p.z)*k<25||Math.hypot(x-p.x,z-p.z)*k>145)continue
@@ -56,7 +60,7 @@ export function createMinimap(canvas,p,enemies,merchants=[]){
      ctx.fillStyle=color;ctx.fillRect(-10,-10,20,20);ctx.strokeRect(-10,-10,20,20)
      ctx.fillStyle='#282117';ctx.fillRect(-4,-4,8,8);ctx.restore()
    }
-   diamond(gx,gz,'#ffc74e')
+   if(gx!=null)diamond(gx,gz,'#ffc74e')
    if(pin&&inside<0)diamond(...pin,'#5effec')
    ctx.fillStyle='#f2d094aa'
    for(let i=0;i<60;i++){

@@ -45,7 +45,7 @@ test('Skill atlas, Dragon Roost and older saves',{
    assert.equal((await save()).dragonManual,true)
    await click('.studyDragon')
    await wait('[data-art=dragon][aria-pressed=true]')
-   assert.equal(await page.$$eval('#artBook [data-knot]',xs=>xs.length),10)
+   assert.equal(await page.$$eval('#artBook [data-knot]',xs=>xs.length),20)
    await click('[data-learn]')
    assert.deepEqual((await save()).skills.dragon.learned,[0])
    await click('[data-knot="3"]')

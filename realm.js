@@ -1,3 +1,4 @@
+import {thornCrown} from './art/monsters/rootbound.js'
 import {procession} from './art/world/procession.js'
 import {createEstate} from './cypress.js'
 import {buildVillages} from './villages.js'
@@ -12,6 +13,7 @@ import {wall,trainingLine} from './parkour.js'
 import {buildCourse} from './parkour-stone.js'
 import {height} from './world.js'
 import {fit,load,glow} from './scene.js'
+import {prepareRootbound,bindRootbound} from './rootbound-motion.js'
 export const beasts=[
   {id:'mosshorn',name:'Mosshorn',mode:'Land',x:-5,z:2,h:2.45,seat:1.27,food:'herbs',cost:2},
   {id:'turtle',name:'Tideback',mode:'Sea',x:17,z:6,h:1.8,seat:1.15,food:'fish',cost:2},
@@ -37,10 +39,11 @@ export const floor=(x,z)=>Math.max(-.52,height(x,z))
 export async function furnish(scene,world,save){
  const low=new URLSearchParams(location.search).get('low')==='1'
  const props=[],sites=[],enemies=[],lights=[],mounts=[]
- const assets=['world/procession','home/cypress','story/t_granny','b_shrooms','b_skiff','b_camp','p_lantern','p_brazier','ruins/Abbey','kings-throne',...beasts.map(b=>b.id),...enemyDefs.map(e=>e[0])]
+ const assets=['monsters/rootbound','world/procession','home/cypress','story/t_granny','b_shrooms','b_skiff','b_camp','p_lantern','p_brazier','ruins/Abbey','kings-throne',...beasts.map(b=>b.id),...enemyDefs.map(e=>e[0])]
  await Promise.all([...new Set(assets)].map(load))
- async function prop(id,x,z,h,yaw=0,r=0,y=height(x,z)-.07){
-   const obj=fit(await load(id),h,yaw)
+ async function prop(id,x,z,h,yaw=0,r=0,y=height(x,z)-.07,prepare=null){
+   const model=await load(id)
+   const obj=fit(prepare?prepare(model):model,h,yaw)
    if(!low)dressProp(obj,id)
    obj.position.set(x,y,z);scene.add(obj)
    if(!enemyDefs.some(a=>a[0]===id)&&!beasts.some(a=>a.id===id))props.push(obj)
@@ -147,10 +150,12 @@ export async function furnish(scene,world,save){
  const {createMonster}=await import('./monsters.js')
  const extraDefs=[...invaders,...dungeonFoes]
  const added=await Promise.all(extraDefs.map(([id,name,x,z,h])=>createMonster(id,h,load)))
+ const thorns=[]
  let index=0
  for(const [id,name,x,z,h,hp,seal=0,boss=0,vault,guard] of [...enemyDefs,...extraDefs]){
    const extra=index>=enemyDefs.length
-   const o=extra?added[index-enemyDefs.length]:await prop(id,x,z,h,0,0,floor(x,z))
+   const o=extra?added[index-enemyDefs.length]:await prop(id,x,z,h,0,0,floor(x,z),seal===1?prepareRootbound:null)
+   if(id==='colossus')thorns.push(thornCrown(o,await load('monsters/rootbound'),h,seal,low))
    index++
    if(extra){o.position.set(x,floor(x,z),z);scene.add(o)}
    const ring=new T.Mesh(new T.RingGeometry(.93,1,64),new T.MeshBasicMaterial({color:0xff582e,side:T.DoubleSide,transparent:true,depthWrite:false}))
@@ -159,9 +164,11 @@ export async function furnish(scene,world,save){
    const dungeon=vault!=null
    if(dungeon&&discovery(save,vault).fallen&(1<<guard))o.visible=false
    enemies.push({id,name,x,z,h,hp,max:hp,seal,boss,o,ring,dungeon,vault,guard,cd:1.3,wind:0,dead:o.visible?0:Infinity,pos:o.position})
+   if(seal===1)bindRootbound(enemies.at(-1))
  }
  let lastX=Infinity,lastZ=Infinity
  return {estate,sites,enemies,mounts,build,training,tick(t,p){
+  for(const pulse of thorns)pulse(t)
   processionTick(t,p);scenery(t,p);villageTick(t,p);villagersTick(t,p);vaultTick(t,p)
   if(p&&Math.hypot(p.x-lastX,p.z-lastZ)>4){
     lastX=p.x;lastZ=p.z

@@ -12,7 +12,7 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const hues=[0xff562b,0xff5416,0x52dcff,0xca58ff,0xff358c]
 const castType={ashknight:1,hellhound:1,iceshard:2,frostclaw:2,bogfiend:3,thorncaller:3,dreadling:4,shadeguard:4}
 const casters=new Set(['iceshard','thorncaller','dreadling','witch'])
-export const ranged=e=>!!e.captain||casters.has(e.id)||!!e.boss||!!e.seal
+export const ranged=e=>e.form==='Ray'||e.form==='Moth'||!!e.captain||casters.has(e.id)||!!e.boss||!!e.seal
 export const phaseOf=e=>e.boss||e.captain?(e.hp<=e.max*.32?3:e.hp<=e.max*.66?2:1):e.seal&&e.hp<e.max*.5?2:1
 
 // A spell can cover several non-overlapping islands or intersecting lanes.
@@ -33,7 +33,7 @@ function plan(e,target,velocity){
       disc({x:at.x+spread*sin(a),z:at.z+spread*cos(a)},r)
     }
   }
-  let name='Rend',duration=.76,special=false,rush=false,element=e.boss||castType[e.id]||0
+  let name='Rend',duration=.76,special=false,rush=false,element=e.boss||e.element||castType[e.id]||0
   const reach=e.h*.57+1.5
   const swipe=()=>disc(e.pos,reach+.65)
   const charge=()=>{
@@ -47,7 +47,22 @@ function plan(e,target,velocity){
     return {...signature(e.captain?{...e,boss:element}:e,p,{disc,lane,petals,yaw,d}),zones,yaw,d}
   }
   const step=seq%3
-  if(e.captain){
+  if(e.form){
+    special=true;duration=1.22
+    if(e.form==='Ray'){
+      if(step===1){name='Slipstream';disc(e.pos,max(9,d+3),4);duration=1.55}
+      else if(step===2){name='Star net';disc(p,2.45);petals(p,4+tier,1.7,5.3)}
+      else{name='Split wake';fan(tier,1.13)}
+    }else if(e.form==='Moth'){
+      name=step?'Wing dust':'Silken snare'
+      if(step){disc(p,2.1);petals(p,3,1.8,4)}
+      else{disc(p,6,2.75);lane(yaw,1.1)}
+    }else if(e.form==='Crab'){
+      if(step===2){name='Shell burst';disc(e.pos,5.1)}
+      else{name='Pincer';lane(yaw,1.6,4.8);duration=.82}
+    }else if(!step&&d>reach){name='Velvet rush';charge()}
+    else{name='Antler sweep';swipe();duration=.88}
+  }else if(e.captain){
     special=true;duration=1.34
     if(step===1){
       name='Undertow';disc(e.pos,max(10,d+2),3.9)
@@ -194,7 +209,7 @@ export function createCombat(scene,fx,forms,reduced){
     return new T.Mesh(crests[i],m)
   }
   function awaken(e){
-    const i=e.boss||castType[e.id]||({1:3,2:4,4:2})[e.seal]
+    const i=e.boss||e.element||castType[e.id]||({1:3,2:4,4:2})[e.seal]
     const o=crest(i)
     o.position.copy(e.pos);o.position.y+=.24
     fx.emit(e.pos,accents[i],e.h*.91,low?10:25)

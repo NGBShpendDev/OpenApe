@@ -1,4 +1,4 @@
-export const radius=380
+export const radius=780
 export function weights(x,z){
  const fade=Math.max(0,Math.min(1,(Math.hypot(x,z)-143)/52))
  const f=fade*fade*(3-2*fade)

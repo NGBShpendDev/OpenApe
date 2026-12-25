@@ -116,7 +116,8 @@ function emberEgg(model,element){
  }}
 }
 
-export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persist,floor,aim,blocked,damage,reduced}){
+import {dragonId,chosen,ultimates} from './paths.js'
+export function createDragon({enemies,handle,model,breath,scene,p,save,skills,heal,hud,fx,persist,floor,aim,blocked,damage,reduced}){
  const state=save.dragon=dragonState(save.dragon)
  const element=elementOf(state),{name,tint,core}=element
  const {root,pose,b,tip}=drake(model),goal=vector(),origin=vector(),end=vector(),landing=vector()
@@ -124,7 +125,39 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
  let intro=!state.hatched,age=0,time=0,egg,caption,ready=0,meal=0,affection=0,pet=0
  const training=save.skills.dragon,height=restHeight(model)
  let grown=growth(training.xp),lastAlt=0
- const life=vitality(()=>skills.level('dragon')),gauge=dragonGauge(element,life,skills)
+ const life=vitality(()=>skills.level('dragon')),gauge=dragonGauge(element,life,skills,()=>handle('Digit6'))
+ const kind=dragonId(element.id),knows=i=>skills.has('dragon',i)
+ const special=()=>ultimates[kind][chosen(training)-18]
+ let charge=0
+ function castUltimate(e){
+   const move=special()
+   if(!move)return hud.toast('Train a dragon ultimate in Skills · K')
+   if(life.resting)return hud.toast(name+' is resting')
+   if(charge<100)return hud.toast('Land dragon attacks · '+charge+'%')
+   if(!e||e.dead||blocked(e))return hud.toast('Face an unguarded enemy')
+   const [label,,,power,range]=move
+   const variant=chosen(training)
+   charge=0
+   const at=e.pos.clone()
+   impact(at,range)
+   sound('breath');fx.seal(at,tint,range*1.8);fx.flash(at,tint,3)
+   hud.toast(name+' · '+label)
+   for(const target of enemies){
+     if(target.dead||blocked(target)||target.pos.distanceTo(at)>range)continue
+     fx.emit(target.pos,core,2,12)
+     damage(target,8,1,{amount:Math.round(breathDamage()*power),label,color:tint,variant})
+   }
+   if(kind==='fire'&&variant===19){life.heal(life.max);heal(40)}
+   train(25)
+   return variant
+ }
+ function empower(e,amount,variant){
+   const primed=kind==='ice'?e.frozen>time:kind==='fire'?e.burn?.until>time:e.hp<e.max*.5
+   if(!variant&&special())charge=min(100,charge+(primed&&knows(16)?50:25))
+   if(primed&&variant===18&&kind!=='fire')return amount*2
+   if(primed&&knows(kind==='fire'?14:12))return Math.round(amount*(kind==='ice'?1.4:kind==='dark'?1.35:1.3))
+   return amount
+ }
  const halo=dragonAura(scene,element,reduced),blast=dragonAura(scene,element,reduced)
  const point=vector(),center=vector()
  let rewardAt=-10,promotion=false,burstAt=-10,radius=0,flinch=0
@@ -133,7 +166,7 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
  }
  function hurt(amount){
    if(intro||!state.hatched)return
-   const taken=life.hurt(amount)
+   const taken=life.hurt(amount*(knows(11)?{fire:.8,ice:.75,dark:.85}[kind]:1))
    if(!taken)return
    flinch=1
    fx.emit(root.position,0xff7d51,root.scale.x*1.6,7)
@@ -200,6 +233,8 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
    if(feed){meal=time+6;save.meals--;life.feed()}else pet=time+12
    affection=time+2.2;sound('chirp')
    if(!feed&&skills.has('dragon',4))heal(12)
+   if(!feed&&knows(13))life.heal({fire:25,ice:30,dark:20}[kind])
+   if(feed&&knows(17))heal({fire:20,ice:35,dark:45}[kind])
    train(feed?40:20)
    if(!earn(feed?22:8))hud.toast((feed?'Shared a meal':name+' leans into your hand')+'  ·  Bond '+Math.floor(state.bond)+' / 100')
    persist()
@@ -303,7 +338,8 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
      root.position.y=max(root.position.y,floor(root.position.x,root.position.z))
      root.scale.setScalar(damp(root.scale.x,size,2.4,dt))
      speed=min(7,4*Math.hypot(dx,dz))/size
-     if(shot)facing=atan2(end.x-root.position.x,end.z-root.position.z)
+     if(homeGoal&&root.userData.homeAim)facing=atan2(goal.x-root.position.x,root.userData.homeAim-root.position.z)
+     else if(shot)facing=atan2(end.x-root.position.x,end.z-root.position.z)
      else if(nuzzle>.1)facing=atan2(p.x-root.position.x,p.z-root.position.z)
      else if(distance>.34||walking>.54)facing=atan2(dx,dz)
      else if(walking<.05){
@@ -315,7 +351,7 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
    }
    const pressure=max(firing,flight?.fire||0)
    const frame=pose(dt,t,speed,air,bank,nuzzle,pressure,young,flight,life.resting,flinch)
-   gauge.update(t,mounted)
+   gauge.update(t,mounted,special(),charge)
    const elapsed=t-rewardAt,scale=root.scale.x
    if(elapsed<(promotion?1.6:.74)){
      b.Withers.getWorldPosition(center)
@@ -347,7 +383,7 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
    skip();reset=true;shot=assist=null;stream.hide();burstAt=rewardAt=-10;halo.hide();blast.hide()
  }
  const breathDamage=()=>Math.round((12+Math.floor(state.bond*.22))*skills.power('dragon'))
- return {root,element,life,hurt,impact,breath,breathDamage,tick,camera,skip,recall,care,command,earn,train,
+ return {castUltimate,empower,knows,kind,get ultimate(){return special()},get charge(){return charge},root,element,life,hurt,impact,breath,breathDamage,tick,camera,skip,recall,care,command,earn,train,
    get growth(){return grown},
    mouth(out){return b.Breath.getWorldPosition(out)},
    tip,

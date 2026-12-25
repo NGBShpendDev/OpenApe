@@ -19,7 +19,7 @@ export const orders=[
 export const orderByKey=Object.fromEntries(orders.map(s=>[s.key,s]))
 const styles={ashknight:1,hellhound:1,iceshard:2,frostclaw:2,bogfiend:3,thorncaller:3,dreadling:4,shadeguard:4}
 export function regionFor(e){
- return orders[e.boss||(e.dungeon?e.vault+1:styles[e.id])||0]||orders[0]
+ return orders[e.boss||(e.coast!=null?e.element:e.dungeon?e.vault+1:styles[e.id])||0]||orders[0]
 }
 const cost={helmet:1,chest:1.5,boots:.8,gloves:.85,ring:1.1,amulet:1.3,weapon:2}
 const nouns=['Helm','Cuirass','Grips','Treads','Signet','Pendant']

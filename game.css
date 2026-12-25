@@ -57,6 +57,7 @@ kbd{font:600 12px Inter;display:inline-grid;place-items:center;min-width:24px;pa
 #bar>button.charged em{color:#ffeb96}
 
 /* Hide the interface without suspending the simulation. */
+#overlay.scenic::before,#overlay:has(#spellSight:not([hidden]))::before{visibility:hidden}
 #overlay.scenic>*:not(#spellSight){visibility:hidden}
 #overlay.focusShot :is(#quest,#actions,#gearShortcut,#provisions,#radar,#progressCard,#prompt,#compass){visibility:hidden}
 #spellSight{position:absolute;width:38px;height:38px;pointer-events:none;color:#fff5da;filter:drop-shadow(0 1px 2px #080e17)}

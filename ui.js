@@ -1,5 +1,9 @@
+import {elementOf} from './dragon-elements.js'
+import {styles} from './styles.js'
+import {levelForXP} from './talents.js'
 import {audioEnabled,toggleAudio} from './foley.js'
 import {clockLabel,waitChoices,forecast} from './calendar.js'
+import {coastAt} from './shoals.js'
 import {checkpoints} from './frontier.js'
 
 const glyphs={
@@ -31,7 +35,7 @@ export const icon=id=>`<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"
 export const menuKeys=[['KeyJ','Journal'],['KeyM','Map'],['KeyK','Skills'],['KeyO','Dragon'],['KeyI','Pack'],['KeyH','Guide'],['Pause','Menu']]
 export const menuButtons=()=>menuKeys.map(([key,label])=>`<button data-key="${key}">${icon(key==='Pause'?'pause':label.toLowerCase())}<span>${label}</span><kbd>${key==='Pause'?'Esc':key.slice(-1)}</kbd></button>`).join('')
 export const saveKey=slot=>slot===1?'openape.mudtopia.1':'openape.mudtopia.slot.'+slot
-export const returnPoint=save=>save.spawn?.[0]===0&&save.spawn?.[1]===30?'Cypress Rise':checkpoints.find(([,x,z])=>Math.hypot(x-save.spawn?.[0],z-save.spawn?.[1])<6)?.[0]||'Lantern Mire'
+export const returnPoint=save=>save.spawn?.[0]===0&&save.spawn?.[1]===30?'Cypress Rise':coastAt(save.spawn?.[0],save.spawn?.[1])?.name||checkpoints.find(([,x,z])=>Math.hypot(x-save.spawn?.[0],z-save.spawn?.[1])<6)?.[0]||'Lantern Mire'
 export const preferences={sensitivity:100,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,compact:false,low:false}
 try{Object.assign(preferences,JSON.parse(localStorage.getItem('openape.interface')))}catch{}
 const url=new URL(location.href)
@@ -50,6 +54,8 @@ export function dialog(title,html,back,caption='Mudtopia'){
  if(!box.open)box.showModal()
  box.onkeydown=event=>{
    const list=box.querySelector('.pauseList')
+   const shortcut=box.querySelector('[data-route="'+event.code+'"]')
+   if(shortcut&&!event.repeat){event.preventDefault();event.stopPropagation();shortcut.click();return}
    if(!list||!['ArrowUp','ArrowDown'].includes(event.code))return
    event.preventDefault()
    const buttons=[...list.children],index=buttons.indexOf(document.activeElement)
@@ -86,9 +92,9 @@ export function settings(back){
 const topics=[
  ['Exploration',[
  ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Skills / pack / armory','K / I / U'],['Cycle weapon','[ or ]'],['Cycle outfit','Shift + [ or ]'],['Guide / sound','H / V'],['Pause / resume','Esc']
- ],'Ask Ivo in Lantern Mire about The Fifth Ferry. Tap E in the gold band during a trade for a river pearl and bonus XP. The usual yield is yours even if you skip the tap. The minimap points north. Red dots mark enemies and the gold diamond tracks your quest. Click the minimap to open the atlas and place a turquoise waypoint. Speak to keepers to unlock fast travel and set your return point.'],
+ ],'Use Arrow on the quest panel to toggle directions. Free roam hides guidance and keeps your progress. Click the map to pin a waypoint. Follow the sandbars beyond the villages to eight islands. Read each camp log to unlock travel in J → The Unwritten Coast. Ask Ivo about The Fifth Ferry. Tap E in the gold band during a trade to earn a river pearl.'],
  ['Combat',[
- ['Style / talents','B / K'],['Ultimate','Z'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or tap right-click'],['Aim on foot','Hold right-click or C'],['Toggle HUD','Backquote'],['Parry / dodge','X / F'],['Eat a meal','Q']
+ ['Style / talents','B / K'],['Style / dragon ultimate','Z / 6'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or tap right-click'],['Aim on foot','Hold right-click or C'],['Toggle HUD','Backquote'],['Parry / dodge','X / F'],['Eat a meal','Q']
  ],'Press B to cycle styles. Train in K → Fighting styles. Hits and counters charge Z separately for each style. With Arcane, follow Arc Bolt with Fireburst for 50% extra damage, or shatter ice with fire for double damage. Land three hits to empower Stormcall. Parry just before impact.'],
  ['Camp & mounts',[
  ['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['House plans & yard','Shift H or Home'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Dragon roost','O'],['Pet / feed dragon','P / N'],['Breath / ride','L / Y']
@@ -116,19 +122,39 @@ export function bindGuide(root){
  buttons.forEach((b,i)=>b.onclick=()=>show(i))
  show(0)
 }
-export function pause(save,slot,persist,trial=false,position,startAutoplay){
+export function pause(save,slot,persist,trial=false,position,startAutoplay,photo){
  const resume=()=>box.close()
- const again=()=>pause(save,slot,persist,trial,position,startAutoplay)
+ const again=()=>pause(save,slot,persist,trial,position,startAutoplay,photo)
  const saved=persist()
+ const companion=elementOf(save.dragon)
+ const level=levelForXP(save.skills?.dragon?.xp||0)
+ const style=styles[save.style]||styles.magic
  dialog('Game paused',`<p>${trial?'Free flight · Progress is temporary':`Slot 0${slot} &nbsp; · &nbsp; ${saved?'Saved in this browser':'Local save unavailable'}`}</p>
  <div class="pauseList">
- <button class="primary" id="resume">${icon('play')}Resume</button>
+ <button class="primary" id="resume">${icon('play')}Resume<kbd>Esc</kbd></button>
+ ${menuKeys.slice(0,-1).map(([key,label])=>`<button data-route="${key}">${icon(label.toLowerCase())}${label==='Skills'?'Skill atlas':label}<kbd>${key.slice(-1)}</kbd></button>`).join('')}
  ${startAutoplay?`<button id="startAutoplay">${icon('autoplay')}<span>Start Autoplay<small>${save.crowned?'Royal hunts':'Crown journey'} · ${saved?'Saves to slot 0'+slot:'Progress is temporary'}</small></span></button>`:''}
  ${position?'<button id="waitUntil">'+icon('autoplay')+'Pass time</button>':''}
+ ${photo?'<button id="enterPhoto">'+icon('map')+'Photo mode<kbd>F2</kbd></button>':''}
  <button id="optionsButton">${icon('settings')}Settings</button>
  <button id="leave">${icon('home')}Return to title</button>
- </div>`,null,document.getElementById('region').textContent)
+ </div>
+ <aside class="pauseParty">
+  <div class="eyebrow">Journey</div>
+  <h3><span></span></h3><div class="pausedGoal"></div>
+  <button data-route="KeyK">${icon('skills')}<span>Fighting style<b>${style.name}</b></span><small id="pausedLevel"></small></button>
+  <button data-route="KeyO"><img src="${companion.portrait}" alt=""><span>${companion.type} dragon<b>${companion.name}</b></span><small>Lv. ${level}</small></button>
+  <div class="pauseWealth"><span>Gold &nbsp; ${Number(save.gold)||0}</span><span>River pearls &nbsp; ${Number(save.pearls)||0}</span></div>
+ </aside>`,null,document.getElementById('region').textContent)
+ box.querySelector('.pauseParty h3 span').textContent=document.querySelector('#questJournal strong').textContent
+ box.querySelector('.pausedGoal').textContent=document.getElementById('objective').textContent
+ box.querySelector('#pausedLevel').textContent='Hero Lv. '+document.getElementById('level').textContent
+ for(const btn of box.querySelectorAll('[data-route]'))btn.onclick=()=>{
+   resume()
+   document.querySelector('#actions [data-key="'+btn.dataset.route+'"]').click()
+ }
  box.querySelector('#resume').onclick=resume
+ if(photo)box.querySelector('#enterPhoto').onclick=()=>{resume();photo()}
  if(startAutoplay)box.querySelector('#startAutoplay').onclick=()=>{resume();startAutoplay()}
  if(position)box.querySelector('#waitUntil').onclick=()=>{
    const {x,z}=position,t=save.worldTime,choices=waitChoices(t,x,z)

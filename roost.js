@@ -39,8 +39,11 @@ export function roost(sheet,{save,dragon,skills,handle,panel}){
      ${action('L','Breath',wait.breath?'Ready in '+wait.breath+'s':'Target within 30 m',wait.breath)}
      ${action('Y',bond<100?'Ride':'Ride / dismount',bond<100?'Needs 100 bond':'Space ↑ · C ↓',bond<100)}
     </div>
+    ${dragon.ultimate?'<button class="orderUltimate" '+(dragon.charge<100?'disabled':'')+'><kbd>6</kbd> '+dragon.ultimate[0]+' · '+dragon.charge+'%</button>':''}
     <button class="assistMode" aria-pressed="${!save.dragonManual}"><i></i><span>Combat assist<small></small></span></button>
    </section></article>`
+ const order=sheet.querySelector('.orderUltimate')
+ if(order)order.onclick=()=>{panel.close();handle('Digit6')}
  const assist=sheet.querySelector('.assistMode')
  const behavior=()=>{
    assist.setAttribute('aria-pressed',String(!save.dragonManual))

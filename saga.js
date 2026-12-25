@@ -1,4 +1,6 @@
 import {crossings} from './crossing.js'
+import {createCoast} from './coast.js'
+import {chartTitle} from './shoals.js'
 import {createFerry,entry} from './ferry.js'
 import {vaultStory} from './vault-story.js'
 import {vaults,discovery,depthIndex,vaultGoal,chosenVault} from './depths.js'
@@ -15,7 +17,8 @@ const chapters=[
  ['A king’s work','The crown calls out five returning predators in turn. Each bounty grants a ward, a meal and experience. A full circuit trains every trade and earns two more meals.'],
  ['Ivo  ·  Ferryman','Four skiffs left the mire when the sun went out. None returned. Find their logbooks at the four outlying camps in any order, then take the pages to Ivo in Lantern Mire. Look for a tall gold signal over each wreck.'],
  ['Village lore','Ask the people living near the four bell passages about their ruins. Find each hidden entrance, awaken both shrines and defeat its warden. Every relic grants a permanent blessing.'],
- ['Nera  ·  The untold crossing','Ivo reported four boats to the king. A fifth set out without a bell. Follow the brass lamps beyond the villages, decipher their signals and face the collectors who tried to silence them.']
+ ['Nera  ·  The untold crossing','Ivo reported four boats to the king. A fifth set out without a bell. Follow the brass lamps beyond the villages, decipher their signals and face the collectors who tried to silence them.'],
+ ['Maia  ·  Royal chartmaker','Ivo’s sister erased eight islands from the king’s maps. Follow the sandbars beyond the old shores in any order. Recover the mirrors, kindle the high beacons and choose who will see her chart.']
 ]
 const speeches=[
  ['I made the bell that called our boats home. Then Vulkran melted its wheel. I have one boat left to count.','Build a new wheel with three logs, or win an iron pin from a Cinder Knight. The bell stands forty metres west of me.'],
@@ -29,7 +32,7 @@ const farewells=[
  'Listen. You can hear footsteps on the old boardwalk again. Tell the king of shadows we are still here.'
 ]
 const rewards=['+12% spell damage','+12% maximum health','+18% mount speed','A new dawn']
-export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,realm,kit,fx}){
+export function createSaga({chronicle,world,save,p,skills,persist,hud,canTravel,teleport,scene,realm,kit,fx}){
  const storySites=realm.sites.filter(a=>a.type==="story")
  const s=save.story??={}
  save.bosses??=0
@@ -43,16 +46,25 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
    box.innerHTML='<button id="saga-close" aria-label="Close">×</button>'+html
    box.querySelector('#saga-close').onclick=close
    for(const btn of box.querySelectorAll('[data-act]'))btn.onclick=()=>handlers[btn.dataset.act]?.()
-   if(box.querySelector('.chapters'))bookNav(box,'KeyJ')
+   if(box.querySelector('.roadTabs'))bookNav(box,'KeyJ')
+   box.scrollTop=0
+   box.querySelector('.roadIndex [aria-pressed=true]')?.scrollIntoView({block:'nearest'})
+   box.onkeydown=e=>{
+    if(!box.querySelector('article')||!/^Digit[1-9]$/.test(e.code)||e.repeat)return
+    e.stopPropagation();e.preventDefault()
+    box.querySelectorAll('article footer button')[Number(e.code.slice(-1))-1]?.click()
+   }
    if(!box.open)box.showModal()
  }
  const btn=(name,id,off=false)=>'<button class="saga-choice" data-act="'+id+'" '+(off?'disabled':'')+'>'+name+'</button>'
  function talk(speaker,title,lines,choices){
   const buttons=choices.map(([label,,off],i)=>btn(label,i,off)).join('')
-  show('<article><div class="eyebrow">'+speaker+'</div><h2>'+title+'</h2>'+lines.map(a=>'<p>'+a+'</p>').join('')+'<footer>'+buttons+'</footer></article>',choices.map(a=>a[1]))
+  const actor=territories.find(r=>r.npc===title)?.model||(/Ivo|Ferryman/.test(speaker)?'t_dabney':null)
+  const portrait=actor?'<aside><img src="art/chronicle/'+actor+'.webp" alt=""></aside>':''
+  show('<article>'+portrait+'<div class="eyebrow">'+speaker+'</div><h2>'+title+'</h2>'+lines.map(a=>'<p>'+a+'</p>').join('')+'<footer>'+buttons+'</footer></article>',choices.map(a=>a[1]))
  }
  function finish(msg){persist();sound('take');close();hud.toast(msg)}
- function setTrack(i){s.track=i;persist();close();hud.toast('Tracking · '+pageNames[i])}
+ function setTrack(i){chronicle.clear();s.roam=false;s.track=i;persist();close();hud.toast('Tracking · '+pageNames[i])}
  function unlocked(i){return !i||!!(s.met&(1<<(i-1)))}
  function bind(i){
    const [,x,z]=checkpoints[i]
@@ -65,7 +77,7 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
  }
  function journal(i=tracking(save)){
 
-   const active=tracking(save)
+   const active=s.roam||save.chronicle.focus?-1:tracking(save)
    const ops={track:()=>setTrack(i)}
    const links=pageNames.map((name,n)=>{
      ops['q'+n]=()=>journal(n)
@@ -96,6 +108,7 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
     if((save.bosses&8)&&(s.complete&7)!==7)progress='Return to the three keepers to earn their voices'
     hint=done?(s.ending==='share'?'The shared dawn':'Sovereign of the sun'):'Embers · '+[1,2,4].filter(bit=>save.bosses&bit).length+' / 3     ·     Voices · '+[1,2,4].filter(bit=>s.complete&bit).length+' / 3'
    }
+   if(i===9)hint=coast.journal(ops,btn)
    const ferryPage=i===8?entry(save):null
    let memories=''
    if(ferryPage){
@@ -114,7 +127,7 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
      }
    }
    const vista=(ferryPage?.[0]||r?.name||'Lantern Mire').toLowerCase().replaceAll(' ','-')
-   show('<div class="eyebrow">The borrowed sun</div><h2>Quest journal</h2><div class="chapters"><nav>'+links+
+   show('<div class="eyebrow">The borrowed sun</div><h2>Quest journal</h2>'+chronicle.nav('quests',ops)+'<div class="chapters"><nav>'+links+
      '</nav><section style="--vista:url(art/regions/'+vista+'.webp);--accent:'+(r?.css||'#f4dba2')+'"><small>'+chapters[i][0]+'</small><h3>'+pageNames[i]+'</h3><p>'+chapters[i][1]+'</p><strong>'+progress+'</strong><p class="reward">'+hint+'</p>'+
      (done?'':btn(i===active?'Tracking':i===5&&!save.crowned?'Claim the crown first':'Track this quest','track',i===active||(i===5&&!save.crowned)))+memories+
      '</section></div><div class="passage"><div class="eyebrow">Bell passages</div><p>Meet a keeper to unlock travel. Travelling sets your return point.</p><footer>'+ways+'</footer></div>',ops)
@@ -140,9 +153,11 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
    if(!finished(save,i))actions.unshift(['Follow this lead',()=>setTrack(i)])
    talk(r.name,r.npc,lines,actions)
  }
+ const coast=createCoast({setTrack,world,realm,scene,p,save,hud,talk,finish,close,persist,teleport,canTravel,skills,fx})
  const ferry=createFerry({save,realm,scene,p,kit,skills,hud,talk,close,finish,persist,fx})
  const explore=vaultStory({save,skills,hud,teleport,persist,talk,close,finish})
  function interact(a){
+   if(a.kind==='coast')return coast.interact(a)
    if(a.kind==='ferry')return ferry.interact(a)
    if(explore(a))return
    if(a.kind==='wreck'){
@@ -154,19 +169,22 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
      return talk('The Missing Fleet · Ship’s log',name,[entry],s.pages&bit?[['Close',close]]:[['Take the logbook',take],['Leave',close]])
    }
    if(a.kind==='guide'){
+     const homecoming=save.coast.guardian&&!save.coast.ending
+     if(s.track===9&&homecoming)return coast.guide()
+     const chart=[chartTitle,homecoming?coast.guide:()=>journal(9)]
      if(s.track===8&&!save.ferry||save.ferry?.stage==='return')return ferry.guide()
      const voyage=['The Fifth Ferry',ferry.guide]
      if(s.pages===15&&!s.moth){
        return talk('The Missing Fleet · Ivo','All accounted for',[
          'I kept a place on the ferry for every missing soul. They walked back years ago, didn’t they? And here I am, still setting out their cups.',
          'Something moves between the pages. A pair of golden wings unfolds. The sun moth will follow you and restore an extra 3 mana each second.'
-       ],[['Welcome the sun moth',()=>{s.moth=true;s.track=null;finish('Sun moth befriended · +3 mana per second')}],voyage,['Later',close]])
+       ],[['Welcome the sun moth',()=>{s.moth=true;s.track=null;finish('Sun moth befriended · +3 mana per second')}],voyage,chart,['Later',close]])
      }
      talk('Lantern Mire · Ferryman','The borrowed sun',[
       'The old king borrowed daylight from four villages and hammered it into a crown. He promised us a sun that would never set. He kept the sun.',
       save.dragon?.bond>=100?'I know those wings. I saw their shadow on the water the night the king stole the sun. Now you two can chase him all the way to the throne.':'See that little drake? I hid the last warm egg under my coat the night the king took our sun. Your dragon heard your footsteps and started tapping back.',
       'Take back the crown. Or head west now and ask the bellfounder what it cost him. Your journal keeps both roads open.'
-     ],[['Open journal',()=>journal()],voyage,...s.moth?[]:[['Ask about the fleet',()=>journal(6)]],['Return here on death',()=>{bind(0);finish('Return point · Lantern Mire')}],['Leave',close]])
+     ],[['Open journal',()=>journal()],voyage,chart,...s.moth?[]:[['Ask about the fleet',()=>journal(6)]],['Return here on death',()=>{bind(0);finish('Return point · Lantern Mire')}],['Leave',close]])
    }else if(a.kind==='keeper')keeper(a.number)
    else if(a.kind==='kiln'){
      if(s.kiln)return hud.toast('The foundry bell is whole')
@@ -202,6 +220,7 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
  }
  scene.userData.dawn=s.ending==='share'
  function kill(e){
+   if(e.coast!=null)return coast.kill(e)
    if(e.ferry)return ferry.kill(e)
    if(e.dungeon){
      const state=save.depths[e.vault]
@@ -214,7 +233,9 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
    if(e.boss)s.track=e.boss
    persist()
  }
+ chronicle.bind({show,btn,close,talk,journal})
  return {get open(){return box.open},close,interact,kill,toggle(){if(box.open)close();else journal()},update(dt,t){
+    coast.update(dt,t)
     ferry.update(dt,t)
     for(const a of storySites){
      if(a.kind==='keeper')a.label='Speak with '+territories[a.number].npc

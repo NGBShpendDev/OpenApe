@@ -37,6 +37,7 @@ const fade=v=>{v=max(0,min(1,v));return v*v*(3-2*v)}
 // Rows are allocated only as coastlines come into range or the player opens the atlas.
 const rows=[]
 function node(x,z,road=false){
+ if(abs(x)>850||abs(z)>850)return road?0:-4
  const j=432+z/2,k=432+x/2
  let row
  if(!road){
@@ -46,7 +47,7 @@ function node(x,z,road=false){
  const r=hypot(x,z)
  if(r<346||r>772)return road?0:-4
  const i=bearing(x,z),a=i*PI/4,u=x*cos(a)+z*sin(a),v=x*sin(a)-z*cos(a)
- const cross=abs(r-585-4*sin(u*.038)),spine=abs(u-4*sin(v*.04))
+ const cross=abs(r-585-4*sin(abs(u)*.038)),spine=abs(u-4*sin(v*.04))
  const route=min(spine,cross)
  if(road)return fade((4-route)/3)
  const ripple=sin(x*.081+z*.044)+cos(z*.098-x*.032)+.44*sin(.21*x+.17*z)
@@ -55,8 +56,10 @@ function node(x,z,road=false){
  const crown=3+(i%3)*2+3.4*ripple+10*cos(v*.045+i)*sin(u*.04)+7*sin(v*.075)
  let h=max(-4,min(3.6,beach*43)+cliffs*max(-2,crown),1.24-.33*max(0,route-7))
  // Flats for the camp, trial and champion. The causeways rise out of the old shore.
- for(const [s,t] of [[464,0],[582,coasts[i].side*83],[640,-coasts[i].side*69],[696,0]]){
-   if(abs(v-s)<29)h+=(2.5-h)*fade((29-hypot(v-s,u-t))/15)
+ const site=v<523?464:v<611?582:v<668?640:696
+ if(abs(v-site)<29){
+   const side=site===582?83:site===640?-69:0
+   h+=(2.5-h)*fade((29-hypot(v-site,u-side*coasts[i].side))/15)
  }
  h=-4+fade((r-346)/21)*(4+h+.15*ripple)
  return row[k]=h

@@ -8,11 +8,11 @@ export const spells = [
 ]
 export const starfall={radius:4,delay:.58,power:42}
 export const chainWindow=3.3
-export const markDuration=skills=>skills.has('magic',0)?5:3
-export const manaCost=(skills,i)=>spells[i].cost*(skills.has('magic',4)?.75:1)*(skills.has('magic',8)?.9:1)
-export const cooldown=(skills,i)=>spells[i].delay/skills.speed('magic')
+export const markDuration=skills=>(skills.has('magic',0)?5:3)+(skills.has('magic',10)?3:0)
+export const manaCost=(skills,i)=>i===0&&skills.has('magic',17)?0:spells[i].cost*(skills.has('magic',4)?.75:1)*(skills.has('magic',8)?.9:1)
+export const cooldown=(skills,i)=>(spells[i].delay-(i===2&&skills.has('magic',15)?2:0))/skills.speed('magic')
 const baseDamage=[...spells.map(s=>s.power),55,starfall.power] // the last two are parry and Starfall
-export const damageFor=(skills,i,multiplier=1)=>Math.round(baseDamage[i]*multiplier*skills.power('magic'))
+export const damageFor=(skills,i,multiplier=1)=>Math.round(baseDamage[i]*(i===1&&skills.has('magic',12)?1.2:i===6&&skills.has('magic',16)?1.6:1)*multiplier*skills.power('magic'))
 
 export function reaction(e,i,time){
   if(i!==1)return 1
@@ -46,9 +46,9 @@ export function spellNotes(skills){
   return [
     `Mark one foe for ${markDuration(skills)}s. Follow with Fireburst for 50% extra damage.`,
     `Blast a ${spells[1].radius} m radius. Shatter ice for double damage. Consumes marks and ice.`,
-    'Restore up to 24 health on hit.'+(skills.has('magic',4)?' Also gain 10 mana.':''),
-    `Freeze foes within ${spells[3].radius} m for 3s. Guardians and bosses slow for 1.6s instead.`,
-    'Chain to 3 foes. At full charge, hit up to 5 for 80% more damage.'+(skills.has('magic',5)?` Starfall adds ${damageFor(skills,6)} damage within ${starfall.radius} m.`:'')
+    `Restore up to ${skills.has('magic',11)?36:24} health on hit.`+(skills.has('magic',4)?' Also gain 10 mana.':''),
+    `Freeze foes within ${spells[3].radius} m for ${skills.has('magic',13)?5:3}s. Guardians and bosses slow for 1.6s instead.`,
+    `Chain to ${skills.has('magic',14)?5:3} foes. At full charge, hit up to ${skills.has('magic',14)?7:5} for 80% more damage.`+(skills.has('magic',5)?` Starfall adds ${damageFor(skills,6)} damage within ${starfall.radius} m.`:'')
   ]
 }
 export function spellbook(skills,selected){

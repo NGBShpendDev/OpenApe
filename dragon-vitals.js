@@ -25,24 +25,33 @@ export function vitality(level){
        if(now>=wake){heal(maximum()*.35);guard=now+2}
      }else if(now>=regen&&hp<maximum())heal(dt*maximum()*.055)
    },
-   feed(){heal(maximum()*.45)},
+   heal,feed(){heal(maximum()*.45)},
    levelUp(){heal(maximum())}
  }
 }
 
-export function dragonGauge(element,life,skills){
+export function dragonGauge(element,life,skills,cast){
  const el=document.createElement('div')
  el.id='drakeGauge'
  el.style.setProperty('--element',element.tint)
  el.innerHTML=`<img src="${element.portrait}" alt=""><div class="dgName">${element.name} <span></span></div>
    <div class="dgTrack"><div></div><span></span></div>
    <div class="dgTrack dgExp"><div></div><span></span></div>
-   <div class="dgGain"></div>`
+   <button class="dgUltimate" hidden></button><div class="dgGain"></div>`
  const [rank,health,xp]=el.querySelectorAll('span')
  const [red,gold]=el.querySelectorAll('.dgTrack>div'),gain=el.lastElementChild
+ const button=el.querySelector('button')
+ button.onclick=()=>{button.blur();cast()}
  const foot=document.getElementById('battleDock')
  let stamp='',until=0
- function update(t,riding){
+ function update(t,riding,ultimate,charge){
+   const label=ultimate?'6 · '+ultimate[0]+'  '+charge+'%':''
+   if(button.textContent!==label){
+     button.hidden=!ultimate
+     button.textContent=label
+     button.title=ultimate?.[2]||''
+     button.classList.toggle('charged',charge===100)
+   }
    const dock=riding?document.getElementById('flightBar'):foot
    if(el.parentNode!==dock)dock.append(el)
    if(until&&t>=until){until=0;gain.textContent=''}

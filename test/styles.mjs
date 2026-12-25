@@ -83,7 +83,7 @@ test('Five disciplines, trees, chains, counters, charge and finishers',{
    for(const id of ['sky','magic','warden','elements','staff']){
      await page.click('[data-school="'+id+'"]')
      assert.equal(await page.$$eval('.techniques .move',x=>x.length),6)
-     assert.equal(await page.$$eval('[data-knot]',x=>x.length),6)
+     assert.equal(await page.$$eval('[data-knot]',x=>x.length),20)
      if(id==='elements')await page.click('[data-equip]')
    }
    await page.click('[data-knot="2"]')

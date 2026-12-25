@@ -198,20 +198,25 @@ test('Mudtopia playthrough and save reload', {
     await page.evaluate(()=>{
       const {skills,save}=qa
       skills.toggle()
+      // The atlas includes separate combat schools. Keep their existing
+      // contribution while mastering the nine skills, including Construction.
+      const count=()=>parseInt(document.querySelector('#artBook .treeHead span').textContent,10)
+      const schools=count()-Object.values(save.skills).reduce((sum,s)=>sum+s.learned.length,0)
       for(const art of Object.keys(save.skills)){
         skills.award(art,6000)
         document.querySelector('#artBook [data-art="'+art+'"]').click()
-        for(const index of [0,3,4,5,1,2,6,7,8,9]){
+        for(const index of [0,3,4,5,1,2,6,7,8,9,10,11,12,13,14,15,16,17,18,19]){
           if(save.skills[art].learned.includes(index))continue
           document.querySelector('#artBook [data-knot="'+index+'"]').click()
           const button=document.querySelector('#artBook [data-learn]')
           if(button.disabled)throw Error('Cannot learn '+art+' talent '+index)
           button.click()
         }
-        if(skills.points(art)!==0||!skills.has(art)||skills.speed(art)!==1.5||skills.power(art)<2.15-1e-6)
+        const speed=['magic','vitality','dragon'].includes(art)?1.5:1.65
+        if(skills.points(art)!==0||!skills.has(art)||skills.speed(art)!==speed||skills.power(art)<2.15-1e-6)
           throw Error('Talent bonuses for '+art)
       }
-      if(!document.getElementById('artBook').textContent.includes('90 / 90 talents'))throw Error('Talent total')
+      if(count()!==schools+180)throw Error('Talent total')
     })
     assert.deepEqual(errors,[])
   }finally{

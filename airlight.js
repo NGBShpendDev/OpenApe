@@ -21,8 +21,8 @@ export const shafts=`
    float span=min(26.,metres(v)*length(ray));
    ray=normalize(ray);
    float mu=max(0.,dot(lightView,ray));
-   float phase=.12+.29*mu*mu+.59*pow(mu,8.);
-   if(phase<.123)return 0.;
+   if(mu<=0.)return 0.;
+   float phase=(.12+.29*mu*mu+.59*pow(mu,8.))*smoothstep(.0,.28,mu);
    vec3 stepRay=(toShadow*vec4(ray*span/20.,0.)).xyz;
    float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
    vec3 q=toShadow[3].xyz+stepRay*jitter;

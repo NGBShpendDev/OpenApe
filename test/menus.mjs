@@ -50,6 +50,7 @@ test('Title, save isolation, menu navigation and settings', {
     assert.deepEqual(errors,[])
     await visible('#overlay')
     await click('#actions [data-key="Pause"]')
+    await shot('pause')
     await click('#optionsButton');await click('[name="compact"]')
     await press('Escape');await click('#resume')
     await page.waitForFunction(()=>document.querySelector('#health + output').textContent==='100')

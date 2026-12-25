@@ -59,15 +59,57 @@ export function strikeFx(shapes,p,batch,low,reduced){
  }
  function contact(a,at,r,victims){
    const {dir,beat}=a,f=a.m.form,yaw=atan2(dir.x,dir.z)
-   if(f==='wave'||f==='flame'||f==='volcano'&&beat===1){
-     const water=f==='wave',huge=f==='volcano'
+   const variant=a.m.variant,first=variant===18,second=variant===19
+   if(f==='orrery'&&variant){
+     // A sun implodes toward a marked foe. An ice cage closes over the rim.
+     formation(first?'Flare':'Nova',first?13:17,.78,(q,u,i,b)=>{
+       const angle=b+yaw,rad=r*(first?.76*(1-u*u)+.1:.32+ease(u)*.59)
+       q.position.set(at.x+sin(angle)*rad,at.y+(first?1.9+.75*cos(3*b):.24+peak(u)*(2.7+.8*sin(b*5))),at.z+cos(angle)*rad)
+       q.rotation.set(first?-1.36:0,angle,second?u*.85:0,'YXZ')
+       q.scale.setScalar(peak(u)*(first?3.38:2.05))
+     })
+   }else if(f==='wheel'&&first){
+     formation('Reed',12,.44,(q,u,i,b)=>{
+       const angle=b+yaw+(reduced()?0:ease(u)*1.8),d=r*(.22+.56*ease(u))
+       q.position.set(at.x+sin(angle)*d,at.y+.28+u*(1.5+i%3),at.z+cos(angle)*d)
+       q.rotation.set(.3,angle,-1.16,'YXZ')
+       q.scale.set(.84,.84,peak(u)*2.2)
+     })
+   }else if(f==='wheel'&&second&&beat===3){
+     formation('Flare',15,.67,(q,u,i,b)=>{
+       const d=r*ease(u)*.66
+       q.position.set(at.x+sin(b)*d,at.y,at.z+cos(b)*d)
+       q.rotation.set(.62,b,0,'YXZ');q.scale.setScalar(peak(u)*(i%2?2.65:1.53))
+     })
+   }else if(f==='dome'&&second||f==='heal'){
+     // Two banks of inward-facing shields close over the caster.
+     const gate=f==='dome'
+     formation('Bastion',gate?12:6,gate?1.04:.66,(q,u,i,b,n)=>{
+       const hand=i%2?1:-1
+       const v=Math.floor(i/2)/Math.ceil(n/2)
+       const height=(gate?4.8:2.64)*(ease(u)*.65+.35*v)
+       const d=(gate?3.1:1.5)*(1-.6*u)
+       place(q,at,dir,hand*d,height,(v-.35)*(gate?6:2))
+       q.rotation.set(-u*.86,yaw-hand*PI*.5,0,'YXZ')
+       q.scale.setScalar((gate?1.96:.92)*peak(u))
+     })
+   }else if(f==='dome'&&first){
+     formation('Reed',17,.68,(q,u,i,b)=>{
+       const d=r*(.22+.58*(i%3)/2)
+       const v=min(1,max(0,u*1.7-.22*(i%3)))
+       q.position.set(at.x+d*sin(b),at.y+.12+6*(1-v)**3,at.z+d*cos(b))
+       q.rotation.set(PI,b,0,'YXZ')
+       q.scale.set(1.45,2.8,.84)
+     })
+   }else if(f==='wave'||f==='flame'||f==='volcano'&&(variant||beat===1)){
+     const water=f==='wave'||first,huge=f==='volcano'
      formation(water?'Breaker':'Flare',huge?14:10,water?.54:.67,(q,u,i,b,n)=>{
        const v=max(0,min(1,(u-.04*(i%3))*1.1))
-       const radius=r*(.16+(water?.62:.57)*ease(v))
+       const radius=r*(.16+(water?.62:.57)*ease(v))*(huge&&variant?.56+.22*beat:1)
        const angle=yaw+b
        q.position.set(at.x+sin(angle)*radius,at.y-.04,at.z+cos(angle)*radius)
        q.rotation.set(water?v*.28:.31-.53*v,angle,.13*sin(b*4+v*7),'YXZ')
-       const h=peak(v)*(huge?5.2:water?1.37:2.72)*(.91+.19*sin(b*4))
+       const h=peak(v)*(huge?water?2.82:5.2:water?1.37:2.72)*(.91+.19*sin(b*4))
        q.scale.set((water?1.45:huge?2.8:1.93)*peak(v),h,h)
      })
    }else if(f==='toll'||f==='dome'||f==='bash'){
@@ -92,6 +134,14 @@ export function strikeFx(shapes,p,batch,low,reduced){
      })
    }else if(a.id==='sky'){
      const lift=f==='rise'||f==='gale',fall=f==='dive'||f==='comet'
+     if(f==='comet'&&variant){
+       formation(first?'Quill':'Nova',first?10:18,.72,(q,u,i,b)=>{
+         const d=r*(first?.68*(1-u):.22+.67*ease(u))
+         const angle=yaw+b+(reduced()?0:u*.65)
+         q.position.set(at.x+sin(angle)*d,at.y+(first?4*(1-u):.45+peak(u)*3.24),at.z+cos(angle)*d)
+         q.rotation.set(first?-2.38:0,angle,u*.5,'YXZ');q.scale.setScalar(peak(u)*(first?2.5:1.52))
+       })
+     }
      formation('Quill',fall?14:9,fall?.64:.48,(q,u,i,b,n)=>{
        const angle=yaw+(lift||fall?b:(i/(n-1)-.5)*2.45)+(reduced()?0:lift?ease(u)*2.1:0)
        const d=(.17+ease(u)*(lift?.3:.67))*r
@@ -109,5 +159,27 @@ export function strikeFx(shapes,p,batch,low,reduced){
      q.scale.setScalar((i===4?2.84:1.98)*(.32+.76*ease(u))*(1-.24*j))
    })
  }
- return {begin,contact,lens,reflect:dir=>shield(p.clone(),dir,2,true)}
+ function spellHit(i,point,charged){
+   if(i!==0&&i!==4&&!charged)return
+   const at=point.clone(),dir=at.clone().sub(p)
+   dir.y=0;dir.normalize()
+   const yaw=atan2(dir.x,dir.z)
+   if(i===0){
+     // Arc Bolt imprints the same lens it passed through at release.
+     formation('Nova',2,.38,(q,u,j)=>{
+       place(q,at,dir,0,0,-.46)
+       q.rotation.set(0,yaw,(j?1:-1)*(reduced()?.29:u*.85),'YXZ')
+       q.scale.setScalar((1.98-j*.83)*(.55+ease(u)))
+     })
+   }else{
+     formation('Nova',charged?11:6,.62,(q,u,j,b)=>{
+       const v=min(1,max(0,u*1.26-.062*(j%5)))
+       const radius=(charged?4.2:2.4)*ease(v)
+       place(q,at,dir,cos(b)*radius,sin(b)*radius*.75+v*.48,.52*sin(b*3))
+       q.rotation.set(0,yaw,reduced()?b:b+v*1.73,'YXZ')
+       q.scale.setScalar((.57+.22*(j%3))*peak(v))
+     })
+   }
+ }
+ return {begin,contact,lens,spellHit,reflect:dir=>shield(p.clone(),dir,2,true)}
 }

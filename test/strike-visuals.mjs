@@ -1,0 +1,97 @@
+// Run directly like test/links.mjs. Exercise both ultimate branches of each
+// style in the real scene, without exposing test controls to the game.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
+
+test('Five fighting styles, fifteen ultimate animations and transient cleanup',{
+ timeout:150000,skip:process.env.NODE_TEST_CONTEXT?'Run directly with node test/strike-visuals.mjs':false
+},async()=>{
+ const {default:puppeteer}=await import(process.env.PUPPETEER_CORE||'puppeteer-core')
+ const browser=await puppeteer.launch({headless:true,args:['--enable-unsafe-swiftshader','--no-first-run'],
+   executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'})
+ try{
+   const page=await browser.newPage(),errors=[]
+   page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
+   page.on('pageerror',e=>{console.log(e);errors.push(e.message)})
+   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+   if(process.env.REDUCED)await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}])
+   await page.setViewport({width:1280,height:720})
+   const main=await readFile(new URL('../main.js',import.meta.url),'utf8')
+   const body=main.replace('requestAnimationFrame(frame)','').replace('draw(t,p)','if(testDraw)draw(t,p)').replace('frame(0);',`
+     let testDraw=true
+     const targetDummy=enemies.find(e=>e.seal===1)
+     const strikeParts=new Set()
+     shapes.traverse(o=>{if(o.isMesh)strikeParts.add(o.geometry)})
+     const batches=()=>scene.children.filter(o=>strikeParts.has(o.geometry))
+     function testSteps(n){
+       testDraw=false
+       for(let i=0;i<n;i++)frame(last+25)
+     }
+     renderer.info.autoReset=false
+     window.strikes={
+       prepare(id,variant){
+         const e=targetDummy
+         teleport(e.x,e.z);resetEnemy(e);e.hp=e.max=30000;e.cd=100;e.stunned=t+60
+         yaw=-.4
+         const d=id==='elements'||id==='magic'?10:5
+         const x=e.x-d*sin(yaw),z=e.z+d*cos(yaw)
+         p.set(x,floor(x,z),z);lock(e)
+         hp=60;quiet=100;mana=stamina=100
+         fighting.equip(id)
+         const data=id==='magic'?save.skills.magic:book.data[id]
+         data.learned=variant?[variant]:[]
+         if(!book.equip(id,variant))throw Error('Unable to select '+id+' '+variant)
+         for(let i=0;i<5;i++)fighting.credit(id)
+         testSteps(36)
+         handle('KeyZ')
+         const a=fighting.action
+         if(!a?.m.ultimate||(a.m.variant||null)!==variant)throw Error('Wrong selection '+id)
+         testSteps(Math.ceil((a.beats.at(-1)+.13)/.025))
+         for(const o of batches()){
+           if(!o.instanceMatrix.array.every(Number.isFinite))throw Error('Invalid instance transform')
+         }
+         const times=[]
+         for(let i=0;i<4;i++){
+           testDraw=true;renderer.info.reset()
+           const start=performance.now()
+           frame(last+16)
+           times.push(performance.now()-start)
+         }
+         return {name:a.m.name,harm:e.max-e.hp,forms:batches().length,
+           calls:renderer.info.render.calls,ms:times.sort((a,b)=>a-b)[1]}
+       },
+       settle(){testSteps(108);return [batches().length,!!fighting.action,falling]},
+       defense(){
+         const e=targetDummy
+         for(const code of ['KeyX','KeyF']){
+           combat.begin(e,p);handle(code);resolveStrike(e);testSteps(42)
+         }
+         return [batches().length,hp]
+       }
+     }
+     frame(0);`)
+   await page.setRequestInterception(true)
+   page.on('request',req=>req.url().endsWith('/main.js')?
+     req.respond({contentType:'text/javascript',body}):req.continue())
+   await page.goto('http://127.0.0.1:'+(process.env.PORT||4173)+(process.env.FULL?'/':'/?low=1'),{waitUntil:'networkidle0'})
+   await page.click('#play')
+   await page.waitForFunction(()=>window.strikes&&document.querySelector('#titleScreen').hidden,{timeout:50000})
+   const names=new Set()
+   for(const id of ['staff','elements','warden','sky','magic']){
+     for(const v of [null,18,19]){
+       const r=await page.evaluate((id,v)=>strikes.prepare(id,v),id,v)
+       console.log(r.name,r.harm,r.forms,r.calls,r.ms.toFixed(1))
+       names.add(r.name)
+       assert(r.harm>0)
+       if(v)assert(r.forms>0)
+       if(process.env.QA_SHOTS)await page.screenshot({path:join(process.env.QA_SHOTS,id+'-'+(v||0)+'.jpg'),quality:92})
+       assert.deepEqual(await page.evaluate(()=>strikes.settle()),[0,false,false])
+     }
+   }
+   assert.equal(names.size,15)
+   assert.deepEqual(await page.evaluate(()=>strikes.defense()),[0,60])
+   assert.deepEqual(errors,[])
+ }finally{await browser.close()}
+})

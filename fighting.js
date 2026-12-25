@@ -22,6 +22,16 @@ export function linkTime(a,assumeHit=false){
 }
 const queueWindow=.26
 
+// Integrate progress rather than velocity. This preserves exact reach at
+// contact even if the last simulation step straddles the hit frame.
+export function travelProgress(form,age,contact){
+ const t=MathUtils.clamp(age/contact,0,1)
+ if(form==='thrust')return MathUtils.smoothstep(t,.09,.97)
+ if(form==='glide')return MathUtils.smoothstep(t**.82,0,1)
+ if(form==='comet')return .36*MathUtils.smoothstep(t,0,.64)+.64*MathUtils.smoothstep(t,.56,1)
+ return MathUtils.smoothstep(t,0,1)
+}
+
 // Each action commits a direction on entry. Travel is fed to the regular
 // collision solver. Damage samples the resulting position on the contact frame.
 export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hit,fail,
@@ -66,7 +76,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    }
    charge[id]=min(100,before+gain+extra)
    if(book.earn(id,bonus?24:15))notify(styles[id].name+' talent available   ·   K')
-   if(before<100&&charge[id]===100&&id===save.style)hit(p,'Z · '+styles[id].moves[5].name,'#ffe7aa',2.52)
+   if(before<100&&charge[id]===100&&id===save.style)hit(p,'Z · '+book.moveFor(id,5).name,'#ffe7aa',2.52)
  }
  function parried(){
    if(save.style==='warden'){
@@ -82,7 +92,8 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    e.rush=null
    visual.reflect(e);techniqueSound('warden','block')
    hit(p,'Guarded · 3 Riposte','#a5ffdc',2.2)
-   if(has(2))strike(e,35,'Rebuke',styles.warden.color,strikeProfile('reversal'))
+   if(has(15))restore('hp',10)
+   if(has(2))strike(e,has(14)?65:35,'Rebuke',styles.warden.color,strikeProfile('reversal'))
    return true
  }
  function press(i,manual=true){
@@ -146,6 +157,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
  }
  function contact(a){
    const {id,m,i,beat,dir,e,primed}=a
+   const left=m.variant===18,right=m.variant===19
    const f=m.form,last=beat===a.beats.length-1
    const at=a.remote?a.center.copy(e.pos):a.center.copy(p)
    const wet=e?.soaked>now
@@ -155,9 +167,10 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    if(f==='return')radius=primed&&has(4)?5:0
    if(f==='wheel')radius*=.7+.1*beat
    if(f==='guard')return
-   if(f==='heal')restore('hp',(has(3)?24:16)*(primed?2:1))
+   if(f==='heal')restore('hp',((has(3)?24:16)+(has(11)?12:0))*(primed?2:1))
    if(f==='dome'){
-     guard=now+5
+     guard=now+(right?10:5)
+     if(right)restore('hp',45)
      if(has(5)){restore('hp',35);answer=now+3;ready.warden[2]=0}
    }
    const third=f==='cut'&&a.chain===2
@@ -176,10 +189,16 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
      if(facing&&forward<.16*hypot(dx,dz))continue
      let power=m.power*(branch?.power??1),label=''
      if(third||harvest){power*=2;label=third?'Flourish':'Reap'}
-     const crush=f==='wheel'&&last&&has(5)
-     if(crush)power*=2
+     if(harvest&&has(14))power*=1.35
+     if(f==='wheel'&&right&&last)power*=6
+     if(f==='orrery'&&left&&other.charged>now)power*=1.5
+     if(f==='orrery'&&right)freeze(other,3)
+     if(f==='dome'&&left&&answer>now)power*=1.5
+     if(f==='comet'&&left)power*=1+.3*a.chain
+     const crush=f==='wheel'&&last&&(has(5)||right)
+     if(crush&&has(5))power*=2
      if(f==='wave')other.soaked=now+(has(1)?8:5)
-     if(f==='hail'&&(other.soaked>now||has(3)||branch))freeze(other,other.soaked>now?3:1.5)
+     if(f==='hail'&&(other.soaked>now||has(3)||branch))freeze(other,other.soaked>now?(has(14)?5:3):1.5)
      if(f==='fork'&&wet){if(other===e)power*=1.5;label='Conduct';reacted=true}
      if(f==='flame'&&(other.soaked>now||other.frozen>now)){
        const ice=other.frozen>now
@@ -191,10 +210,12 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
        if(beat===0)freeze(other,1)
        if(beat===1){other.frozen=0;spellFx.ice(other,.65,true)}
        if(last&&has(5)){power*=2;freeze(other,2)}
+       if(last&&left){other.soaked=now+8;freeze(other,4)}
+       if(last&&right)other.burn={amount:18,next:now+.75,until:now+4}
      }
      if(f==='return'&&primed){power*=other===e?3:1.5;label='Reversal'}
      if(f==='wing'&&a.airborne)power*=has(3)?1.8:1.4
-     if(dive){power*=1+.4*a.chain;label='Dive ×'+a.chain}
+     if(dive){power*=1+(has(14)?.6:.4)*a.chain;label='Dive ×'+a.chain}
      if(f==='orrery')other.charged=now+(has(0)?5:3)
      if(f==='comet'&&beat===1)power=90
      const profile=techniqueProfile(a,!!label||!!branch)
@@ -207,13 +228,28 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    if(landed||!m.power||m.ultimate)techniqueSound(id,m.ultimate?'crash':'hit',i)
    if(!landed)return
    // Per-beat rewards only apply once, even in a crowd.
+   if(f==='wheel'&&left)restore('stamina',8)
    if(branch?.stamina)restore('stamina',branch.stamina)
    if(branch&&f==='gale'&&last)launch(8)
    if(a.landed)return
    a.landed=true
-   if(m.ultimate)return
+   if(m.ultimate){
+     if(f==='orrery'&&right)restore('mana',40)
+     if(f==='comet'&&right){restore('stamina',50);ready.sky.fill(0)}
+     return
+   }
+   if(third&&has(10))restore('stamina',12)
+   if(f==='smash'&&has(11))restore('hp',8)
+   if(f==='thrust'&&has(16))ready.staff[2]=0
+   if(f==='wave'&&has(12))restore('mana',6)
+   if(f==='flame'&&reacted&&has(15))restore('hp',12)
+   if(f==='fork'&&reacted&&has(16))ready.elements[2]=0
+   if(f==='return'&&primed&&has(16))ready.warden[4]=0
+   if(f==='toll'&&has(17))ready.warden[3]=0
+   if(f==='wing'&&a.airborne&&has(11))restore('stamina',10)
+   if(f==='rise'&&has(15))ready.sky[2]=0
    if(links.confirm(a.ticket,now)){
-     visual.finishLink(id,at,dir,branch,Math.min(radius,7))
+     visual.finishLink(id,at,dir,branch,Math.min(radius,7),m.reach)
      if(branch.heal)restore('hp',branch.heal)
      if(f==='hail')ready.elements[1]=0
      if(f==='toll')guard=now+1.6
@@ -254,7 +290,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    }
    if(!action)return
    const a=action
-   const u=MathUtils.smoothstep(a.age,0,a.m.contact)
+   const u=travelProgress(a.m.form,a.age,a.m.contact)
    const total=a.travel*u
    a.stride=(total-a.offset)/max(dt,.00001)
    a.offset=total

@@ -8,8 +8,11 @@ const $=id=>document.getElementById(id)
 const home=$('homeMenu'),system=$('system')
 let slot=1
 try{slot=[1,2,3].find(n=>n===Number(localStorage.getItem('openape.slot')))||1}catch{}
-function read(n){
- try{return JSON.parse(localStorage.getItem(saveKey(n)))}catch{return null}
+function read(n,suffix=''){
+ try{
+  const data=JSON.parse(localStorage.getItem(saveKey(n)+suffix))
+  return data&&typeof data==='object'&&!Array.isArray(data)?data:null
+ }catch{return null}
 }
 for(const b of home.children){
  b.insertAdjacentHTML('afterbegin',icon(b.id))
@@ -41,11 +44,36 @@ function select(n){
  $('slots').title='Active slot 0'+slot
 }
 select(slot)
+function progressStamp(data){
+ const minutes=Math.floor((Number(data?.played)||0)/60)
+ return (minutes?Math.floor(minutes/60)+'h '+minutes%60+'m · ':'')+(Number(data?.kills)||0)+' slain'+(data?.savedAt?' · '+new Date(Number(data.savedAt)).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'')
+}
+function restore(n){
+ const key=saveKey(n),old=read(n,'.previous'),live=read(n)
+ if(!old)return
+ const back=()=>$('slots').click()
+ const box=dialog('Restore slot 0'+n+'?',`<p>Previous session · ${returnPoint(old)}<br>${progressStamp(old)}</p>
+ <p>Current · ${live?progressStamp(live):'Unavailable'}</p>
+ <p>This replaces your current progress. You can switch back here before starting the game.</p>
+ <div class="pauseList"><button id="keepSlot">Cancel</button><button id="restoreSlot">Restore previous session</button></div>`,back)
+ box.querySelector('#keepSlot').onclick=back
+ box.querySelector('#restoreSlot').onclick=()=>{
+  try{
+   const current=localStorage.getItem(key)
+   if(current!==null&&live&&JSON.stringify(live)!==JSON.stringify(JSON.parse(current)))return back()
+   if(live)localStorage.setItem(key+'.previous',current)
+   try{localStorage.setItem(key,JSON.stringify(old))}
+   catch(error){localStorage.setItem(key+'.previous',JSON.stringify(old));throw error}
+   select(n);box.close();$('play').focus()
+  }catch{dialog('Restore unavailable','<p>Check browser storage before trying again.</p>',back)}
+ }
+}
 $('slots').onclick=()=>{
  const box=dialog('Save slots',`<div class="pauseList">${[1,2,3].map(n=>{
    const save=read(n)
-   return `<button data-slot="${n}" aria-pressed="${n===slot}"><b>0${n}</b><span>${save?returnPoint(save):'Empty slot'}<small>${save?pageNames[tracking(save)]+' · '+(Number(save.kills)||0)+' slain':'Start a new journey'}</small></span>${n===slot?'◆':''}</button>`
- }).join('')}</div><p>Choose a slot, then start from the title screen. Progress saves automatically in this browser.</p>`)
+   return `<button data-slot="${n}" aria-pressed="${n===slot}"><b>0${n}</b><span>${save?returnPoint(save):'Empty slot'}<small>${save?pageNames[tracking(save)]+' · '+progressStamp(save):'Start a new journey'}</small></span>${n===slot?'◆':''}</button>`
+ }).join('')}</div><p>Choose a slot, then start from the title screen. Progress saves automatically in this browser.</p><div class="restoreRow">${[1,2,3].filter(n=>read(n,".previous")).map(n=>`<button data-restore="${n}">Restore slot 0${n}…</button>`).join("")}</div>`)
+ for(const button of box.querySelectorAll("[data-restore]"))button.onclick=()=>restore(Number(button.dataset.restore))
  for(const button of box.querySelectorAll('[data-slot]'))button.onclick=()=>{
    select(Number(button.dataset.slot));box.close();$('play').focus()
  }

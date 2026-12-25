@@ -1,17 +1,17 @@
 // Shared by breath, assists, mounted projectiles and dive strikes. All times
 // are simulation seconds so pause, slow motion and respawn respect effects.
 const interval=.75
-export function dragonImpact(id,e,time,dealt){
+export function dragonImpact(id,e,time,dealt,has=()=>false,ultimate=null){
  if(dealt<=0)return 0
- if(id==='dark')return Math.round(dealt*.35)
+ if(id==='dark')return Math.round(dealt*(has(10)?.45:.35))
  if(e.hp<=0)return 0
  if(id==='ice'){
-   const until=time+(e.boss||e.seal?1.2:2)
+   const until=time+(e.boss||e.seal?(has(14)?1.8:1.2):ultimate===19?6:has(10)?3:2)
    if(!(e.frozen>=until))e.frozen=until
  }else if(id==='fire'||id==='cinder'){
    // Refresh without stacking overlapping fires or delaying a due tick.
    const next=e.burn?.next??time+interval
-   e.burn={next,until:time+3,amount:Math.max(1,Math.round(dealt*.1))}
+   e.burn={next,until:time+(ultimate===18?6:has(10)?4.5:3),amount:Math.max(1,Math.round(dealt*(has(12)?.15:.1)))}
  }
  return 0
 }
