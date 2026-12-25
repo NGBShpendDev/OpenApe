@@ -1,0 +1,82 @@
+/* Equipment appraisal */
+@media(max-width:600px){
+ .guideTabs {display:grid;grid-template-columns:repeat(3,1fr)}
+}
+#sheet .atelier {grid-template-columns:22% minmax(0,1fr) 27%;gap:1.75%}
+#sheet .atelier .inscription {gap:clamp(9px,1.7vh,18px);justify-content:center}
+#sheet .atelier .wearing {padding-bottom:0;border:0}
+#sheet .atelier .wearing button {background:linear-gradient(110deg,color-mix(in srgb,var(--worn) 10%,#121314),#101010);border:1px solid var(--line);padding:5px 9px;font:600 16px var(--serif)}
+#sheet .atelier .wearing button small,.provenance {font:600 10px Inter;letter-spacing:.12em;text-transform:uppercase}
+#sheet .atelier .wearing button small {margin:0 0 4px;color:var(--worn)}
+#sheet .atelier .pieces button {color:var(--cream);transition:background .18s,border-color .18s;gap:8px}
+#sheet .atelier .pieces button img {background:radial-gradient(color-mix(in srgb,var(--gem) 24%,#151515),#101113 75%);border-color:color-mix(in srgb,var(--gem) 55%,#151515)}
+#sheet .atelier .pieces small {color:var(--gem);font:600 11px Inter}
+#sheet .atelier .pieces button.missing:not([aria-pressed=true]) {color:#c3beb2}
+#sheet .atelier .pieces button.missing:not([aria-pressed=true]) img {opacity:.61;filter:saturate(.68)}
+#sheet .atelier .pieces button i {margin-left:auto;font:17px var(--serif);color:#d7c9a8}
+#sheet .atelier .pieces button[aria-pressed=true] img {border-color:var(--gem)}
+.atelier .provenance {display:flex;align-items:center;justify-content:space-between;color:var(--cream)}
+#sheet .atelier .provenance b {display:flex;align-items:center;gap:8px;color:var(--stone);font:inherit}
+.provenance b:before {content:'';width:7px;height:7px;background:currentColor;transform:rotate(45deg);box-shadow:0 0 9px currentColor}
+.provenance .need {color:#ffae94}
+.atelier .origin {color:#dfc89b;font-size:12px}
+#sheet .atelier .description h3 {margin:7px 0 4px;color:#ffeed1}
+#sheet .atelier .description p {font-size:13px;line-height:1.5}
+#sheet .atelier .commit small {color:#dec9a6;line-height:1.45}
+#sheet .atelier button[data-equip]:disabled:has(+small) {background:linear-gradient(#3b3326,#27251e);border-color:#9974499c;color:#ecce99}
+#sheet .atelier:has(.compare[hidden]) button[data-equip]:disabled {background:#22403d77;border-color:#75b6a873;color:#a7edcf}
+.statTable {margin-top:14px;font:600 12px Inter;font-variant-numeric:tabular-nums}
+.statTable>div {display:grid;grid-template-columns:1fr 17% 19% 15%;align-items:center;min-height:clamp(25px,3.65vh,38px);border-bottom:1px solid #e4bc7130;text-align:right}
+.statTable>div:first-child {font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);background:linear-gradient(90deg,#ecbd6c14,transparent);border-top:1px solid var(--line)}
+.statTable span:first-child {text-align:left;padding-left:4px}
+.statTable>div+div span:nth-child(2),.statTable em {color:#b6b1a7}
+.statTable em {font-style:normal}
+.statTable .gain :is(em,b) {color:#89efb2}
+.statTable .loss :is(em,b) {color:#ffa48b}
+@media(max-width:1100px){
+ #sheet .atelier {grid-template-columns:24% 1fr 29%}
+ #sheet .atelier .pieces button {font-size:13px}
+ .statTable {font-size:11px}
+}
+@media(max-height:790px) and (min-width:941px){
+ #sheet .atelier:has([data-equip]) .description p {display:none}
+}
+@media(max-width:940px){
+ #sheet .atelier {grid-template-columns:31% 1fr}
+ #sheet .atelier .inscription {gap:10px 16px}
+ #sheet .atelier:has([data-equip]) .description p {display:none}
+ .statTable {margin-top:7px}
+}
+@media(max-width:660px){
+ #sheet .atelier .pieces button i {position:absolute;top:0;right:2px;background:#151413bb;font-size:12px}
+ #sheet .atelier .commit {margin-top:14px}
+ #sheet .atelier .origin {display:inline;font-size:11px}
+ #sheet .atelier .description h3 {margin-right:10px}
+ #sheet .atelier .display {min-height:clamp(250px,34vh,400px)}
+}
+
+/* A collecting card never covers the target, the ability bar or XP gains. */
+#spoils {
+ --gem:#ffd889;position:absolute;right:calc(var(--edge) + 45px);top:clamp(224px,30vh,345px);
+ width:clamp(277px,22vw,370px);text-align:left;padding:11px;display:flex;align-items:center;gap:12px;
+ background:linear-gradient(106deg,color-mix(in srgb,var(--gem) 18%,#0b0d10),#0d0e11f7 80%);
+ border:1px solid color-mix(in srgb,var(--gem) 65%,black);box-shadow:0 3px 14px #0009;
+ animation:lootIn .32s ease-out both;isolation:isolate
+}
+#spoils.valuable {border-color:var(--gem);box-shadow:0 0 22px color-mix(in srgb,var(--gem) 40%,transparent),inset 0 0 17px #ffdb821a,0 4px 14px #0009}
+#spoils.valuable:before {content:'';position:absolute;inset:0;background:linear-gradient(113deg,transparent 42%,var(--gem) 50%,transparent 58%) 100% center/300% 100%;animation:lootShine 1.3s ease-out both;pointer-events:none;z-index:-1}
+#spoils:hover {filter:brightness(1.24)}
+#spoils img {width:22%;border:1px solid var(--gem);background:radial-gradient(color-mix(in srgb,var(--gem) 30%,#101115),#121212)}
+#spoils>span {display:grid;gap:4px;font:12px Inter}
+#spoils small {font:700 10px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--gem)}
+#spoils strong {font:600 clamp(16px,1.25vw,22px) var(--serif);color:#fff1cf}
+#spoils kbd {margin-left:auto;background:#121313;border-color:var(--line)}
+@keyframes lootIn {from{opacity:0;transform:translateX(18px)}}
+@keyframes lootShine {0%{background-position:100% 0;opacity:0}35%{opacity:.38}100%{background-position:0 0;opacity:0}}
+@media(max-width:960px),(max-height:640px){
+ #spoils {top:185px;transform-origin:top right;scale:.82}
+}
+@media(max-width:680px),(max-height:510px){
+ #spoils {top:auto;bottom:123px;right:8px;scale:.73;transform-origin:bottom right}
+}
+.watching #spoils {pointer-events:none}

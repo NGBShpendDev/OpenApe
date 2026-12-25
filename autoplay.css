@@ -40,3 +40,12 @@
  #goal {min-height:0}
  .watching #target,.watching #reveal {top:30%}
 }
+#system #startAutoplay span {flex:0 1 auto;text-align:center}
+#system #startAutoplay small {color:var(--mint);letter-spacing:.015em}
+#director.liveRun small {display:block;margin:10px 0 0;text-align:center;color:#b9d1d1;font-size:12px}
+#director.liveRun #stop {background:#513125;border-color:#e2b271}
+#director.liveRun #stop:is(:hover,:focus-visible) {background:#77452d}
+@media (max-height:620px) {
+ #system .pauseList:has(#startAutoplay) {gap:6px}
+ #system .pauseList:has(#startAutoplay) button {height:auto;min-height:44px;padding-block:5px}
+}

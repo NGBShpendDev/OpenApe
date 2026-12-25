@@ -25,13 +25,55 @@ function spellPose(u,spell) {
   }
 }
 
-function taskPose(u,type) {
+// Add a layer to the combat pose without modifying its transition history.
+// Work time is normalized so tool impacts stay aligned as trade speed grows.
+function taskPose(u,type,act,petting) {
   const reach=pulse(u,0,.2,.76,1)
-  if(type==='fishing')return {reach,stroke:pulse(u,.06,.24,.66,.94)-.6*pulse(u,.7,.84,.85,1)}
-  if(type==='foraging'||type==='taming')return {reach,stroke:reach*(type==='foraging'?1:.43)}
-  // A backswing followed by a shorter downstroke, repeated for longer jobs.
-  const beat=(u*(type==='construction'?4:2))%1
-  return {reach,stroke:reach*(pulse(beat,.3,.55,.61,1)-.48*pulse(beat,0,.22,.26,.51))}
+  if(!reach)return {reach,stroke:0}
+  if(petting)return {reach,stroke:.43*reach}
+  const sweep=sin(tau*u*2),pull=pulse(u,.6,.78,.82,1)
+  if(type==='fishing'){
+    const cast=pulse(u,.01,.11,.12,.23)
+    act.twist+=.29*cast-.3*pull
+    act.pitch+=.44*reach-.71*cast-.49*pull
+    act.right-=.55*cast+.31*pull
+    act.left+=.28*cast-.26*pull
+    act.bank+=.14*pull
+    return {reach,stroke:pulse(u,.12,.24,.58,.84)-.61*pull}
+  }
+  if(type==='foraging'){
+    act.sink+=.13*reach
+    act.lean+=.23*reach
+    act.twist-=.35*reach-.38*pull
+    act.left+=.82*reach-.73*pull
+    act.roll+=.42*reach
+    return {reach,stroke:.58*reach-.57*pull}
+  }
+  if(type==='taming'){
+    act.left+=reach*(.27+.22*sweep)
+    act.open+=.14*reach
+    act.bank+=.12*sweep*reach
+    act.sink+=.1*reach
+    return {reach,stroke:reach*(.52+.18*sweep)}
+  }
+  if(type==='cooking'){
+    act.roll+=.42*sweep*reach
+    act.pitch+=reach*(1.1+.24*cos(tau*u*2))-.46*pull
+    act.twist+=.24*sweep*reach
+    act.left+=.24*reach
+    return {reach,stroke:reach*(.51+.19*sweep)-.39*pull}
+  }
+  const build=type==='construction',beat=(u*(build?4:2))%1
+  const wind=pulse(beat,0,.22,.27,.55)*reach
+  const hit=pulse(beat,.3,.55,.61,1)*reach
+  act.right-=(build?.71:.43)*wind
+  act.reach+=.26*hit
+  act.pitch+=1.18*hit-.48*wind
+  act.roll+=(build?.18:.54)*(wind-hit)
+  act.bank-=.14*wind
+  act.twist+=(build?.16:.48)*(hit-wind)
+  act.left+=.44*hit
+  return {reach,stroke:hit-.48*wind}
 }
 
 export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
@@ -75,7 +117,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
   }
 
   return function animate(dt,t,state) {
-    const act=fightingPose(state,dt)
+    const combat=fightingPose(state,dt),act=state.work?{...combat}:combat
     const move=state.parkour,pk=traversalPose(move,t)
     const free=1-(pk?.fold||0)
     returnStaff=pk||state.petting||state.dragonFlight?.air>.1 ? .15 : max(0,returnStaff-dt)
@@ -94,7 +136,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       mx=damp(mx,state.moveX??0,23,dt)
       mz=damp(mz,state.moveZ??1,23,dt)
     }
-    const task=taskPose(work,state.workType)
+    const task=taskPose(work,state.workType,act,state.petting)
     reach=damp(reach,task.reach,25,dt)
     stroke=damp(stroke,task.stroke,28,dt)
     const age=(1-cast)*castDuration

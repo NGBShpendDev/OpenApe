@@ -52,6 +52,17 @@ const contacts=[
  ()=>{voice(4900,155,.24,.6,true);voice(112,26,.8,.43);voice(470,61,1.06,.55,true,.054)}
 ]
 export function sound(event,spell){
+ if(event==='relic'){
+   voice(2800,8600,.44,.18,true)
+   voice(760,764,.82,.09)
+   voice(2210,2180,1.16,.047,false,.07)
+   voice(4380,4360,.63,.032,false,.12)
+ }
+ if(event==='promotion'){
+   voice(2400,6600,.46,.12,true)
+   voice(560,1230,.54,.094)
+   voice(2780,2786,1.05,.042,false,.12)
+ }
  if(event==='cast')castSounds[spell??0]()
  if(event==='impact'){
    if(contacts[spell])contacts[spell]()
@@ -120,4 +131,34 @@ export function flightSound(speed,lift,thump){
    voice(590,87,.63,.36,true)
    voice(98,37,.37,.095)
  }
+}
+
+// Two layers of filtered ambience share the existing effects bus. The
+// scheduled release silences both layers when simulation ticks stop.
+let shower,lastFlash=false
+export function weatherSound(front){
+ const {rain,wind,flash}=front
+ if(!ac||ac.state!=='running')return
+ if(!shower){
+   if(rain<.01&&wind<.3)return
+   shower=[3400,330].map(hz=>{
+     const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),out=ac.createGain()
+     src.buffer=noise;src.loop=true;filter.type='bandpass'
+     filter.frequency.value=hz;filter.Q.value=.62;out.gain.value=0
+     src.connect(filter).connect(out).connect(master);src.start(0,Math.random()*2)
+     return out.gain
+   })
+ }
+ const t=ac.currentTime
+ for(const [i,gain] of shower.entries()){
+   gain.cancelScheduledValues(t)
+   gain.setTargetAtTime(i?.153*wind*wind:.092*rain,t,.13)
+   gain.setTargetAtTime(0,t+.24,.11)
+ }
+ // Use an immediate short rumble followed by its lower, distant tail.
+ if(flash>.43&&!lastFlash){
+   voice(168,43,2.25,1.32,true,.18)
+   voice(98,31,2.7,.84,true,.32)
+ }
+ lastFlash=flash>.43
 }

@@ -1,18 +1,73 @@
 import {weapons,vestments,loadout} from './art/armory/catalog.js'
 import {studio} from './art/armory/studio.js'
+import {sound} from './foley.js'
+import {gearCatalog,maxForge} from './equipment.js'
 
 let viewer
 const list={weapon:weapons,outfit:vestments}
-export function armory(root,{gear,crowned=false,apply,back}){
-  const current=loadout(gear)
-  let slot='weapon',view='detail'
-  const selected={weapon:current.weapon.id,outfit:current.outfit.id}
-  const equipped={...selected}
+const ids=data=>{
+  const {weapon,outfit}=loadout(data)
+  return {weapon:weapon.id,outfit:outfit.id}
+}
+export function cycleGear(data,slot,step){
+  const gear=ids(data),items=list[slot]
+  const i=items.findIndex(item=>item.id===gear[slot])
+  gear[slot]=items[(i+step+items.length)%items.length].id
+  return gear
+}
+const portrait=item=>`<img src="art/armory/icon-${item.id}.webp" alt="">`
+export function gearHud(save,apply,equipment){
+  const shortcut=document.getElementById('gearShortcut')
+  let timer
+  function update(gear,changed){
+    const equipped=loadout(gear)
+    shortcut.innerHTML=portrait(equipped.weapon)+portrait(equipped.outfit)+'<kbd>U</kbd>'
+    shortcut.children[0].style.borderColor=gearCatalog[equipped.weapon.id].rarity.color
+    shortcut.children[1].style.borderColor=gearCatalog[equipped.outfit.id].rarity.color
+    shortcut.title=equipped.weapon.name+' · '+equipped.outfit.name+'\nU · Armory\n[ ] · Change weapon\nShift + [ ] · Change outfit'
+    if(!changed)return
+    const item=equipped[changed],notice=document.getElementById('gearNotice')
+    notice.innerHTML=`<small>${changed} equipped</small><strong>${item.name}</strong>`
+    notice.hidden=false
+    clearTimeout(timer)
+    timer=setTimeout(()=>notice.hidden=true,1900)
+    sound('take')
+  }
+  update(save.gear)
+  return {
+    apply(gear,slot){
+      if(apply(gear,slot)===false)return false
+      update(gear)
+      return true
+    },
+    cycle(slot,step){
+      let next=save.gear
+      do next=cycleGear(next,slot,step)
+      while(!equipment.canWear(next[slot])&&next[slot]!==save.gear[slot])
+      if(next[slot]===save.gear[slot]){
+        const notice=document.getElementById('gearNotice')
+        notice.innerHTML='<small>No other usable '+slot+'</small><strong>U · View gear</strong>'
+        notice.hidden=false
+        clearTimeout(timer)
+        timer=setTimeout(()=>notice.hidden=true,1900)
+        return
+      }
+      if(apply(next,slot)===false)return
+      update(next,slot)
+    }
+  }
+}
+
+export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,baseHealth=100,manaRate=9}){
+  let slot=gearCatalog[inspect]?.slot||'weapon',view='front',preview
+  const equipped=ids(gear)
+  let selected={...equipped}
+  if(inspect)selected[slot]=inspect
   const button=(attr,id,label)=>`<button data-${attr}="${id}">${label}</button>`
   root.innerHTML=`<header class="forgeTitle">
     ${back?'<button data-back>‹ &nbsp; Pack</button>':'<span>Mudtopia</span>'}
-    <h2 id="panelTitle">Armory</h2>
-    <span>${apply?'Appearance':'Collection'}</span></header>
+    <h2 id="panelTitle">Armory</h2><span>${apply?'Hero level '+equipment.level():'Collection'}</span>
+    </header>
     <section class="atelier">
     <div class="rack">
       <div class="switch">${button('slot','weapon','Weapons')}${button('slot','outfit','Outfits')}</div>
@@ -21,60 +76,152 @@ export function armory(root,{gear,crowned=false,apply,back}){
     <div class="display">
       <div class="dial" aria-hidden="true"></div>
       <div class="model">Preparing preview…</div>
+      <span class="position"></span>
+      <button class="compare" aria-pressed="false" hidden>Hold C to compare</button>
+      <button class="turn" data-step="-1" aria-label="Previous item">‹</button>
+      <button class="turn" data-step="1" aria-label="Next item">›</button>
       <div class="switch perspectives">
-        ${button('view','detail','Detail')}${button('view','whole','Full length')}${button('view','figure','On hero')}
-        ${button('view','cloak','Embroidery')}${button('view','front','Front')}
+        ${button('view','front','Front')}${button('view','figure','Back')}
+        ${button('view','detail','Detail')}${button('view','whole','Full length')}
+        ${button('view','cloak','Embroidery')}
       </div>
-      <small>Drag to rotate &nbsp; · &nbsp; Scroll to zoom</small>
+      <small>Drag to rotate &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Double-click to reset</small>
     </div>
     <div class="inscription">
+      <div class="wearing"></div>
       <div aria-live="polite" class="description"></div>
-      ${apply?'<button data-equip></button><small>Appearance only · Keeps all spells</small>':'<small>Preview only · Saves stay unchanged</small>'}
+      <div class="commit">${apply?'<button data-equip></button><small></small>':'<small>Preview only · Saves stay unchanged</small>'}</div>
     </div>
-    </section>`
+    </section>
+    <div class="gearKeys"><span><kbd>←</kbd><kbd>→</kbd> Browse</span><span><kbd>↑</kbd><kbd>↓</kbd> Switch slot</span>
+      ${apply?'<span><kbd>Enter</kbd> Equip</span><span><kbd>Esc</kbd> Close</span>':''}</div>`
   const find=sel=>root.querySelector(sel)
   const stage=find('.model')
-  let preview
-  function draw(){
-    const item=loadout(selected)[slot]
-    root.style.setProperty('--stone','#'+item.color.toString(16).padStart(6,'0'))
+  const compare=find('.compare')
+  const selection=()=>apply?{...equipped,[slot]:selected[slot]}:selected
+  function compareWithWorn(held){
+    if(compare.hidden||held===(compare.getAttribute('aria-pressed')==='true'))return
+    compare.setAttribute('aria-pressed',held)
+    compare.textContent=held?'Showing equipped':'Hold C to compare'
+    preview?.show(held?equipped:selection(),view,crowned)
+  }
+  function draw(step=0){
+    const data=selection()
+    const item=gearCatalog[data[slot]],items=list[slot]
+    const index=items.findIndex(row=>row.id===item.id)
+    const frame=find('.atelier')
+    frame.style.setProperty('--stone',item.rarity.color)
+    frame.style.setProperty('--vista','url(art/regions/'+item.land.toLowerCase().replaceAll(' ','-')+'.webp)')
+    find('.position').textContent=String(index+1).padStart(2,'0')+' / '+String(items.length).padStart(2,'0')
+    frame.dataset.figure=['front','figure'].includes(view)
     for(const key of ['slot','view','item']){
-      for(const el of root.querySelectorAll('[data-'+key+']')){
+      for(const el of frame.querySelectorAll('[data-'+key+']')){
         el.setAttribute('aria-pressed',el.dataset[key]===({slot,view,item:item.id})[key])
         if(key==='item')el.classList.toggle('worn',!!apply&&el.dataset.item===equipped[slot])
         if(key==='view'){
           const mode=el.dataset.view
-          if(mode==='figure')el.textContent=slot==='outfit'?'Back':'On hero'
-          else el.hidden=(slot==='outfit')!==['cloak','front'].includes(mode)
+          el.hidden=mode==='cloak'?slot!=='outfit':['detail','whole'].includes(mode)&&slot!=='weapon'
         }
       }
     }
-    find('.description').innerHTML=`<span>${item.land}</span><h3>${item.name}</h3>
-      <b>${item.kind}</b><p>${item.lore}</p>`
+    const worn=gearCatalog[equipped[slot]]
+    const rank=equipment?.owned[item.id]||0
+    const required=equipment?.required(item.id)??item.level
+    const owned=!apply||Object.hasOwn(equipment.owned,item.id)
+    const locked=apply&&required>equipment.level()
+    if(apply)find('.wearing').innerHTML=`<button data-worn="${slot}" style="--worn:${worn.rarity.color}">
+        ${portrait(worn)}<span><small>Equipped · ${worn.rarity.name}</small>${worn.name}${suffix(worn.id)}</span></button>`
+    find('.description').innerHTML=`<div class="provenance"><b>${item.rarity.name}</b><span class="${locked?'need':''}">Lv. ${required}</span></div>
+      <h3>${item.name}${suffix(item.id)}</h3><div class="origin">${item.kind} · ${item.land}</div>
+      ${apply?compareStats(equipment.stats,equipment.totals(data),slot,baseHealth,manaRate):''}
+      <p>${item.lore}</p>`
     if(apply){
       const equip=find('[data-equip]')
-      equip.disabled=equipped[slot]===item.id
-      equip.textContent=equip.disabled?'✓  Equipped':slot==='weapon'?'Equip weapon':'Equip outfit'
+      const same=equipped[slot]===item.id
+      equip.disabled=same||!equipment.canWear(item.id)
+      compare.setAttribute('aria-pressed',false)
+      compare.textContent='Hold C to compare'
+      compare.hidden=same
+      equip.textContent=same?'✓  Equipped':!owned?'Not collected':locked?'Requires level '+required:'Equip '+slot
+      find('.commit small').textContent=!owned?'Drops from '+item.source:locked?'Collected · Hero level '+equipment.level():
+        required!==item.level?'Legacy gear · Level requirement waived':item.tier===0?item.source:
+        rank===maxForge?'Fully reinforced · Extras grant a ward':'Reinforcement '+rank+' / '+maxForge+' · Find duplicates to improve'
     }
-    preview?.show(apply?{...equipped,[slot]:item.id}:selected,view,crowned)
+    preview?.show(data,view,crowned,step)
+  }
+  function suffix(id){
+    return equipment?.owned[id]?' +'+equipment.owned[id]:''
   }
   function choose(category){
     slot=category
-    view=slot==='weapon'?'detail':'figure'
-    find('.pieces').innerHTML=list[slot].map(item=>button('item',item.id,
-      `<img src="art/armory/icon-${item.id}.webp" alt=""><span>${item.name}<small>${item.kind}</small></span>`)).join('')
-    for(const b of root.querySelectorAll('[data-item]'))b.onclick=()=>{selected[slot]=b.dataset.item;draw()}
+    if(!['front','figure'].includes(view))view=slot==='weapon'?'front':'figure'
+    find('.pieces').innerHTML=list[slot].map(({id})=>{
+      const item=gearCatalog[id],color=item.rarity.color
+      const missing=apply&&!Object.hasOwn(equipment.owned,id)
+      const level=equipment?.required(id)??item.level
+      const state=missing?'Uncollected':apply&&equipment.level()<level?'Locked':''
+      return `<button data-item="${id}" style="--gem:${color}" class="${missing?'missing':''}" title="${item.name} · ${item.source}">
+        ${portrait(item)}<span>${item.name}${suffix(id)}<small>${item.rarity.name} · Lv. ${level}</small></span>
+        ${state?'<i aria-label="'+state+'">'+(missing?'◇':'◆')+'</i>':''}</button>`
+    }).join('')
     draw()
+  }
+  function step(direction){
+    selected=cycleGear(selected,slot,direction)
+    draw(direction)
+  }
+  function wear(){
+    if(!apply||equipped[slot]===selected[slot]||!equipment.canWear(selected[slot]))return
+    if(!apply(selection(),slot))return
+    equipped[slot]=selected[slot]
+    sound('take')
+    draw()
+    focusItem()
   }
   if(back)find('[data-back]').onclick=back
-  for(const b of root.querySelectorAll('[data-slot]'))b.onclick=()=>choose(b.dataset.slot)
-  for(const b of root.querySelectorAll('[data-view]'))b.onclick=()=>{view=b.dataset.view;draw()}
-  if(apply)find('[data-equip]').onclick=()=>{
-    equipped[slot]=selected[slot]
-    apply({...equipped})
-    draw()
+  const frame=find('.atelier')
+  compare.onpointerdown=e=>{
+    compare.setPointerCapture(e.pointerId)
+    compareWithWorn(true)
+  }
+  compare.onlostpointercapture=compare.onblur=()=>compareWithWorn(false)
+  const focusItem=()=>find('[data-item][aria-pressed=true]').focus({preventScroll:true})
+  frame.onclick=e=>{
+    const b=e.target.closest('button')
+    if(!b)return
+    const {slot:category,item,step:delta,view:mode,worn}=b.dataset
+    if(category)choose(category)
+    if(worn){selected[worn]=equipped[worn];choose(worn)}
+    if(item&&item!==selected[slot]){
+      const dir=list[slot].indexOf(loadout({[slot]:item})[slot])-list[slot].indexOf(loadout(selected)[slot])
+      selected[slot]=item
+      draw(Math.sign(dir))
+    }
+    if(delta){step(Number(delta));focusItem()}
+    if(mode){view=mode;draw()}
+    if(b.hasAttribute('data-equip'))wear()
+  }
+  frame.tabIndex=-1
+  frame.onkeyup=e=>{
+    if(e.code==='KeyC'||e.target===compare&&['Space','Enter'].includes(e.code))compareWithWorn(false)
+  }
+  frame.onfocusout=e=>{if(!frame.contains(e.relatedTarget))compareWithWorn(false)}
+  frame.onkeydown=e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey)return
+    if(e.code==='KeyC'||e.target===compare&&['Space','Enter'].includes(e.code)){
+      e.preventDefault()
+      compareWithWorn(true)
+      return
+    }
+    if(['ArrowLeft','ArrowRight','BracketLeft','BracketRight'].includes(e.code))step(e.code.endsWith('Left')?-1:1)
+    else if(['ArrowUp','ArrowDown'].includes(e.code))choose(slot==='weapon'?'outfit':'weapon')
+    else if(e.key==='Enter'&&(e.target===frame||e.target.matches('[data-item]')))wear()
+    else return
+    e.preventDefault()
+    focusItem()
   }
   choose(slot)
+  frame.focus({preventScroll:true})
   viewer??=studio()
   viewer.then(v=>{
     if(!stage.isConnected)return
@@ -85,10 +232,30 @@ export function armory(root,{gear,crowned=false,apply,back}){
       v.resize(stage.clientWidth,stage.clientHeight)
     })
     observer.observe(stage)
+    v.reset()
     draw()
   }).catch(error=>{
     console.error(error)
     stage.textContent='Preview unavailable'
     viewer=null
   })
+}
+
+// Values reflect the whole loadout after exchanging only the selected slot.
+function compareStats(worn,next,slot,health,mana){
+  const rows=[
+    ['damage','Hero damage',100,'%'],
+    ['health','Max health',health,''],
+    ['guard','Damage resist',0,'%'],
+    ['mana','Mana / sec',mana,''],
+    ['stamina','Stamina / sec',18,'']
+  ]
+  const table=rows.filter(([key])=>key!==(slot==='weapon'?'health':'damage'))
+  return '<div class="statTable"><div><span>Loadout</span><span>Now</span><span>New</span><span title="Change" aria-label="Change">Δ</span></div>'+
+    table.map(([key,label,base,unit])=>{
+      const diff=next[key]-worn[key]
+      const arrow=diff>0?'+'+diff:diff<0?'−'+Math.abs(diff):'—'
+      const tone=diff>0?'gain':diff<0?'loss':''
+      return `<div class="${tone}" data-stat="${key}"><span>${label}</span><span>${base+worn[key]}${unit}</span><b>${base+next[key]}${unit}</b><em>${arrow}</em></div>`
+    }).join('')+'</div>'
 }

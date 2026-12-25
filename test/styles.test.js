@@ -5,7 +5,9 @@ import {createSchools,schools,styles} from '../styles.js'
 const hook=registerHooks({resolve(id,ctx,next){
   return next(id==='three'?new URL('../vendor/three.module.js',import.meta.url).href:id,ctx)
 }})
-const {techniquePose}=await import('../technique-motion.js')
+const T=await import('three')
+const {strikeProfile,staggerTime,createReactions}=await import('../reactions.js')
+const {techniquePose,combatPose}=await import('../technique-motion.js')
 hook.deregister()
 
 test('Legacy Magic progression survives and styles keep separate XP and prerequisites',()=>{
@@ -68,4 +70,52 @@ test('Every technique has a finite windup, timed contacts, and a complete recove
  }
  assert.equal(names.size,30)
  assert.equal(ultimates.size,5)
+})
+
+test('Pressure decays, staggers once and leaves a retaliation window',()=>{
+ const e={hp:1000,h:2},tap=strikeProfile('cut'),heavy=strikeProfile('smash')
+ for(let i=0;i<4;i++)assert.equal(staggerTime(e,tap,i*.31),0)
+ assert.ok(staggerTime(e,tap,1.24)>0)
+ assert.equal(staggerTime(e,heavy,2.1),0)
+ assert.ok(staggerTime(e,heavy,3.4)>0)
+ for(const blocked of [{seal:1},{boss:2},{stunned:10},{frozen:10},{hp:0}]){
+   assert.equal(staggerTime({hp:150,h:2,...blocked},heavy,5),0)
+ }
+ const spaced={hp:500,h:2}
+ for(let i=0;i<10;i++)assert.equal(staggerTime(spaced,tap,i),0)
+})
+
+test('A crowd shares one impact, with reversible bone recoil and no root movement',()=>{
+ const scene=new T.Scene(),origin=new T.Vector3(),sounds=[]
+ const hits=createReactions(scene,{cancel(){}},origin,()=>false,(...args)=>sounds.push(args))
+ const o=new T.Group(),head=new T.Bone()
+ head.name='Head';o.add(head);o.position.set(3,0,-4)
+ const e={o,pos:o.position,h:2,hp:100}
+ hits.strike(e,strikeProfile('cut',false,-1),1,0xffaa00)
+ const elite=new T.Group()
+ elite.position.set(-4,0,3)
+ hits.strike({o:elite,pos:elite.position,h:6,hp:500,boss:1},strikeProfile('spin',true,1),1,0xffaa00)
+ hits.tick(.05)
+ assert.deepEqual(sounds,[[.078,1,false]])
+ assert.ok(head.quaternion.angleTo(new T.Quaternion())>.005)
+ assert.deepEqual(o.position.toArray(),[3,0,-4])
+ hits.beforeAnimation()
+ assert.equal(head.quaternion.angleTo(new T.Quaternion()),0)
+ hits.tick(.6)
+ assert.equal(o.getObjectByName('Recoil').position.length(),0)
+ assert.equal(scene.children.filter(o=>o.visible).length,0)
+})
+
+test('Buffered Staff links preserve the outgoing stroke and finish in the new pose',()=>{
+ const sample=combatPose()
+ const action=(i,age)=>({id:'staff',chain:0,m:styles.staff.moves[i],beats:[styles.staff.moves[i].contact],age})
+ const outgoing=sample({technique:action(1,.39)},1/60)
+ const incoming=action(0,0)
+ const transition=sample({technique:incoming},1/60)
+ assert.ok(Math.abs(outgoing.pitch-transition.pitch)<.16)
+ for(let i=1;i<=9;i++){
+   incoming.age=i/60
+   const pose=sample({technique:incoming},1/60)
+   if(i===9)assert.deepEqual(pose,techniquePose(incoming))
+ }
 })

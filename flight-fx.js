@@ -7,19 +7,19 @@ const {smoothstep}=T.MathUtils
 
 // Sample the actual wingtip positions in world space. Old samples stay behind
 // through turns and the ribbon tapers at both ends.
-function wake(parent){
+function wake(parent,element){
  const count=34,trail=Array.from({length:count},v),positions=new T.BufferAttribute(new Float32Array(count*6),3)
  const geometry=new T.PlaneGeometry(1,1,1,count-1)
  geometry.setAttribute('position',positions)
  const mat=new T.ShaderMaterial({
    transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
-   uniforms:{intensity:{value:0},heat:{value:0}},
+   uniforms:{intensity:{value:0},heat:{value:0},tint:{value:new T.Color(element.tint)}},
    vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:`varying vec2 q;uniform float intensity,heat;
+   fragmentShader:`varying vec2 q;uniform float intensity,heat;uniform vec3 tint;
     void main(){
       float t=1.-q.y;
       float fade=smoothstep(0.,.05,t)*pow(q.y,1.7)*pow(1.-abs(q.x*2.-1.),2.);
-      vec3 c=mix(vec3(.31,.83,1.),vec3(1.,.46,.07),heat);
+      vec3 c=mix(vec3(.31,.83,1.),tint+vec3(.14),heat);
       gl_FragColor=vec4(c,intensity*fade);
     }`
  })
@@ -65,7 +65,7 @@ function mist(parent,low){
       center.x+=7.*sin(seed+.095*clock);
       vec4 mv=modelViewMatrix*vec4(center,1.);
       float range=length(mv.xyz);
-      opacity=level*smoothstep(6.,24.,range)*(1.-smoothstep(85.,179.,range));
+      opacity=level*smoothstep(12.,37.,range)*(1.-smoothstep(85.,179.,range));
       mv.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
       gl_Position=projectionMatrix*mv;
     }`,
@@ -82,7 +82,7 @@ function mist(parent,low){
       float shape=1.-length(q*2.-1.);
       float a=smoothstep(.31,.95,shape*.68+n*.82-.18);
       vec3 color=mix(sky*.84,vec3(1.28,1.09,.87),smoothstep(.17,.97,q.y+n*.19));
-      gl_FragColor=vec4(color,a*opacity*.74);
+      gl_FragColor=vec4(color,a*opacity*.41);
     }`
  })
  const mesh=new T.InstancedMesh(geometry,material,low?130:240)
@@ -92,7 +92,7 @@ function mist(parent,low){
  const random=()=>((seed=seed*16807%2147483647)/2147483647)
  for(let i=0;i<mesh.count;i++){
    const theta=i*2.39996,r=410*Math.sqrt(random())
-   m.makeScale(47+random()*89,10+random()*23,1)
+   m.makeScale(44+random()*69,9+random()*16,1)
    m.setPosition(cos(theta)*r,25+random()*28,sin(theta)*r)
    mesh.setMatrixAt(i,m)
  }
@@ -125,7 +125,7 @@ function slipstream(parent,low){
 
 export function flightFx(scene,dragon,low){
  const group=new T.Group();scene.add(group)
- const left=wake(group),right=wake(group),vapor=mist(group,low),streaks=slipstream(group,low)
+ const left=wake(group,dragon.element),right=wake(group,dragon.element),vapor=mist(group,low),streaks=slipstream(group,low)
  const tip=v(),ball=new T.Group()
  const {element,breath}=dragon
  const core=bolt(breath,element,1.52)

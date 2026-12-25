@@ -12,7 +12,11 @@ From this folder, run `node serve.js` and open [Mudtopia](http://127.0.0.1:4173/
 
 Choose **Autoplay** to watch an 11-chapter run from the first hatchling to the Mudwater Crown. The game cuts between locations and plays each activity in real time. Watch the ape gather herbs, fish, cook, spend skill points, build a shack, upgrade to a lodge and lookout, fly and fight the three guardians.
 
-Use **Pause** or **Space** to pause and resume. Click **1×** to cycle through 2× and 4×. **Exit** or **Esc** discards the run. While paused or after the crown, choose **Save to empty slot** to keep the earned progress and return to the title. Choose **Continue** to play it yourself. This option is available only when a slot is free. Autoplay always starts fresh and leaves existing characters alone.
+Use **Pause** or **Space** to pause and resume. Click **1×** to cycle through 2× and 4×. **Exit** or **Esc** discards the run. While paused or after the crown, choose **Save to empty slot** to keep the earned progress and return to the title. Choose **Continue** to play it yourself. This option is available only when a slot is free. Title-screen Autoplay always starts fresh and leaves existing characters alone.
+
+**Autoplay in your own journey** is available from the pause menu. Press **Esc** and choose **Start Autoplay**. The game jumps between objectives, uses your supplies and saves earned progress in the current slot. It skips completed steps and leaves skill points for you to spend. After the crown, starting Autoplay finishes the current round of royal hunts.
+
+Use **Space** to pause or resume the run. Click **Stop** or press **Esc** to take control at the current location. You can restart from the pause menu whenever you like. Each start checks your current progress, including anything you did manually.
 
 ![Main menu over an in-game capture of Lantern Mire](previews/mudtopia-title.jpg)
 
@@ -24,15 +28,31 @@ The [loading screen](previews/mudtopia-loading.jpg) cycles through five in-game 
 
 On the [game HUD](previews/mudtopia-hud.jpg), the minimap points north. Red dots show nearby enemies, the gold diamond tracks your quest and a turquoise diamond marks your waypoint. Click the map to set a pin in the atlas. Underground, the minimap follows the rooms of the current vault. Click the supply strip to open the [travel pack](previews/mudtopia-pack.jpg).
 
-Click the tracked quest to open the [journal](previews/mudtopia-journal.jpg). The navigation bar switches between the journal, map, skills, pack and field guide while the world stays paused. Hover over a spell to see current damage, cost and cooldown. Use **Esc** to close a menu, cancel work, release a target or pause when free. The **Menu** button always opens pause. **Return to title** saves progress and ends the current session after confirmation.
+Click the tracked quest to open the [journal](previews/mudtopia-journal.jpg). The navigation bar switches between the journal, map, skills, dragon, pack and field guide while the world stays paused. Hover over a spell to see current damage, cost and cooldown. Use **Esc** to close a menu, cancel work, release a target or pause when free. The **Menu** button always opens pause. **Return to title** saves progress and ends the current session after confirmation.
 
 The [Blender script](blender/mire_hud.py) bakes the orb bezels, menu ornaments and supply portraits into transparent PNGs in `art/hud/`. Run `blender --background --factory-startup --python blender/mire_hud.py` to rebuild them. The game draws the meters and map live.
+
+## Time and weather
+
+New journeys begin at 16:30. The clock below the minimap runs through a day in 16 minutes of active play. The world clock pauses in menus and is stored with your save. Press **Esc → Pass time** to see the local forecast at dawn, noon, dusk and midnight. Choose a time or **Next forecast** to advance the sky while the action stays paused. This leaves health, recovery timers and nearby enemies unchanged.
+
+Clouds and mist roll in over the mire. Storms bend the reeds and village flags, leave the paths wet, and bring snow to Frostveil and ash to the caldera. Lanterns and windows brighten after sundown. The vaults stay sheltered. **Reduce motion** disables lightning flashes, and **Sound effects** controls wind, rainfall and thunder.
+
+The [Blender armor](previews/heron-armor.png) follows six sockets on the existing rig. Its [source](blender/heron.py) builds the shoulder feathers, chest plate, belt and thigh guards. The [street kit](previews/street-spires.png) comes from [street_spires.py](blender/street_spires.py). The [terrain bake](blender/terrain.py) packs three surface patterns into a shared texture for mud, pebbles and exposed rock.
 
 ## The Mudwater Armory
 
 ![The first five weapons and three outfits](previews/mudwater-armory.jpg)
 
-Open **I → Armory** and select a piece to inspect it. Drag to rotate and scroll to zoom. **Equip weapon** and **Equip outfit** save independently in the active slot. All designs are available immediately and leave combat stats and abilities unchanged. Choose **Mirekeeper** and **Wayfarer** to restore the original look. The crown still replaces the hat when earned.
+Open the [armory](previews/armory.html) with **U**, the gear icons at the lower right, or **I → Armory**. Use **← / →** to browse and **↑ / ↓** to switch between weapons and outfits. Drag the model to rotate, scroll to zoom and double-click to reset. Hold **C** or press and hold the comparison button to see the equipped piece from the same angle. Press **Enter** on a selected piece to equip it.
+
+During play, **[** and **]** switch weapons immediately. Hold **Shift** with either key to cycle outfits. Quick changes skip uncollected pieces and those above your hero level. Each save has its own collection. Older saves retain their equipped pieces with the level requirement waived and get credit for bosses already beaten.
+
+New heroes start with Common **Mirekeeper** and **Wayfarer**. The first ordinary kill drops Uncommon **Siltbloom**. After that, ordinary enemies have a 25% gear chance and elites and dungeon enemies have a 55% chance. Four consecutive misses guarantee a drop on the next eligible kill. Guardians, regional bosses and vault wardens always drop a specific Rare, Epic or Legendary piece. Select a missing item in the [armory](previews/mudtopia-loot-comparison.jpg) to find its source.
+
+[Crystals](previews/mudtopia-loot-drop.jpg) fly to you when you approach or after a few seconds. Click the [pickup card](previews/mudtopia-loot-pickup.jpg) or press **U** to compare the piece with your current gear. Gear can change hero damage, maximum health, damage resistance, and mana and stamina recovery. Level any skill to raise hero level. Duplicates reinforce the piece up to +3, adding two percentage points of weapon damage or four maximum health per rank. Further copies grant one camp ward each.
+
+[Equipment rules](equipment.js) define tiers, bonuses and drops. Rebuild the crystal with `blender -b --factory-startup --python-exit-code 1 -P blender/mire_loot.py`. Run `node --test test/equipment.test.js` for drop and migration checks and `node test/loot.mjs` with the menu test setup for in-game checks.
 
 The [standalone viewer](http://127.0.0.1:4173/previews/armory.html) lets you mix pieces without touching a save. The [catalog](art/armory/catalog.js) defines names, colors and casting heights. [Forge](art/armory/forge.js) builds the weapon meshes, [trimmings](art/armory/trimmings.js) adds the plumes and cuffs, and [loom](art/armory/loom.js) contains the source for the 2048 × 2048 maps. The viewer shares the in-game rig and models.
 
@@ -82,13 +102,30 @@ The first three keepers can be helped in any order, even before the coronation. 
 
 **The Missing Fleet** is an optional expedition. Search four [outlying camps](previews/borrowed-sun-camp.jpg) for logbooks, then visit Ivo just southeast of the Lantern Mire return point. The sun moth restores three extra mana per second.
 
-## Cinder, the ash drake
+## Dragon starters
 
-An ember escaped the king’s crown. Ivo kept its egg warm until you arrived. Let it hatch in the opening seconds or start moving to skip straight to the adventure. Existing slots get their own egg on the next visit. The hatch and bond are saved separately for each slot.
+On the title screen, choose **Fire** (Cinder, Emberstorm), **Ice** (Rime, Frost lance) or **Dark** (Umbra, Night spiral) before starting or continuing. Each slot remembers its dragon. You can switch elements without losing bond. Older slots with a hatched marsh drake keep a fourth option for the original Cinder.
 
-Open **I** to check Cinder’s bond. Pet with **P** (+8), share one cooked meal with **N** (+22), defeat an enemy (+8), or explore on foot. Aim at a nearby enemy and use **L** for fire breath. Cinder needs five seconds between attacks. At 30 bond the fledgling also attacks foes you hit. At 100 bond, use **Y** outdoors to ride, **Space** to climb, **C** to descend and **Y** or **R** to dismount. Stay within two metres of the ground to use fire.
+Open **I** to check the bond. Pet with **P** (+8), share a cooked meal with **N** (+22), defeat an enemy (+8), or explore on foot. Aim at an enemy and press **L** to attack. At 30 bond the fledgling also attacks foes you hit. At 100 bond, use **Y** outdoors to ride, **Space** to climb and **C** to descend.
+
+[Compare poses, flight and attacks in 3D](previews/dragons.html) with the game server running, or see the [gameplay comparison](previews/dragon-gameplay.jpg). The [Blender builder](blender/starters/build.py) converts the [Meshy sources](blender/starters/source/) into rigged dragons, portraits and three attack meshes. The [generation record](blender/starters/meshy.json) includes prompts and task IDs.
+
+### Original marsh drake
 
 [Inspect Cinder in 3D](previews/cinder.html) with the game server running. Drag to orbit and scroll to zoom. The [editable rig](blender/dragon/Cinder.blend) and [Blender builder](blender/dragon/cinder.py) include 35 bones, the rider and mouth sockets, a sculpted brow and textured scutes. Run `sh blender/dragon/build.sh --render` to regenerate the model and Cycles studies. The game animates the skeleton in `dragon.js`.
+
+## Dragon flight
+
+Try [Cinder](http://127.0.0.1:4173/?flight=fire), [Rime](http://127.0.0.1:4173/?flight=ice) or [Umbra](http://127.0.0.1:4173/?flight=dark) with the local server running. Free flight starts above Lantern Mire with a grown dragon and leaves your journey slots untouched. Use **Esc** to return to the title.
+
+![Rime above Lantern Mire](previews/dragon-flight.jpg)
+
+* Hold **W** and bank with **A/D**. Drag to steer. **Shift** spends stamina for a burst of speed. Release to glide, or brake to a hover with **S**.
+* Hold **C** to dive. Pull up with **Space** to carry your speed into a climb. Hold **C** through touchdown to land, then use **Y** or **R** to dismount.
+* Face an enemy and watch for the gold marker. Press **L** or click to fire an elemental shot. **F** commits to a dive strike from at least 4 m up. Without a target you strike the ground ahead.
+* **G** hides or restores the HUD. Reduced motion in Settings disables camera roll and speed zoom.
+
+The [Blender flight study](blender/flight/Flight.blend) uses the same [pose sampler](dragon-motion.js) as the game. Run `sh blender/flight/review.sh` for the original rig or `sh blender/flight/starters.sh` to inspect the three starter poses. Both scripts leave the source models untouched.
 
 ## First steps
 
@@ -110,11 +147,12 @@ Open **I** to check Cinder’s bond. Pet with **P** (+8), share one cooked meal 
 | Interact or cancel work | E, Escape or move |
 | Rest at home | G |
 | Summon or dismount | R |
-| Pet Cinder or share a meal | P, N |
-| Dragon fire or ride Cinder | L, Y |
+| Pet your dragon or share a meal | P, N |
+| Dragon attack or ride | L, Y |
 | Ascend or descend on the owl or dragon | Space, C |
 | Atlas and waypoint | M, click the map |
-| Skills, pack and help | K, I, H |
+| Skills, pack, armory and help | K, I, U, H |
+| Cycle weapon or outfit | [ or ], hold Shift for outfits |
 | Toggle sound | V |
 | Close menu, cancel, unlock or pause | Esc |
 
@@ -134,6 +172,17 @@ All five kits are immediately playable. Arcane uses your existing Magic XP and t
 
 The [gameplay reel](previews/fighting-styles.mp4) shows trained characters with full meters against an isolated high-health guardian. The captions replace the HUD for this recording. To regenerate the spell meshes, run Blender in background mode from the project root with `--factory-startup --python blender/combat_forms.py`. The script exports `art/combat-forms.glb`. Run `node test/styles.mjs` with the same setup as the playthrough test for combat, menu and save checks.
 
+### Hit reactions and chaining
+
+The [combat exchange reel](previews/combat-exchanges.mp4) shows all five trained styles against isolated enemies moved to the same clearing with extra health. It was recorded at 30 fps with captions and the HUD hidden.
+
+- Press the next move up to 260 ms early. The outlined slot shows what is queued. Landing a blow lets you chain during follow-through. Missing requires full recovery. **F** and **X** cancel ordinary techniques and clear the queue.
+- A streak starts displaying at two hits. It counts damage actually taken by enemies and ends after 2.2 seconds without a hit, on taking damage, or on travel or respawn. The Arcane Stormcall meter has its own timer.
+- Repeated blows can stagger ordinary foes. Bell Breaker, Toll and Fault Line force a stagger when the enemy is susceptible. Enemies resist another stagger for 1.6 seconds after recovering. Guardians and bosses retain their attack warnings.
+- Basic attacks earn less ultimate charge than other techniques. Combos and timed defenses earn extra. Ultimate protection ends 100 ms after the last strike. Beyond the first talent, each additional Staff, Elements, Warden or Sky talent adds 10% of base technique damage and 4% of base ultimate damage.
+
+Run `node test/exchanges.mjs` using the browser test setup below to compare 12-second rotations and check input timing at 30 and 60 simulated fps. The damage comparison uses one stationary target with no misses and a successful block for each Stillwater. Run `node blender/exchange-sample.mjs`, then Blender with `--background --factory-startup --python blender/exchange-audit.py` to inspect seven runtime Staff poses on the original rig.
+
 ## Spell combat
 
 Open **K → Magic** to see current damage, costs and cooldowns. The [combat preview](previews/magic-combat.mp4) demonstrates the five moves with all six Magic talents, a hidden HUD and extra health on the practice target.
@@ -147,7 +196,17 @@ Witchfire cuts 1.5 seconds from Fireburst’s remaining cooldown on detonation o
 
 With the server and browser test dependencies below, run `node test/magic.mjs` to check the spellbook and cast sequence in an isolated profile.
 
-There are eight skills with six talents each. Each skill earns its own points. The first point costs 50 XP. Repeating hunts, riding, building wards and harvesting renewable resources provide paths to later levels. The number beside the portrait is the sum of all skill gains plus one.
+### Skill atlas and Dragon Roost
+
+Press **K** for the [skill atlas](previews/skill-atlas.jpg). Nine skills have ten talents each. Follow either branch into the central mastery, then invest in the two advanced paths. Solid green lines connect trained talents. Red marks the choices you can afford. Select a talent to see its effect and prerequisites. The original six talent IDs stay intact.
+
+Press **O** or open **Dragon** in any journal tab to visit the [Dragon Roost](previews/dragon-roost.jpg). Bond unlocks automatic combat assistance at 30 and riding at 100. Switch combat assist off to keep manual control of breath with **L**. Your companion earns Dragon XP for hatching, care, travel, breath hits and victories. Older saves get a one-time Dragon XP credit based on bond. Choose **Train talents** to improve breath damage, accelerate bonding, heal when petting or shorten the breath cooldown.
+
+Run `node test/journal.mjs` with the same local browser setup as the other menu tests to verify care, saving, training and responsive layouts.
+
+Each skill earns its own points. The first point costs 50 XP. Repeating hunts, riding, building wards and harvesting renewable resources provide paths to later levels. The [winged crest](previews/mudtopia-level-up.jpg) below the minimap shows hero level, starting at one and increasing with each skill level. Fighting styles earn their own ranks. Click the XP bar to train the most recently advanced skill or style. Reduce motion keeps the progress text and skips the particle effects.
+
+Run `blender --background --factory-startup --python blender/ascension.py` to bake the crest. Run `node test/ascension.mjs` with the same browser setup as the menu tests to check previews, comparison, quick changes, saved gear, XP and ranks.
 
 The first slot uses `openape.mudtopia.1`. Inventory, skills, talents, home, mount unlocks, selected mount, guardian seals, crown and hunts persist. Regional bosses, logbooks, quest choices, unlocked passages and your selected return point also persist. Reloading returns you there, or to Lantern Mire by default. Position, transient combat state and ordinary spawn timers reset. There is no account or cloud sync.
 
@@ -167,6 +226,10 @@ The web scene batches the masonry into ten instanced meshes. Terrain tiles chang
 - `/Applications/Blender.app/Contents/MacOS/Blender -b blender/Mudtopia.blend --disable-autoexec --python-exit-code 1 -P blender/audit.py` validates the saved project.
 
 ## Verification
+
+Run `node --test test/calendar.test.js` for the clock, weather transitions and regional precipitation checks. With the local Chrome setup below, run `node test/weather.mjs` and `QA_LOW=1 node test/weather.mjs` to check the clock, lighting, village streets, precipitation and vault shelter in each renderer. Set `QA_SHOTS` or `QA_REEL` to existing directories for screenshots or a silent time-lapse. The capture uses a temporary Chrome profile and advances the sky between staged camera positions.
+
+With the server running and Puppeteer configured, run `node test/autoplay.mjs` for the separate title-screen run and `node test/autoplay-slot.mjs` for the pause menu, manual takeover, saved progress and royal hunts. Both use disposable Chrome profiles.
 
 Run `node --test test/settlements.test.js` for village, patrol and dungeon checks. To inspect the gameplay poses in Blender, run the following commands from the project root.
 

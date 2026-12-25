@@ -5,13 +5,13 @@ import {flightHud} from './flight-hud.js'
 import {sound,flightSound} from './foley.js'
 import {cameraBlocked} from './parkour.js'
 const {clamp,damp,smoothstep}=T.MathUtils
-const {min,max,abs,sin,cos,hypot,PI}=Math
+const {min,max,abs,hypot}=Math
 const v=()=>new T.Vector3()
 
 export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,enemies,blocked,damage,handle,solids,floor,reduced}){
  const f=flightState(),low=new URLSearchParams(location.search).get('low')==='1'
- const effects=flightFx(scene,dragon,low),instruments=flightHud(handle,dragon.element.attack)
- const center=v(),probe=v(),mouth=v(),at=v(),direction=v(),screen=v(),baseFov=camera.fov
+ const effects=flightFx(scene,dragon,low),instruments=flightHud(handle,dragon.element)
+ const center=v(),mouth=v(),at=v(),direction=v(),screen=v(),baseFov=camera.fov
  let shot,active=false,nextFire=0,nextDive=0,time=0,kick=0,mark=null
  const airFloor=(x,z)=>max(-.28,floor(x,z))
  function setMounted(on,t){
@@ -30,11 +30,11 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
  function target(){
    let best=null,score=Infinity
    for(const e of enemies){
-     if(e.dead||e.dungeon)continue
+     if(e.dead||e.dungeon||f.alt>44)continue
      const x=e.pos.x-p.x,z=e.pos.z-p.z,d=hypot(x,z)
-     if(d>40||d<.2||abs(e.pos.y-p.y)>42)continue
+     if(d>39||d<.2||abs(e.pos.y-p.y)>42)continue
      const dot=(x*aim.x+z*aim.z)/d
-     if(dot<.76&&d>4)continue
+     if(dot<.82&&d>4)continue
      const weight=37*(1-dot)+d*.47
      if(weight<score){best=e;score=weight}
    }
@@ -42,6 +42,7 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
  }
  function fire(manual=true){
    if(f.plunge)return
+   if(f.alt>44){if(manual)hud.toast('Descend below 44 m to attack');return}
    if(time<nextFire){if(manual)hud.toast(dragon.element.attack+' ready in '+Math.ceil(nextFire-time)+'s');return}
    const e=target()
    if(e&&blocked(e))return hud.toast(blocked(e))
@@ -62,12 +63,14 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
  }
  function blast(point,radius,amount,label){
    sound('impact');fx.emit(point,dragon.element.tint,radius*.71,low?18:29)
+   let landed=false
    for(const e of enemies){
      if(e.dead||e.dungeon||blocked(e))continue
      const d=hypot(e.pos.x-point.x,e.pos.z-point.z)
      if(d>radius||abs(e.pos.y-point.y)>radius+e.h)continue
-     damage(e,8,1,{amount:Math.round(amount*(1-.47*d/radius)),label,color:dragon.element.core})
+     if(damage(e,8,1,{amount:Math.round(amount*(1-.47*d/radius)),label,color:dragon.element.core}))landed=true
    }
+   if(landed)dragon.train(12)
  }
  function projectile(dt){
    if(!shot)return
@@ -102,11 +105,28 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    f.aimDown=f.fire*smoothstep(f.alt,0,18)
    return result
  }
+ // Ease over a parapet if we're already within a wingspan of clearing it.
+ // The normal collision path still handles walls, dives and low passes.
+ function skim(dt,near,descending){
+   if(descending||f.plunge||f.alt<4||f.speed<6)return f.alt
+   let top=f.alt
+   for(const a of near){
+     if(a.person)continue
+     const edge=(a.top??(floor(a.x,a.z)+(a.h??2)))-airFloor(p.x,p.z)
+     if(edge+2<f.alt||edge>f.alt+7)continue
+     const x=a.x-p.x,z=a.z-p.z
+     const along=(x*velocity.x+z*velocity.z)/f.speed
+     if(along<0||along>a.r+min(16,3+f.speed*.65))continue
+     if(abs(x*velocity.z-z*velocity.x)/f.speed<a.r+1.3)top=max(top,edge+2)
+   }
+   f.alt=min(64,damp(f.alt,top,6,dt))
+   return f.alt
+ }
  function update(dt,travel,turn){
-   f.speed=travel/dt
+   f.speed=travel/max(.001,dt)
    if(f.contact){
      if(f.impact){
-       blast(p,7.5,76,'Dive strike');fx.seal(p,0xffcc72,13)
+       blast(p,7.5,76,'Dive strike');fx.seal(p,dragon.element.core,13)
        kick=1
      }else{
        fx.emit(p,p.y<0?0xa2e3ff:0xffcf95,2.5,13);sound(p.y<0?'splash':'step')
@@ -117,19 +137,25 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
      f.spray=time+.11;center.copy(p);center.y=.06
      fx.emit(center,0xb6efff,1.32,4)
    }
-   f.bank=clamp(-turn/dt*.275,-.69,.69)*smoothstep(f.speed,1,12)*smoothstep(f.alt,0,3)
+   f.bank=clamp(-turn/max(dt,.001)*.31,-.69,.69)*smoothstep(f.speed,1,12)*smoothstep(f.alt,0,3)
  }
  function follow(dt){
    projectile(dt)
+   dragon.root.updateMatrixWorld(true)
    effects.tick(dt,time,f,p,velocity,reduced())
    flightSound(f.speed,f.air,f.thump)
    kick*=Math.exp(-dt*5.2)
    const motion=reduced()?0:1
    const speed=smoothstep(f.speed,5,42)*f.air
    f.lens=motion*(speed*10+f.boost*2.7+kick*3)
-   f.distance=4.35+f.air*.76+motion*(.9*f.climb-.55*speed)
-   f.incline=.16+f.air*.07+motion*(.34*f.dive-.115*f.climb+.09*kick)
-   f.focus=2.49+f.air*.61
+   const extra=max(0,dragon.root.scale.x-1)
+   f.distance=(dragon.element.id==='cinder'?4.35:3.47)+f.air*.76+motion*(.9*f.climb-.55*speed)+extra*6.6
+   const engaging=mark&&f.alt<31&&f.speed<14
+   f.attackView=damp(f.attackView||0,engaging?1:0,4,dt)
+   f.incline=.14-f.air*.074+motion*(.34*f.dive-.094*f.climb+.09*kick)+f.attackView*.185
+   f.focus=2.36+f.air*.46-f.attackView*.3+extra*2.16
+   f.offset=(1.13*f.air+1.85*f.attackView)*(1+extra*.65)
+   f.turnLead=motion*f.roll*1.65
  }
  function cameraFx(dt){
    camera.fov=damp(camera.fov,baseFov+f.lens,4.6,dt)
@@ -145,5 +171,5 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    instruments.update(f,health,stamina);mark=target()
    return mark
  }
- return {state:f,setMounted,move,update,follow,stats,cameraFx,fire,strike}
+ return {state:f,setMounted,move,skim,update,follow,stats,cameraFx,fire,strike}
 }

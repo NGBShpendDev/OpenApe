@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {depthIndex,vaults} from './depths.js'
 import {weights} from './biomes.js'
+import {precipitation} from './weather.js'
 const v=(...a)=>new T.Vector3(...a),color=h=>new T.Color(h)
 const profiles=[
  [0x87928e,.0096,0xffcb85,4.35,0xc5e0fa,0x626565,.85],
@@ -11,7 +12,8 @@ const profiles=[
 ].map(([fog,d,sun,i,sky,j,k])=>[color(fog),d,color(sun),i,color(sky),color(j),k])
 const skyFragment=`
 uniform sampler2D tex;
-uniform vec3 sun,fog;
+uniform vec3 sun,fog,moon;
+uniform vec4 skyState;
 uniform vec4 zone;
 uniform float time;
 varying vec3 p;
@@ -23,7 +25,7 @@ float noise(vec2 v){
 void main(){
  vec3 d=normalize(p);float y=max(0.,d.y);
  float lon=atan(d.x,-d.z);
- float texX=lon/3.141593+.55+time*.00018;
+ float texX=lon/3.141593+.55+time*.00052;
  vec3 clouds=texture2D(tex,vec2(1.-abs(fract(texX*.5)*2.-1.),.095+min(.9,y*1.13))).rgb;
  float r=length(d-sun);
  float night=zone.z+zone.w;
@@ -48,16 +50,43 @@ void main(){
   c=mix(c,nebula,night)+aurora*(zone.z+.63*zone.y+.27*zone.w);
   if(zone.z>0.)c+=zone.z*(vec3(.35,.89,1.)*exp(-8.*r)+vec3(2.)*(1.-smoothstep(.038,.04,r)));
  }
+ float darkness=skyState.x,cover=skyState.y,twilight=skyState.z;
+ vec2 plane=d.xz/(.16+y);
+ vec2 uvw=plane*.51+time*vec2(.012,.004);
+ float loom=noise(uvw*2.1)+.45*noise(uvw*5.7)+.2*noise(uvw*14.1);
+ float bank=smoothstep(1.24-cover,1.68-cover,loom+.28*cloud);
+ vec3 sunset=mix(vec3(1.12,.29,.079),vec3(.22,.12,.29),smoothstep(.02,.65,y));
+ c=mix(c,sunset*(.62+1.7*cloud)+vec3(1.2,.47,.12)*3.8*exp(-7.*r),twilight*.68);
+ vec3 blue=mix(vec3(.092,.139,.22),vec3(.003,.009,.034),smoothstep(.0,.49,y));
+ blue+=vec3(.032,.048,.093)*cloud;
+ vec2 field=plane*177.;
+ float flicker=.79+.21*sin(time*1.7+hash(floor(field))*330.);
+ float star=step(.979,hash(floor(field)))*(1.-smoothstep(.01,.14,length(fract(field)-.5)));
+ blue+=vec3(.82,.91,1.)*star*flicker*smoothstep(.1,.45,y);
+ float rm=length(d-moon);
+ float disc=1.-smoothstep(.037,.039,rm);
+ float craters=noise(d.xz*96.)*.29+noise(d.xy*167.)*.22;
+ blue+=vec3(.45,.72,1.)*(.36*exp(-5.*rm)+1.4*exp(-24.*rm)+(2.9-craters*4.)*disc);
+ c=mix(c,blue+night*c*.25,darkness);
+ vec3 storm=mix(vec3(.22,.29,.34),vec3(.018,.029,.064),darkness);
+ vec3 litEdge=mix(vec3(.75,.7,.62),vec3(.089,.13,.22),darkness);
+ vec3 front=mix(litEdge,storm,smoothstep(.23,1.45,loom))*mix(.95,.54,cover);
+ front+=vec3(.48,.56,.76)*skyState.w*(.4+loom);
+ c=mix(c,front,clamp(bank*(.22+.8*cover)+cover*.32,0.,1.));
  gl_FragColor=vec4(mix(fog,c,smoothstep(-.055,.19,d.y)),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`
-export function climate(scene,sun,dir,skyTex,low){
+export function climate(scene,sun,dir,skyTex,low,height){
  const hemi=new T.HemisphereLight()
  scene.add(hemi)
- const zone={value:new T.Vector4()},time={value:0}
+ const zone={value:new T.Vector4()},time={value:0},skyState={value:new T.Vector4()}
+ const solar=v(),moon=v(),rainfall=precipitation(scene,low,height)
+ const fogNight=color(0x263958),sunset=color(0xe69366),grey=color(0x6e8793),colorDay=color(0xfff0ce)
+ const overcast=color(0xacc1da),moonlight=color(0x91baff),nightFill=color(0x7999cf),groundFill=color(0x536286)
+ scene.userData.sunDirection=dir
  const sky=new T.Mesh(new T.SphereGeometry(990,48,24),new T.ShaderMaterial({
-  uniforms:{tex:{value:skyTex},sun:{value:dir},zone,time,fog:{value:scene.fog.color}},
+  uniforms:{tex:{value:skyTex},sun:{value:solar},moon:{value:moon},skyState,zone,time,fog:{value:scene.fog.color}},
   side:T.BackSide,depthWrite:false,
   vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:skyFragment
  }))
@@ -89,7 +118,19 @@ export function climate(scene,sun,dir,skyTex,low){
  }`
  }))
  weather.frustumCulled=false;scene.add(weather)
- return (p,t,camera)=>{
+ return (p,t,camera,front,reduced)=>{
+   const {hours,night,twilight,cloudCover:cloud,mist,wetness,rain,wind}=front
+   const flash=reduced?0:front.flash
+   Object.assign(scene.userData,{night,cloudCover:cloud,wetness,rain,wind})
+   const angle=(hours-16.5)*Math.PI/12-.18
+   const elevation=.78*Math.sin((hours-6)*Math.PI/12)
+   const orient=(o,a,y)=>o.set(Math.sin(a),y,-Math.cos(a)).normalize()
+   orient(solar,angle,elevation)
+   orient(moon,angle+Math.PI,-elevation)
+   // The same shadow caster sweeps from sun to moon during twilight.
+   orient(dir,angle+Math.PI*night,Math.max(.135,Math.abs(elevation)))
+   skyState.value.set(night,cloud,twilight,flash)
+   rainfall(p,t,front,reduced)
    const w=weights(p.x,p.z)
    if(scene.userData.dawn)w[3]=0
    const inside=depthIndex(p.x)
@@ -106,7 +147,18 @@ export function climate(scene,sun,dir,skyTex,low){
    function add(a,b,f){a.r+=b.r*f;a.g+=b.g*f;a.b+=b.b*f}
    function blend(k){return profiles.reduce((sum,profile,j)=>sum+profile[k]*f[j],0)}
    scene.fog.density=blend(1)*(1-.46*T.MathUtils.smoothstep(scene.userData.flightHeight||0,4,56));sun.intensity=blend(3);hemi.intensity=blend(6)
+   scene.environmentIntensity=.27-.105*night-.035*cloud
+   scene.fog.color.lerp(sunset,twilight*.45).lerp(grey,cloud*.72).lerp(fogNight,night*.95)
+   scene.fog.color.addScalar(flash*.14)
+   scene.fog.density*=1+.25*cloud+1.24*mist
+   sun.color.lerp(colorDay,.72*Math.max(0,elevation)).lerp(sunset,.43*twilight).lerp(overcast,cloud).lerp(moonlight,night)
+   sun.intensity*= (1-.8*cloud)*(1-.72*night)*(1-.33*twilight)
+   hemi.color.lerp(overcast,.55*cloud).lerp(nightFill,night)
+   hemi.groundColor.lerp(groundFill,night)
+   hemi.intensity*=1+.25*cloud-.14*night
+   hemi.intensity+=flash*1.08
    if(inside>=0){
+     dir.set(-.184,.276,-1).normalize()
      scene.fog.color.setHex(vaults[inside].shade)
      scene.fog.density=.026
      hemi.intensity=.68

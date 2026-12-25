@@ -230,3 +230,7 @@ dialog::backdrop,#panel::backdrop,#saga::backdrop,#artBook::backdrop{background:
  #loading progress{margin-top:8px}
  #enterWorld{padding:4px 12px}
 }
+
+#system .pauseList button[data-wait]{padding:0 7%;font-variant-numeric:tabular-nums;color:var(--gold)}
+#system .pauseList button[data-wait] span{font-family:var(--serif);font-weight:600}
+#system .pauseList button[data-wait] small{font-family:Inter}

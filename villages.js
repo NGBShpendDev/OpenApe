@@ -65,17 +65,18 @@ function bunting(parent,tint,end,z){
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.computeVertexNormals()
-  const clock={value:0},m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  const clock={value:0},gust={value:0},m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   m.onBeforeCompile=shader=>{
     shader.uniforms.wind=clock
-    shader.vertexShader='uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.uniforms.gust=gust
+    shader.vertexShader='uniform float wind,gust;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       float sway=sin(4.2*wind+position.x*.95);
-      transformed.z+=(.28+.25*sway)*uv.y;
-      transformed.y+=.16*sway*sway*uv.y;`)
+      transformed.z+=(.22+.22*sway+gust*(.28+.16*sin(wind*7.+position.x)))*uv.y;
+      transformed.y+=(.16*sway*sway+.23*gust)*uv.y;`)
   }
   parent.add(new T.Mesh(g,m))
-  return t=>clock.value=t
+  return (t,strength)=>{clock.value=t;gust.value=strength}
 }
 
 function swifts(parent){
@@ -121,8 +122,13 @@ function mill(parent,x,y,z){
 export async function buildVillages({scene,world,load,site}){
   const low=new URLSearchParams(globalThis.location?.search).get('low')==='1'
   if(!low)finish(aged,1.21,1.12,.42)
-  const assets=['world/wayhouse','world/b_shop','world/b_sign','world/b_fence','b_tower','b_shack','b_lodge','b_camp','b_shrooms','p_brazier']
+  const assets=['world/wayhouse','world/streets','world/b_shop','world/b_sign','world/b_fence','b_shack','b_lodge','b_camp','b_shrooms','p_brazier']
   const models=new Map(await Promise.all(assets.map(async id=>[id,await load(id)])))
+  // The four plazas are mutually distant. Reuse a single unshadowed lantern
+  // for faces within the bell's reach and let the street halos do the rest.
+  const keeperLight=new T.PointLight(0xffd195,0,10)
+  keeperLight.visible=false
+  scene.add(keeperLight)
   const villages=territories.map((r,i)=>{
     const town=new T.Group(),near=new T.Group(),animations=[],detailed=[]
     town.name=vaults[i].village
@@ -132,6 +138,36 @@ export async function buildVillages({scene,world,load,site}){
     const pos=(x,z)=>[(180+z)*r.x+x*r.z,(180+z)*r.z-x*r.x]
     const lighting=streetLighting(near,low)
     const {fire,shadow,chimney}=lighting
+    // One instanced draw per surface for the whole village. The street kit
+    // uses ground-level pivots and faces +Z. The main approach is from -Z.
+    const frontage=models.get('world/streets').getObjectByName(['Kiln','SnowGable','Orchid','Watch'][i])
+    const facades=[],glassTint=[0xff6314,0xffac49,0x4dffd3,0xbe80ff][i]
+    const glass=[]
+    function facade(x,z,angle,scale=1){
+      const m=new T.Matrix4().makeRotationY(angle)
+      m.scale(new T.Vector3(scale,scale,scale))
+      facades.push(m.setPosition(x,0,z))
+    }
+    function assemble(){
+      frontage.traverse(o=>{
+        if(!o.isMesh)return
+        const m=o.material.clone(),lit=m.name==='LanternGlass'
+        if(lit){
+          m.emissive.setHex(glassTint)
+          m.color.copy(m.emissive).multiplyScalar(.58)
+          glass.push([m,[2.55,1.18,1.8,1.74][i]])
+        }else if(!low)finish(m,m.name==='Masonry'?1.32:1.7,m.name==='Masonry'?1.65:.69,.32)
+        const batch=new T.InstancedMesh(o.geometry,m,facades.length)
+        batch.name=frontage.name+' · '+m.name
+        batch.castShadow=!lit;batch.receiveShadow=!lit
+        facades.forEach((matrix,j)=>batch.setMatrixAt(j,matrix))
+        town.add(batch)
+      })
+      animations.push(t=>{
+        const dusk=scene.userData.night||0
+        for(const [m,intensity] of glass)m.emissiveIntensity=intensity*(1+dusk*.96+.045*sin(t*5.3+i))
+      })
+    }
     const solid=(x,z,w,d,h)=>{
       world.solids.push(wall(...pos(x,z),w,d,1.6+h,yaw))
       shadow(x,z,w,d)
@@ -185,7 +221,10 @@ export async function buildVillages({scene,world,load,site}){
       home.traverse(m=>{
         if(!m.isMesh)return
         m.castShadow=m.receiveShadow=true
-        if(m.material.name==='Slates'){
+        if(m.material.name==='Rushlight'){
+          m.material=m.material.clone()
+          glass.push([m.material,1.32])
+        }else if(m.material.name==='Slates'){
           m.material=m.material.clone()
           if(i===1)m.material.map=null
           m.material.color.set([0xbd6c4e,0xd9f8ff,0x9b71c9,0x6a778f][i])
@@ -195,6 +234,8 @@ export async function buildVillages({scene,world,load,site}){
         }
       })
       if(i===1){
+        facade(x,z-2.68*scale,PI,scale)
+        fire(x,4.7*scale,z-3.62*scale,glassTint,2.36*scale)
         // Icicles grow under the outer rows, away from the smoke flue.
         for(const edge of [-1,1])for(let j=0;j<24;j++){
           const u=sin(j*91.7+side)
@@ -215,8 +256,18 @@ export async function buildVillages({scene,world,load,site}){
       solid(x,z,2.54,2.76,5.3)
     }
     function tower(x,z,h){
-      object('b_tower',x,z,h,-Math.sign(x)*half,town,-half)
-      solid(x,z,h*.151,h*.151,h*.62)
+      const kiln=i===0,k=h/(kiln?11.11:14.42)
+      facade(x,z,PI,k)
+      const r=(kiln?1.96:1.85)*k
+      solid(x,z,r,r,h*(kiln?.94:.68))
+      for(const [a,y] of [[PI,kiln?1.66:3.49],[-Math.sign(x)*half,kiln?1.66:3.49]]){
+        fire(x+sin(a)*(r+.12),y*k,z+cos(a)*(r+.12),glassTint,3.46*k)
+        if(!kiln)fire(x+sin(a)*1.76*k,7.91*k,z+cos(a)*1.76*k,glassTint,3.73*k)
+      }
+      if(kiln){
+        chimney(x,10.41*k,z);chimney(x+.36,10.86*k,z)
+        fire(x,10.69*k,z,glassTint,4.75*k)
+      }
     }
     function shack(x,z){
       object('b_shack',x,z,7.1,-Math.sign(x)*half,town,-half)
@@ -232,10 +283,18 @@ export async function buildVillages({scene,world,load,site}){
       solid(11.8,8.74,3.2,3.26,7.9)
       object('b_lodge',-12.2,7.23,7.56,2.13,town,PI)
       solid(-12.2,7.23,2.6,2.73,6.62)
+      for(const [x,z,k] of [[11.8,8.74,1.04],[-12.2,7.23,.85]]){
+        const a=PI+Math.sign(x)*.45
+        facade(x+sin(a)*2.01*k,z+cos(a)*2.01*k,a,k)
+        for(const side of [-1,1]){
+          fire(x+(sin(a)*3.86+cos(a)*1.19*side)*k,2.58*k,z+(cos(a)*3.86-sin(a)*1.19*side)*k,glassTint,2.4)
+        }
+      }
     }else{
       inn(1,-9);market(-1,-7.7)
       tower(-10.24,7.68,13.44);tower(13.57,10.87,11.5)
     }
+    assemble()
     if(i===0){
       animations.push(mill(town,12.38,2.12,-11.22))
       solid(12.38,-11.22,1.86,.33,4)
@@ -375,6 +434,12 @@ export async function buildVillages({scene,world,load,site}){
       const dx=p.x-town.position.x,dz=p.z-town.position.z,d=hypot(dx,dz)
       town.visible=d<(low?78:115)
       if(!town.visible)return
+      if(d<32){
+        const [x,z]=pos(1.32,-2.59)
+        keeperLight.position.set(x,5.19,z)
+        keeperLight.intensity=(1.2+12.8*(scene.userData.night||0))*(1-T.MathUtils.smoothstep(d,19,32))
+        keeperLight.visible=true
+      }
       near.visible=d<(low?38:54)
       if(!low&&near.visible&&(p.x-oldX)**2+(p.z-oldZ)**2>.64){
         oldX=p.x;oldZ=p.z
@@ -384,8 +449,11 @@ export async function buildVillages({scene,world,load,site}){
         }
         refreshRails()
       }
-      for(const animate of animations)animate(t)
+      for(const animate of animations)animate(t,scene.userData.wind||0)
     }
   })
-  return (t,p)=>{if(p)for(const tick of villages)tick(t,p)}
+  return (t,p)=>{
+    keeperLight.visible=false
+    if(p)for(const tick of villages)tick(t,p)
+  }
 }

@@ -1,6 +1,7 @@
 import {elementOf} from './dragon-elements.js'
 import {dragonBreath} from './dragon-fx.js'
 import {dragonMotion} from './dragon-motion.js'
+import {growth,restHeight} from './dragon-growth.js'
 import * as T from 'three'
 import {glow} from './scene.js'
 import {sound} from './foley.js'
@@ -24,7 +25,28 @@ export function drake(model){
      if(o.material.map)o.material.map.anisotropy=4
    }
  })
- const sample=dragonMotion()
+ const kind=['fire','ice','dark'].find(key=>model.getObjectByName(key))||'cinder'
+ const sample=dragonMotion(kind)
+ // Store the extreme wing vertices in bind space. Use the weighted skin
+ // each frame, since some starter wingtips sit across two finger groups.
+ const tips={}
+ for(const s of [1,-1]){
+   let edge=0
+   model.traverse(o=>{
+     if(!o.isSkinnedMesh)return
+     const pos=o.geometry.attributes.position
+     for(let i=0;i<pos.count;i++){
+       const span=s*pos.getX(i)
+       if(span>edge){edge=span;tips[s]={o,pos,i}}
+     }
+   })
+ }
+ function tip(s,out){
+   const socket=b[s>0?'TipL':'TipR']
+   if(socket)return socket.getWorldPosition(out)
+   const {o,pos,i}=tips[s]
+   return o.localToWorld(o.applyBoneTransform(i,out.fromBufferAttribute(pos,i)))
+ }
  model.rotation.order='YXZ'
  function pose(...args){
    const frame=sample(...args)
@@ -35,7 +57,7 @@ export function drake(model){
    for(const name in frame.scale)b[name]?.scale.fromArray(frame.scale[name])
    return frame
  }
- return {root,pose,b}
+ return {root,pose,b,tip}
 }
 
 // A jagged equator separates the two shell halves. Each sector breaks free.
@@ -88,12 +110,39 @@ function emberEgg(model,element){
  }}
 }
 
-export function createDragon({model,breath,scene,p,save,hud,fx,persist,floor,aim,blocked,damage,reduced}){
+export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persist,floor,aim,blocked,damage,reduced}){
  const state=save.dragon=dragonState(save.dragon)
  const element=elementOf(state),{name,tint,core}=element
- const {root,pose,b}=drake(model),goal=vector(),origin=vector(),end=vector(),landing=vector()
+ const {root,pose,b,tip}=drake(model),goal=vector(),origin=vector(),end=vector(),landing=vector()
  scene.add(root)
  let intro=!state.hatched,age=0,time=0,egg,caption,ready=0,meal=0,affection=0,pet=0
+ const training=save.skills.dragon,height=restHeight(model)
+ let grown=growth(training.xp),lastAlt=0
+ const notice=document.createElement('div')
+ notice.id='dragonXP'
+ notice.style.setProperty('--aura',tint)
+ notice.hidden=true
+ document.getElementById('overlay').append(notice)
+ let until=0,points=0
+ function train(amount){
+   const before=training.xp
+   const levels=skills.award('dragon',amount)
+   if(before===training.xp)return
+   const previous=grown.size
+   grown=growth(training.xp)
+   if(intro)return
+   if(previous!==grown.size){
+     fx.emit(root.position,tint,root.scale.x*2.6,24)
+     hud.toast(name+' grew to '+grown.size+'  ·  '+grown.metres.toFixed(1)+' m',4200)
+   }
+   // On foot the existing skill feed already shows XP and promotions.
+   if(!mounted)return
+   points=(until>time?points:0)+training.xp-before
+   until=time+(levels?3.6:1.9)
+   notice.hidden=false
+   notice.textContent=name+'  ·  Lv. '+skills.level('dragon')+'  ·  +'+points+' XP'
+   if(levels)notice.textContent+='  ·  '+grown.size
+ }
  let shot=null,assist=null,delay=0,reset=true,mounted=false,facing=0,walking=0
  const stream=dragonBreath(scene,breath,element,reduced)
  if(intro){
@@ -107,7 +156,7 @@ export function createDragon({model,breath,scene,p,save,hud,fx,persist,floor,aim
  }
  function hatch(){
    if(state.hatched)return
-   state.hatched=true;persist()
+   state.hatched=true;train(30);persist()
    sound('hatch')
    fx.emit(egg.group.position,tint,.83,24)
    caption.innerHTML='<small>'+name+' &nbsp; · &nbsp; '+element.type+' hatchling</small><strong>It chose you.</strong>'
@@ -119,10 +168,10 @@ export function createDragon({model,breath,scene,p,save,hud,fx,persist,floor,aim
  }
  function earn(n){
    if(state.bond>=100||!state.hatched)return
-   const from=state.bond,stage=strengthen(state,n)
+   const from=state.bond,stage=strengthen(state,n*skills.speed('dragon'))
    if(stage){
      if(stage==='Adult'&&save.selected==null)save.selected=3
-     hud.toast(stage==='Adult'?name+' is grown!   ·   Y to ride   ·   Space to fly':name+' fledged! Your dragon now joins your attacks.',5400)
+     hud.toast(stage==='Adult'?name+' trusts you to ride!   ·   Y to ride   ·   Space to fly':name+' fledged! Your dragon now joins your attacks.',5400)
      fx.emit(root.position,core,1.7,22);sound('hatch')
    }
    if(stage||n>=1||Math.floor(from/4)!==Math.floor(state.bond/4))persist()
@@ -134,6 +183,8 @@ export function createDragon({model,breath,scene,p,save,hud,fx,persist,floor,aim
    if(time<(feed?meal:pet))return hud.toast(feed?name+' is still chewing':name+' wants to play again soon')
    if(feed){meal=time+6;save.meals--}else pet=time+12
    affection=time+2.2;sound('chirp')
+   if(!feed&&skills.has('dragon',4))heal(12)
+   train(feed?40:20)
    if(!earn(feed?22:8))hud.toast((feed?'Shared a meal':name+' leans into your hand')+'  ·  Bond '+Math.floor(state.bond)+' / 100')
    persist()
  }
@@ -143,7 +194,7 @@ export function createDragon({model,breath,scene,p,save,hud,fx,persist,floor,aim
    if(ready>time)return fail(name+' needs '+Math.ceil(ready-time)+'s to breathe again')
    if(!e||e.dead||p.distanceTo(e.pos)>30)return fail('Face a target within 30 m')
    if(blocked(e))return fail(blocked(e))
-   assist=null;shot={e,start:time,hit:false};ready=time+5
+   assist=null;shot={e,start:time,hit:false};ready=time+(skills.has('dragon',8)?3.5:5)
    sound('breath')
  }
  function combat(alt){
@@ -158,13 +209,15 @@ export function createDragon({model,breath,scene,p,save,hud,fx,persist,floor,aim
      if(h>=.54){
        shot.hit=true
        fx.emit(end,tint,1.7,15)
-       damage(e,8,1,{amount:12+Math.floor(state.bond*.22),label:name,color:tint})
+       train(12)
+       damage(e,8,1,{amount:breathDamage(),label:name,color:tint})
      }
    }
    return smoothstep(h,0,.19)*(1-smoothstep(h,.58,.89))
  }
  function tick(dt,t,ride,alt,hero,travel,turn,solids,flight){
    time=t;age+=dt
+   if(until&&time>=until){until=0;notice.hidden=true}
    if(intro){
      egg.update(age)
      if(age>1.28)hatch()
@@ -175,12 +228,18 @@ export function createDragon({model,breath,scene,p,save,hud,fx,persist,floor,aim
    const firing=combat(alt),nuzzle=sin(PI*clamp((affection-t)/2.2,0,1))
    if(ride>=0||travel>dt*1.8)affection=0
    if(ride<0&&!intro)earn(min(.55,travel*.32))
-   const young=1-state.bond/100,vault=p.x>800
-   const size=vault?.27:.31+.34*(1-young)
+   if(!intro&&(ride<0||ride===3)){
+     const moved=ride===3?Math.hypot(travel,alt-lastAlt):travel
+     training.trail=(training.trail||0)+min(moved,dt*40)
+     if(training.trail>=60){training.trail-=60;train(15)}
+   }
+   lastAlt=ride===3?alt:0
+   const young=max(0,1-(grown.metres-1)/3),vault=p.x>800
+   const size=vault?min(.32,grown.metres/height):grown.metres/height
    let air=0,bank=0,speed=0
    if(intro){
      root.position.copy(landing)
-     root.scale.setScalar(.31*smoothstep(age,1.28,1.74))
+     root.scale.setScalar(size*smoothstep(age,1.28,1.74))
      root.rotation.y=-.24
      air=.68*sin(PI*smoothstep(age,1.54,2.67))
      root.position.y+=air*.21
@@ -188,17 +247,26 @@ export function createDragon({model,breath,scene,p,save,hud,fx,persist,floor,aim
    }else if(ride===3){
      mounted=true;reset=true
      root.position.copy(p);root.rotation.y=hero.rotation.y
-     root.scale.setScalar(1)
+     // A newly selected hatchling borrows a rideable form at full bond.
+     root.scale.setScalar(damp(root.scale.x,max(.91,size),4,dt))
      air=smoothstep(alt,0,1.15);bank=flight.bank;speed=travel/dt
    }else{
      mounted=false
-     const side=lerp(1.31+1.29*size,.36+size*1.89,nuzzle)
-     goal.set(p.x-aim.z*side+aim.x*.63,0,p.z+aim.x*side+aim.z*.63)
+     // Give a large companion room to turn its muzzle back towards the
+     // player. Keep the tail clear of the chase camera.
+     const extra=max(0,size-.65)
+     const side=lerp(1.31+1.29*size+extra*.9,.36+size*2.42,nuzzle)
+     const ahead=.63+extra*3.45*(1-.65*nuzzle)
+     goal.set(p.x-aim.z*side+aim.x*ahead,0,p.z+aim.x*side+aim.z*ahead)
      // Prefer the open shoulder when a tree, wall or villager occupies the other one.
      const occupied=()=>solids.some(a=>Math.hypot(goal.x-a.x,goal.z-a.z)<a.r+size*.74)
      if(occupied()){
        goal.x+=aim.z*side*2;goal.z-=aim.x*side*2
-       if(occupied())goal.copy(p).addScaledVector(aim,-1.25)
+       if(occupied()){
+         goal.x=p.x-aim.z*side+aim.x*(ahead+size*1.65)
+         goal.z=p.z+aim.x*side+aim.z*(ahead+size*1.65)
+         if(vault&&occupied())goal.copy(p).addScaledVector(aim,-1.25)
+       }
      }
      const ground=floor(goal.x,goal.z)
      let distance=Math.hypot(goal.x-root.position.x,goal.z-root.position.z)
@@ -213,12 +281,15 @@ export function createDragon({model,breath,scene,p,save,hud,fx,persist,floor,aim
      const dx=goal.x-root.position.x,dz=goal.z-root.position.z
      root.position.lerp(goal,1-Math.exp(-dt*(nuzzle?7:4)))
      root.position.y=max(root.position.y,floor(root.position.x,root.position.z))
-     root.scale.setScalar(damp(root.scale.x,size,6,dt))
+     root.scale.setScalar(damp(root.scale.x,size,2.4,dt))
      speed=min(7,4*Math.hypot(dx,dz))/size
      if(shot)facing=atan2(end.x-root.position.x,end.z-root.position.z)
      else if(nuzzle>.1)facing=atan2(p.x-root.position.x,p.z-root.position.z)
      else if(distance>.34||walking>.54)facing=atan2(dx,dz)
-     else if(walking<.05)facing=atan2(-aim.x,-aim.z)+((goal.x-p.x)*aim.z-(goal.z-p.z)*aim.x>0?.49:-.49)
+     else if(walking<.05){
+       const glance=.49+.31*smoothstep(size,.65,2)
+       facing=atan2(-aim.x,-aim.z)+((goal.x-p.x)*aim.z-(goal.z-p.z)*aim.x>0?glance:-glance)
+     }
      const a=delta(root.rotation.y,facing)
      root.rotation.y+=a*(1-Math.exp(-dt*(shot?18:6)));bank=clamp(-a*.29,-.32,.32)
    }
@@ -243,15 +314,14 @@ export function createDragon({model,breath,scene,p,save,hud,fx,persist,floor,aim
  function recall(){
    skip();reset=true;shot=assist=null;stream.hide()
  }
- return {root,element,breath,tick,camera,skip,recall,care,command,earn,
+ const breathDamage=()=>Math.round((12+Math.floor(state.bond*.22))*skills.power('dragon'))
+ return {root,element,breath,breathDamage,tick,camera,skip,recall,care,command,earn,train,
+   get growth(){return grown},
    mouth(out){return b.Breath.getWorldPosition(out)},
-   tip(s,out){
-     const side=s>0?'L':'R'
-     // Future rigs may supply tip sockets. The existing rig uses the outer digit.
-     if(b['Tip'+side])return b['Tip'+side].getWorldPosition(out)
-     return b['Fan'+side].localToWorld(out.set(s*2.11,-.528,-.65))
-   },
-   support(e){if(state.bond>=30&&time>=ready&&!assist){assist=e;delay=time+.62}},
+   tip,
+   get recovery(){return {pet:Math.max(0,Math.ceil(pet-time)),feed:Math.max(0,Math.ceil(meal-time)),breath:Math.max(0,Math.ceil(ready-time))}},
+   toggleAssist(){save.dragonManual=!save.dragonManual;if(save.dragonManual)assist=null;persist()},
+   support(e){if(!save.dragonManual&&state.bond>=30&&time>=ready&&!assist){assist=e;delay=time+.62}},
    get carePhase(){return time<affection?1-(affection-time)/2.2:0},
    get grown(){return dragonStage(state)==='Adult'}}
 }

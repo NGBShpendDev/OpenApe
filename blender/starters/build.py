@@ -9,6 +9,7 @@ import numpy as np
 folder=Path(__file__).resolve().parent
 sys.path.insert(0,str(folder))
 from studio import setup,render
+from membrane import membranes, bind
 out=folder.parents[1]/'art/dragon/starters'
 out.mkdir(parents=True,exist_ok=True)
 
@@ -43,15 +44,32 @@ def fit(key):
     if key=='fire':
         # Trim the spurious curled second tail at the outside of the hind leg.
         bm=bmesh.new();bm.from_mesh(mesh)
-        trim=[v for v in bm.verts if v.co.x>141 and v.co.y>-3 and v.co.z<-79]
+        def extra_tail(p):
+            if p.z>=-79 or p.y<=-151:return False
+            if p.y>=80:return p.x>141
+            return p.x>81+max(0,-p.z-145)*.34
+        trim=[v for v in bm.verts if extra_tail(v.co)]
         bmesh.ops.delete(bm,geom=trim,context='VERTS')
-        rim=[e for e in bm.edges if e.is_boundary and all(v.co.x>115 and v.co.z<-90 for v in e.verts)]
-        if rim:bmesh.ops.holes_fill(bm,edges=rim,sides=0)
+        rim=[e for e in bm.edges if e.is_boundary and all(v.co.x>44 and v.co.z<-60 for v in e.verts)]
+        if rim:
+            caps=bmesh.ops.holes_fill(bm,edges=rim,sides=0)['faces']
+            # Project the repair into a contiguous patch of charcoal scales.
+            layer=bm.loops.layers.uv.active
+            swatches=[f for f in bm.faces if abs(f.calc_center_median().y-100)<48 and f.calc_center_median().z>-53 and abs(f.calc_center_median().x)<54]
+            patch=max(swatches,key=lambda f:f.calc_area())
+            uv=sum((l[layer].uv for l in patch.loops),V((0,0)))/len(patch.loops)
+            for f in caps:
+                for l in f.loops:
+                    l[layer].uv=uv+V((l.vert.co.y*.00020,(l.vert.co.z+160)*.00020))
+                f.smooth=True
+            bmesh.ops.triangulate(bm,faces=caps)
+            border=list({v for e in rim for v in e.verts})
+            for _ in range(3):bmesh.ops.smooth_vert(bm,verts=border,factor=.5,use_axis_x=True,use_axis_y=True,use_axis_z=True)
         bm.to_mesh(mesh);bm.free()
     mesh.update()
     # Per sculpt landmarks: seat, wing root, neck, jaw hinge and true muzzle.
     seat,wing,neck,jaw,mouth,scale,eye,accent={
-      'fire':((21,24),(103,-12),(191,47),(365,17),(464,-21),.0069,(412,44),(1,.21,.012)),
+      'fire':((21,24),(103,-12),(191,47),(365,17),(444,-33),.0069,(412,44),(1,.21,.012)),
       'ice':((67,14),(127,-8),(251,2),(388,54),(464,31),.0061,(428,76),(.06,.86,1)),
       'dark':((60,-27),(127,3),(235,36),(375,107),(443,75),.0061,(404,124),(.23,1,.022))
     }[key]
@@ -91,21 +109,23 @@ def fit(key):
         bone('Tail'+str(i),sum(part,V())/len(part) if part else (0,y,-180),'Tail'+str(i-1) if i else 'Root')
     # Blend neighbouring skin regions over triangle adjacency. This also keeps
     # the wing membrane independent of the legs where they overlap in profile.
+    web=membranes(mesh,key)
     lookup=list(bones)
     weights=np.zeros((len(mesh.vertices),len(bones)),np.float32)
     for v in mesh.vertices:
         x,y,z=v.co;a=abs(x);side='L' if x>0 else 'R'
         def put(k,f):weights[v.index,lookup.index(k)]+=f
         def split(k,l,f):put(k,1-smooth(f));put(l,smooth(f))
-        if y< -93 and (y< -175 or z< -72) and not (key=='dark' and a>155 and z>-162):
+        if web[v.index]:
+            put('Wing'+side if a>68 else 'Withers',1)
+        elif y< -93 and (y< -175 or z< -72) and not (key=='dark' and a>155 and z>-162):
             i=max(0,min(5.999,(-y-87)/59));j=int(i)
             split('Tail'+str(j),'Tail'+str(j+1),i-j)
         elif y>jaw[0]-30 and z>-80 or y>neck[0]+30 and z>117:
             cutoff=jaw[1]-max(0,y-jaw[0])*dict(fire=.43,ice=.30,dark=.56)[key]
             put('Mandible' if y>jaw[0] and z<cutoff else 'Skull',1)
-        elif (a>61 and z> -16 and y<258 or a>154 and y<260 and z>-165) and not (y<-120 and z<-115 and a<260):
-            if a<201:split('Wing'+side,'Carpus'+side,(a-121)/80)
-            else:split('Carpus'+side,'Fan'+side,(a-211)/83)
+        elif key=='dark' and z>215 and y>215:
+            put('Skull',1)
         elif z< -83 and (a>52 or z<floor*.71) and y> -90:
             name=('Fore' if y>(74 if key=='fire' else 109) else 'Hind')+side
             if z>floor*.74:split(name,name+'Shin',(z/floor-.53)/.18)
@@ -121,6 +141,7 @@ def fit(key):
         avg=np.zeros_like(weights)
         np.add.at(avg,src,weights[dst])
         weights=.49*weights+.51*avg/degree
+    bind(weights,lookup,mesh,web,key)
     bones4=np.argsort(weights,axis=1)[:,-4:]
     groups={k:o.vertex_groups.new(name=k) for k in bones}
     for v,row,ids in zip(mesh.vertices,weights,bones4):
@@ -152,6 +173,15 @@ def fit(key):
                     faces.append((a-9,b-9,b,a))
     rand=random.Random(133)
     for s in [-1,1]:
+        # Follow the cheekbone from the inner corner to a swept temple ridge.
+        brow,edge={'fire':((.026,.007,.004),(.20,.061,.023)),
+                   'ice':((.057,.28,.46),(.82,.96,1)),
+                   'dark':((.012,.014,.023),(.11,.14,.16))}[key]
+        for j in range(3):
+            p=surface(s,eye[0]+9-j*9,eye[1]+2+j*3)
+            p.x-=s*2
+            q=p+V((s*(9+j*3),-23-j*4,9+j*3))
+            blade(p,q,3.6+j*.6,brow,edge,'Skull',1.4,.68)
         if key=='ice':
             # A layered winter ruff, swept down and outward from the neck.
             for row in range(7):
@@ -189,6 +219,20 @@ def fit(key):
         socket=bs.inputs[channel]
         for link in list(socket.links):skin.node_tree.links.remove(link)
         socket.default_value=value
+    if key=='dark':
+        # Remove the painted eye from the cheek under each blinkable iris.
+        base=bs.inputs['Base Color'].links[0].from_node.image
+        base.scale(2048,2048)
+        pixels=np.empty((2048,2048,4),dtype=np.float32)
+        base.pixels.foreach_get(pixels.ravel())
+        for i,l in enumerate(mesh.loops):
+            x,y,z=mesh.vertices[l.vertex_index].co/scale+V((0,seat[0],floor))
+            if y<355 or abs(z-125)>37:continue
+            u,v=mesh.uv_layers.active.data[i].uv
+            patch=pixels[max(0,int(2048*v)-26):int(2048*v)+26,max(0,int(2048*u)-26):int(2048*u)+26,:3]
+            mask=patch[:,:,1]>1.25*np.maximum(patch[:,:,0],patch[:,:,2])
+            patch[mask]=(.009,.011,.016)
+        base.pixels.foreach_set(pixels.ravel());base.update()
     # Layer fine scute relief over the Meshy tangent normals.
     if key!='ice':
         normal=bs.inputs['Normal'].links[0].from_node.inputs['Color'].links[0].from_node.image
@@ -206,23 +250,8 @@ def fit(key):
         data[:,:,:3]=.5+.5*xyz/np.maximum(.001,np.linalg.norm(xyz,axis=2,keepdims=True))
         normal.pixels.foreach_set(data.ravel());normal.update()
         bpy.data.images.remove(tile)
-    eyes=[]
-    for sign in [-1,1]:
-        for slit in [False,True]:
-            p=surface(sign,*eye)
-            p.x+=sign*(3.8 if slit else .3)
-            bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,location=world(p))
-            gem=bpy.context.object;eyes.append(gem);gem.name='Pupil' if slit else 'Iris'
-            gem.data.transform(Matrix.Diagonal((scale*(1.7 if slit else 4.2),scale*(1.3 if slit else 8),scale*(4.8 if slit else 5.1),1)))
-            gem.data.transform(Matrix.Translation(gem.location));gem.location=(0,0,0)
-            gem.vertex_groups.new(name='Lid'+str(sign)).add(list(range(len(gem.data.vertices))),1,'REPLACE')
-            m=bpy.data.materials.new(gem.name);m.use_nodes=True
-            pbr=m.node_tree.nodes.get('Principled BSDF')
-            pbr.inputs['Base Color'].default_value=(*(accent if not slit else (.001,.002,.002)),1)
-            if not slit:
-                pbr.inputs['Emission Color'].default_value=(*accent,1)
-                pbr.inputs['Emission Strength'].default_value=3.6
-            gem.data.materials.append(m)
+    from eyes import eyes
+    cornea=eyes(key,eye,accent,surface,world)
     arm=bpy.data.armatures.new('Dragon');rig=bpy.data.objects.new(key.title()+'Rig',arm)
     bpy.context.scene.collection.objects.link(rig)
     bpy.ops.object.select_all(action='DESELECT');rig.select_set(True);bpy.context.view_layer.objects.active=rig
@@ -231,13 +260,16 @@ def fit(key):
         b=arm.edit_bones.new(k);b.head=p;b.tail=p+V((0,.12,0))
         if parent:b.parent=arm.edit_bones[parent]
     bpy.ops.object.mode_set(mode='OBJECT')
-    for part in [o,extra,*eyes]:
+    for part in [o,extra,cornea]:
         part.parent=rig
         part.modifiers.new('Flight','ARMATURE').object=rig
     print(key,'Rider',bones['Rider'],'Breath',bones['Breath'],'verts',len(mesh.vertices),flush=True)
     # Portraits retain the original high resolution textures.
     scene=setup();scene.cycles.samples=9
     center=world((0,jaw[0]-34,jaw[1]+35))
+    render('/tmp/'+key+'-rear.png',world((0,0,-105)),(1,-1,.2),5.5,680,460)
+    rig.pose.bones['Mandible'].rotation_mode='XYZ'
+    rig.pose.bones['Mandible'].rotation_euler.x=dict(ice=.27,fire=.16,dark=.02)[key]
     render(out/(key+'.png'),center,(-.98,1,.28),2.86,820,690)
     for s,side in [(1,'L'),(-1,'R')]:
         wingbone=rig.pose.bones['Wing'+side];wingbone.rotation_mode='XYZ';wingbone.rotation_euler.y=-s*.28
@@ -251,5 +283,5 @@ def fit(key):
     export(key,export_skins=True,export_image_format='JPEG',export_jpeg_quality=93,
            export_meshopt_compression_enable=True,export_vertex_color='ACTIVE')
 if __name__=='__main__':
-    effects()
+    if '--' not in sys.argv:effects()
     for key in (sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else ['fire','ice','dark']):fit(key)

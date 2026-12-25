@@ -49,3 +49,5 @@
 }
 @media(max-width:380px){#bar{scale:.71}}
 #bar>button.queued,#bar #styleMeter button.queued{outline:2px solid var(--style);outline-offset:2px;box-shadow:0 0 13px color-mix(in srgb,var(--style) 55%,transparent)}
+#styleMeter .streak:not(:empty){position:absolute;right:0;bottom:calc(100% + 5px);font:600 12px Inter;letter-spacing:.02em;color:#ffe8b1;padding:5px 8px 5px 20px;background:linear-gradient(90deg,transparent,#0b120fee 25%);font-variant-numeric:tabular-nums;white-space:nowrap}
+#styleMeter output:not(:empty){max-width:64%;overflow:hidden;text-overflow:ellipsis;padding-right:12px}

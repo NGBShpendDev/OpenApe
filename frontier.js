@@ -1,3 +1,4 @@
+import {ferryTitle,ferryGoal} from './crossing.js'
 import {chosenVault,discovery,allRelics,vaults} from './depths.js'
 // Named story gates and encounters, in metres. The four boss bits stay
 // independent of the original three guardian bits in the first save format.
@@ -8,10 +9,10 @@ export const territories=[
  {id:'night',name:'Eclipse Reach',x:0,z:-1,boss:'Mordane',quest:'The Hollow Sun',npc:'Sir Fen',model:'t_warden',color:0xcb97ff,css:'#cdb3ff'}
 ]
 export const newBosses=[
- ['pyreking','Vulkran, Ashen Sovereign',-270,0,7.6,720,0,1],
- ['rimewing','Veyra, the Pale Tempest',270,0,6.8,680,0,2],
- ['sporeheart','Orrus, the Blooming Rot',0,270,6.6,760,0,3],
- ['eclipse','Mordane, the Hollow Sun',0,-300,8.4,1060,0,4]
+ ['pyreking','Vulkran, Ashen Sovereign',-270,0,7.6,1320,0,1],
+ ['rimewing','Veyra, the Pale Tempest',270,0,6.8,1240,0,2],
+ ['sporeheart','Orrus, the Blooming Rot',0,270,6.6,1360,0,3],
+ ['eclipse','Mordane, the Hollow Sun',0,-300,8.4,1840,0,4]
 ]
 const mobs={
  ashknight:['Cinder Knight',3.1,170],hellhound:['Coaljaw',1.9,108],
@@ -43,8 +44,9 @@ export const wrecks=[
  ['Hollow Reed',-113,242,'A boy brought us a lantern. We had lost the rudder. He said to follow his moth and save the light for somebody else.'],
  ['First Light',86,-256,'The king ordered us to leave the stragglers. We cut his flag into blankets and took them all. Tell Ivo he can stop counting.']
 ]
-export const pageNames=['The Mudwater Crown',...territories.map(a=>a.quest),'Royal hunts','The Missing Fleet','Below Mudtopia']
+export const pageNames=['The Mudwater Crown',...territories.map(a=>a.quest),'Royal hunts','The Missing Fleet','Below Mudtopia',ferryTitle]
 export function objective(save,i){
+ if(i===8)return ferryGoal(save)
  const q=save.story??{},boss=save.bosses||0
  if(i===0){
   if(!(save.seals&1))return ['Defeat the Rootbound',-40,-18]
@@ -82,6 +84,7 @@ export function objective(save,i){
  return ['Return to '+r.npc,r.x*180,r.z*180]
 }
 export function finished(save,i){
+ if(i===8)return save.ferry?.stage==='done'
  if(i===7)return allRelics(save)
  if(i===6)return !!save.story?.moth
  return i===0?save.crowned:i<5?!!(save.story?.complete&(1<<(i-1))):false

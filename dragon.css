@@ -34,3 +34,24 @@
  #dragonChoice button{aspect-ratio:1.18}
  #dragonChoice span{font-size:12px}
 }
+@media(min-aspect-ratio:4/5) and (max-aspect-ratio:6/5) and (min-height:591px){
+ #dragonChoice{inset:auto 3% 15% auto;width:39vw;transform:none}
+ #dragonChoice button{aspect-ratio:.83}
+}
+@media(max-height:590px) and (max-aspect-ratio:6/5){
+ #dragonChoice{inset:3% auto auto 50%;transform:translateX(-50%);width:min(84vw,67vh)}
+ #dragonChoice h2,#dragonChoice output,#titleScreen .crest{display:none}
+ #dragonChoice button{aspect-ratio:1.69}
+ #dragonChoice button img{height:100%;mask-image:linear-gradient(black 35%,transparent 89%)}
+ #titleScreen .titleContent{top:52%}
+ #titleScreen #homeMenu{gap:1.2vh;margin-top:2vh}
+ #titleScreen #homeMenu button{height:9vh}
+}
+#dragonXP{position:absolute;left:2.4%;top:42%;padding:.5em 1.3em .5em .8em;border-left:2px solid var(--aura);color:#fff1c9;background:linear-gradient(90deg,#061418ed,#07141ac7 80%,transparent);pointer-events:none;letter-spacing:.035em;font:600 clamp(11px,1vw,16px) Inter,sans-serif;text-shadow:0 1px 2px #000}
+#sheet .dragonSize{display:flex;align-items:end;justify-content:space-between;gap:6px;margin:.7em 0 0;padding:0;list-style:none;color:#746447}
+#sheet .dragonSize li{flex:1;color:inherit;padding:4px 0 5px;border-bottom:2px solid #70572d42;font:600 12px Inter}
+#sheet .dragonSize li[aria-current=true]{color:var(--leaf);border-color:var(--leaf)}
+#sheet .dragonSize li[aria-current=true]:before{content:'◆ ';font-size:9px}
+#sheet .dragonSize li:nth-child(2){text-align:center}
+#sheet .dragonSize li:last-child{text-align:right}
+#overlay:not(.ridingDragon) #dragonXP{display:none}

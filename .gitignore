@@ -9,3 +9,5 @@ __pycache__/
 .env.*
 .vercel/
 dist/
+# Local generation history includes account credit balances.
+blender/starters/meshy.json

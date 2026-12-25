@@ -1,3 +1,4 @@
+import {createFerry,entry} from './ferry.js'
 import {vaultStory} from './vault-story.js'
 import {vaults,discovery,depthIndex,vaultGoal,chosenVault} from './depths.js'
 import {bookNav} from './ui.js'
@@ -12,7 +13,8 @@ const chapters=[
  ['Sir Fen  ·  The last watch','Mordane was the first ape to wear the crown. He cut a piece from the sun for every village he swore to protect. Three embers and the crown can pierce his shadow. Bring the voices of all three villages to the northern altar to decide what comes next.'],
  ['A king’s work','The crown calls out five returning predators in turn. Each bounty grants a ward, a meal and experience. A full circuit trains every trade and earns two more meals.'],
  ['Ivo  ·  Ferryman','Four skiffs left the mire when the sun went out. None returned. Find their logbooks at the four outlying camps in any order, then take the pages to Ivo in Lantern Mire. Look for a tall gold signal over each wreck.'],
- ['Village lore','Ask the people living near the four bell passages about their ruins. Find each hidden entrance, awaken both shrines and defeat its warden. Every relic grants a permanent blessing.']
+ ['Village lore','Ask the people living near the four bell passages about their ruins. Find each hidden entrance, awaken both shrines and defeat its warden. Every relic grants a permanent blessing.'],
+ ['Nera  ·  The untold crossing','Ivo reported four boats to the king. A fifth set out without a bell. Follow the brass lamps beyond the villages, decipher their signals and face the collectors who tried to silence them.']
 ]
 const speeches=[
  ['I made the bell that called our boats home. Then Vulkran melted its wheel. I have one boat left to count.','Build a new wheel with three logs, or win an iron pin from a Cinder Knight. The bell stands forty metres west of me.'],
@@ -26,7 +28,7 @@ const farewells=[
  'Listen. You can hear footsteps on the old boardwalk again. Tell the king of shadows we are still here.'
 ]
 const rewards=['+12% spell damage','+12% maximum health','+18% mount speed','A new dawn']
-export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,realm}){
+export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,realm,kit,fx}){
  const storySites=realm.sites.filter(a=>a.type==="story")
  const s=save.story??={}
  save.bosses??=0
@@ -93,7 +95,9 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
     if((save.bosses&8)&&(s.complete&7)!==7)progress='Return to the three keepers to earn their voices'
     hint=done?(s.ending==='share'?'The shared dawn':'Sovereign of the sun'):'Embers · '+[1,2,4].filter(bit=>save.bosses&bit).length+' / 3     ·     Voices · '+[1,2,4].filter(bit=>s.complete&bit).length+' / 3'
    }
-   const vista=(r?.name||'Lantern Mire').toLowerCase().replaceAll(' ','-')
+   const ferryPage=i===8?entry(save):null
+   if(ferryPage)hint=ferryPage[1]
+   const vista=(ferryPage?.[0]||r?.name||'Lantern Mire').toLowerCase().replaceAll(' ','-')
    show('<div class="eyebrow">The borrowed sun</div><h2>Quest journal</h2><div class="chapters"><nav>'+links+
      '</nav><section style="--vista:url(art/regions/'+vista+'.webp);--accent:'+(r?.css||'#f4dba2')+'"><small>'+chapters[i][0]+'</small><h3>'+pageNames[i]+'</h3><p>'+chapters[i][1]+'</p><strong>'+progress+'</strong><p class="reward">'+hint+'</p>'+
      (done?'':btn(i===active?'Tracking':i===5&&!save.crowned?'Claim the crown first':'Track this quest','track',i===active||(i===5&&!save.crowned)))+
@@ -120,8 +124,10 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
    if(!finished(save,i))actions.unshift(['Follow this lead',()=>setTrack(i)])
    talk(r.name,r.npc,lines,actions)
  }
+ const ferry=createFerry({save,realm,scene,p,kit,skills,hud,talk,close,finish,persist,fx})
  const explore=vaultStory({save,skills,hud,teleport,persist,talk,close,finish})
  function interact(a){
+   if(a.kind==='ferry')return ferry.interact(a)
    if(explore(a))return
    if(a.kind==='wreck'){
      const bit=1<<a.number,[name,,,entry]=wrecks[a.number]
@@ -132,17 +138,19 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
      return talk('The Missing Fleet · Ship’s log',name,[entry],s.pages&bit?[['Close',close]]:[['Take the logbook',take],['Leave',close]])
    }
    if(a.kind==='guide'){
+     if(s.track===8||save.ferry?.stage==='return')return ferry.guide()
+     const voyage=['The Fifth Ferry',ferry.guide]
      if(s.pages===15&&!s.moth){
        return talk('The Missing Fleet · Ivo','All accounted for',[
          'I kept a place on the ferry for every missing soul. They walked back years ago, didn’t they? And here I am, still setting out their cups.',
          'Something moves between the pages. A pair of golden wings unfolds. The sun moth will follow you and restore an extra 3 mana each second.'
-       ],[['Welcome the sun moth',()=>{s.moth=true;s.track=null;finish('Sun moth befriended · +3 mana per second')}],['Later',close]])
+       ],[['Welcome the sun moth',()=>{s.moth=true;s.track=null;finish('Sun moth befriended · +3 mana per second')}],voyage,['Later',close]])
      }
      talk('Lantern Mire · Ferryman','The borrowed sun',[
       'The old king borrowed daylight from four villages and hammered it into a crown. He promised us a sun that would never set. He kept the sun.',
       save.dragon?.bond>=100?'I know those wings. I saw their shadow on the water the night the king stole the sun. Now you two can chase him all the way to the throne.':'See that little drake? I hid the last warm egg under my coat the night the king took our sun. Your dragon heard your footsteps and started tapping back.',
       'Take back the crown. Or head west now and ask the bellfounder what it cost him. Your journal keeps both roads open.'
-     ],[['Open journal',()=>journal()],...s.moth?[]:[['Ask about the fleet',()=>journal(6)]],['Return here on death',()=>{bind(0);finish('Return point · Lantern Mire')}],['Leave',close]])
+     ],[['Open journal',()=>journal()],voyage,...s.moth?[]:[['Ask about the fleet',()=>journal(6)]],['Return here on death',()=>{bind(0);finish('Return point · Lantern Mire')}],['Leave',close]])
    }else if(a.kind==='keeper')keeper(a.number)
    else if(a.kind==='kiln'){
      if(s.kiln)return hud.toast('The foundry bell is whole')
@@ -178,6 +186,7 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
  }
  scene.userData.dawn=s.ending==='share'
  function kill(e){
+   if(e.ferry)return ferry.kill(e)
    if(e.dungeon){
      const state=save.depths[e.vault]
      state.fallen=(state.fallen||0)|(1<<e.guard)
@@ -189,7 +198,8 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
    if(e.boss)s.track=e.boss
    persist()
  }
- return {get open(){return box.open},close,interact,kill,toggle(){if(box.open)close();else journal()},update(){
+ return {get open(){return box.open},close,interact,kill,toggle(){if(box.open)close();else journal()},update(dt,t){
+    ferry.update(dt,t)
     for(const a of storySites){
      if(a.kind==='keeper')a.label='Speak with '+territories[a.number].npc
      if(a.kind==='altar')a.label=s.ending?'Remember the dawn':'Approach the sun altar'

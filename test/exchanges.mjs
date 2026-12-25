@@ -101,9 +101,36 @@ test('Combat timing, sustained damage, enemy reactions and telegraphs',{
          }
          return {seen,harm,air:falling}
        },
+       checks(){
+         setup('staff',false,15)
+         const advanceFrames=n=>{while(n--)frame(last+20)}
+         handle('Digit1');advanceFrames(8);handle('Digit3');advanceFrames(6)
+         const whiff=[fighting.action?.m.form,fighting.charge]
+         handle('KeyF');advanceFrames(35)
+         const cancel=!fighting.action&&!fighting.pending&&!streak.hits
+         setup('staff')
+         keys.add('Digit1')
+         handle('Digit5');advanceFrames(19);handle('Digit3')
+         advanceFrames(17);keys.clear()
+         const cross=[streak.hits,fighting.action?.m.form,e.max-e.hp]
+         advanceFrames(140)
+         const expired=!document.querySelector('#styleMeter .streak').textContent
+         setup('elements')
+         handle('Digit1');advanceFrames(9);handle('Digit2');advanceFrames(44)
+         const fork=e.max-e.hp
+         combat.begin(e,p);resolveStrike(e)
+         const interrupted=!streak.hits&&hp<80
+         advanceFrames(30)
+         handle('Digit1');advanceFrames(20)
+         const restarted=streak.hits===1
+         hp=1;e.turn=0
+         combat.begin(e,p);resolveStrike(e)
+         const respawn=hp===maxHp()&&!streak.hits&&!fighting.charge&&!fighting.pending
+         return {whiff,cancel,cross,expired,fork,interrupted,restarted,respawn}
+       },
        reaction(boss){
          setup('staff')
-         e.stunned=0
+         e.stunned=0;iframe=0
          const seal=e.seal
          if(!boss)e.seal=0
          e.cd=10
@@ -131,8 +158,12 @@ test('Combat timing, sustained damage, enemy reactions and telegraphs',{
      for(const id of ['staff','elements','warden','sky','magic']){
        const r=await page.evaluate((id,b)=>exchange.sustained(id,b),id,trained)
        console.log(r.id,trained?'trained':'base',r.harm,r.used)
+       assert.ok(r.used.includes('Z')&&r.harm>900)
        scores.push(r.harm)
      }
+     // Wide enough for frame rounding, narrow enough to catch a runaway
+     // rotation. Compare fresh saves and fully trained characters separately.
+     assert.ok(Math.max(...scores)/Math.min(...scores)<(trained?1.25:1.4))
    }
    const cases=[
      ['staff',[[0,2],[.24,1],[.61,1],[.93,3]],['thrust','cut','cut','spin']],
@@ -141,14 +172,18 @@ test('Combat timing, sustained damage, enemy reactions and telegraphs',{
      ['sky',[[0,2],[.16,1],[.48,3],[.89,4]],['rise','wing','glide','dive']],
      ['magic',[[0,1],[.16,2],[.4,3],[.68,5]],[1,2,3,5]]
    ]
+   const damage={staff:[35,22,22,92],elements:[21,36,122],warden:[138],sky:[31,36,39,110],magic:[29,114,43,149]}
    for(const fps of [30,60]){
      for(const [id,events,expected] of cases){
        const r=await page.evaluate((...args)=>exchange.chain(...args),id,events,fps)
        console.log(fps,id,r)
        assert.deepEqual(r.seen,expected)
-       assert.equal(r.air,false)
+       assert.deepEqual(r.harm,damage[id]);assert.equal(r.air,false)
      }
    }
+   assert.deepEqual(await page.evaluate(()=>exchange.checks()),{
+     whiff:['cut',0],cancel:true,cross:[2,'spin',84],expired:true,fork:87,interrupted:true,restarted:true,respawn:true
+   })
    for(const elite of [false,true]){
      const r=await page.evaluate(b=>exchange.reaction(b),elite)
      assert.equal(r.warning,elite)

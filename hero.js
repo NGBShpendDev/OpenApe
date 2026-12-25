@@ -5,6 +5,7 @@ import { loadout } from './art/armory/catalog.js'
 import { forge,texture } from './art/armory/forge.js'
 import {finish,refine} from './art/world/detail.js'
 import { trimmings } from './art/armory/trimmings.js'
+import { heronArmor } from './art/hero/heron.js'
 
 const {sin, cos, PI, max, min, abs} = Math
 const tau = 2*PI
@@ -326,7 +327,7 @@ function ward(body) {
 
 const weapons=new Map()
 export async function createHero(load,gear) {
-  const [model,stave,clasps] = await Promise.all([load('hero/ape'),load('hero/staff'),load('armory/clasps')])
+  const [model,stave,clasps,armor] = await Promise.all([load('hero/ape'),load('hero/staff'),load('armory/clasps'),load('hero/heron')])
   const root=new T.Group(), body=new T.Group(), staff=new T.Group()
   root.add(body)
   body.add(model,staff)
@@ -371,6 +372,7 @@ export async function createHero(load,gear) {
     return mount
   }
   const weave=fabric()
+  const enamel=heronArmor(armor,socket,weave)
   const hat=millinery(socket('head'),weave)
   const cloak=mantle(socket('spine_05'),weave,clasps)
   // The feet and forearm bracers move with the original flexion controls.
@@ -431,6 +433,7 @@ export async function createHero(load,gear) {
       hat.tailor(outfit)
       hat.trim.dress(outfit)
       cloak.tailor(outfit)
+      enamel(outfit)
       brass.color.setHex(outfit.metal)
       leather.color.setHex(outfit.id==='wanderer'?0x4f362b:outfit.cloth)
       if(outfit.id!=='wanderer')leather.color.multiplyScalar(.34)

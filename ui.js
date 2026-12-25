@@ -1,7 +1,9 @@
 import {audioEnabled,toggleAudio} from './foley.js'
+import {clockLabel,waitChoices,forecast} from './calendar.js'
 import {checkpoints} from './frontier.js'
 
 const glyphs={
+ dragon:'M2 16l6-6-3-7 8 5 7-5-2 8 4 5-5 3-7-2-4 4zM12 12l3 1m-1 5 1 3M7 10l-5-1',
  autoplay:'M20 8a9 9 0 1 0 1 6M20 3v5h-5M10 8l6 4-6 4z',
  play:'M4 3l4 1 11 12-3 3L4 7zM14 20l6-6m-2 4 4 4M3 21l5-5m-4-2 6 6m-3-4 3-3m4-6 3-3 4-1-1 4-4 4',
  slots:'M3 6l9-4 9 4-9 4zM3 11l9 4 9-4M3 16l9 5 9-5',
@@ -26,7 +28,7 @@ const glyphs={
  back:'M21 12H3m7 7-7-7 7-7'
 }
 export const icon=id=>`<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="${glyphs[id]}"/></svg>`
-export const menuKeys=[['KeyJ','Journal'],['KeyM','Map'],['KeyK','Skills'],['KeyI','Pack'],['KeyH','Guide'],['Pause','Menu']]
+export const menuKeys=[['KeyJ','Journal'],['KeyM','Map'],['KeyK','Skills'],['KeyO','Dragon'],['KeyI','Pack'],['KeyH','Guide'],['Pause','Menu']]
 export const menuButtons=()=>menuKeys.map(([key,label])=>`<button data-key="${key}">${icon(key==='Pause'?'pause':label.toLowerCase())}<span>${label}</span><kbd>${key==='Pause'?'Esc':key.slice(-1)}</kbd></button>`).join('')
 export const saveKey=slot=>slot===1?'openape.mudtopia.1':'openape.mudtopia.slot.'+slot
 export const returnPoint=save=>checkpoints.find(([,x,z])=>Math.hypot(x-save.spawn?.[0],z-save.spawn?.[1])<6)?.[0]||'Lantern Mire'
@@ -83,17 +85,23 @@ export function settings(back){
 }
 const topics=[
  ['Exploration',[
- ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Skills / pack','K / I'],['Guide / sound','H / V'],['Pause / resume','Esc']
- ],'Start with the ferryman in Lantern Mire. The minimap points north. Red dots mark enemies and the gold diamond tracks your quest. Click the minimap to open the atlas and place a turquoise waypoint. Speak to keepers to unlock fast travel and set your return point.'],
+ ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Skills / pack / armory','K / I / U'],['Cycle weapon','[ or ]'],['Cycle outfit','Shift + [ or ]'],['Guide / sound','H / V'],['Pause / resume','Esc']
+ ],'Ask Ivo in Lantern Mire about The Fifth Ferry. Tap E in the gold band during a trade for a river pearl and bonus XP. The usual yield is yours even if you skip the tap. The minimap points north. Red dots mark enemies and the gold diamond tracks your quest. Click the minimap to open the atlas and place a turquoise waypoint. Speak to keepers to unlock fast travel and set your return point.'],
  ['Combat',[
  ['Style / talents','B / K'],['Ultimate','Z'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or right-click'],['Parry / dodge','X / F'],['Eat a meal','Q']
  ],'Press B to cycle styles. Train in K → Fighting styles. Hits and counters charge Z separately for each style. With Arcane, follow Arc Bolt with Fireburst for 50% extra damage, or shatter ice with fire for double damage. Land three hits to empower Stormcall. Parry just before impact.'],
  ['Camp & mounts',[
- ['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Pet / feed dragon','P / N'],['Breath / ride','L / Y']
- ],'Explore, share meals and fight to raise your dragon. At 30 bond it assists in combat. At 100 you can fly together. Gather blue mushrooms and feed the Mosshorn two herbs. Fish by the skiff east of camp. Cook at the campfire or save fish for the Tideback. Cut cypresses and bring three logs south to build your first home.'],
+ ['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Dragon roost','O'],['Pet / feed dragon','P / N'],['Breath / ride','L / Y']
+ ],'Open the roost with O to check bond, set combat behavior and train Dragon talents. Earn XP through care, travel and combat. At 30 bond it assists in combat. At 100 you can fly together. Gather blue mushrooms and feed the Mosshorn two herbs. Fish by the skiff east of camp. Cook at the campfire or save fish for the Tideback. Cut cypresses and bring three logs south to build your first home.'],
  ['Parkour',[
  ['Vault a low obstacle','Sprint straight at it'],['Wall run','Sprint alongside a wall'],['Kick off the wall','Space'],['Catch a ledge','Sprint or jump toward it'],['Hang','Release direction on catch'],['Pull up','Keep moving in or tap Space'],['Drop','C or move away']
- ],'Look south from the Lantern Mire starting point. Sprint straight over the stone marked with a glowing arrow and keep going. The ape will run along the wall, catch the far ledge and pull up.']
+ ],'Look south from the Lantern Mire starting point. Sprint straight over the stone marked with a glowing arrow and keep going. The ape will run along the wall, catch the far ledge and pull up.'],
+ ['Gear',[
+ ['Inspect a pickup','U or click its card'],['Browse gear','← / →'],['Switch slot','↑ / ↓'],['Compare appearance','Hold C'],['Equip selection','Enter'],['Cycle weapons','[ or ]'],['Cycle outfits','Shift + [ or ]']
+ ],'Crystals fly to you after a few seconds. Bosses guarantee Rare or better gear. Train any skill to raise your hero level and unlock stored pieces. Check the green gains and red losses before equipping. Duplicates reinforce gear up to +3. Further copies grant a camp ward.'],
+ ['Flight',[
+ ['Ride at 100 bond / dismount','Y'],['Take off / climb','Space'],['Fly / bank','W / A or D'],['Surge','Shift'],['Brake to hover','S'],['Dive / land','C'],['Elemental shot','L or click'],['Dive strike from 4 m','F'],['Hide / show HUD','G']
+ ],'Dive to build speed, then pull up with Space. Release the controls to coast and recover stamina. Face an enemy and watch for the targeting ring. A dive strike lands you in the fight.']
 ]
 export function guideContent(){
  return '<div class="guideTabs">'+topics.map(([title],i)=>`<button data-topic="${i}">${title}</button>`).join('')+'</div><div class="guidePage"></div>'
@@ -108,19 +116,33 @@ export function bindGuide(root){
  buttons.forEach((b,i)=>b.onclick=()=>show(i))
  show(0)
 }
-export function pause(save,slot,persist){
+export function pause(save,slot,persist,trial=false,position,startAutoplay){
  const resume=()=>box.close()
- const again=()=>pause(save,slot,persist)
+ const again=()=>pause(save,slot,persist,trial,position,startAutoplay)
  const saved=persist()
- dialog('Game paused',`<p>Slot 0${slot} &nbsp; · &nbsp; ${saved?'Saved in this browser':'Local save unavailable'}</p>
+ dialog('Game paused',`<p>${trial?'Free flight · Progress is temporary':`Slot 0${slot} &nbsp; · &nbsp; ${saved?'Saved in this browser':'Local save unavailable'}`}</p>
  <div class="pauseList">
  <button class="primary" id="resume">${icon('play')}Resume</button>
+ ${startAutoplay?`<button id="startAutoplay">${icon('autoplay')}<span>Start Autoplay<small>${save.crowned?'Royal hunts':'Crown journey'} · ${saved?'Saves to slot 0'+slot:'Progress is temporary'}</small></span></button>`:''}
+ ${position?'<button id="waitUntil">'+icon('autoplay')+'Pass time</button>':''}
  <button id="optionsButton">${icon('settings')}Settings</button>
  <button id="leave">${icon('home')}Return to title</button>
  </div>`,null,document.getElementById('region').textContent)
  box.querySelector('#resume').onclick=resume
+ if(startAutoplay)box.querySelector('#startAutoplay').onclick=()=>{resume();startAutoplay()}
+ if(position)box.querySelector('#waitUntil').onclick=()=>{
+   const {x,z}=position,t=save.worldTime,choices=waitChoices(t,x,z)
+   dialog('Pass time',`<p>Only the sky and weather advance. Combat and recovery stay paused.</p>
+     <div class="pauseList">${choices.map(({name,time,label},i)=>`<button data-wait="${i}"><span>${name}<small>${label}</small></span>${clockLabel(time)}</button>`).join('')}</div>`,
+     again,clockLabel(t)+' · '+forecast(t,x,z).label)
+   for(const b of box.querySelectorAll('[data-wait]'))b.onclick=()=>{
+     save.worldTime=choices[Number(b.dataset.wait)].time
+     persist();resume()
+   }
+ }
  box.querySelector('#optionsButton').onclick=()=>settings(again)
  box.querySelector('#leave').onclick=()=>{
+   if(trial){const url=new URL(location.href);url.searchParams.delete('flight');location.replace(url);return}
    dialog('Return to title?',`<p>${saved?'Progress is saved. You’ll return at '+returnPoint(save)+' with full health.':'Saving is unavailable. Leaving will lose unsaved progress.'}</p>
    <div class="pauseList"><button id="stay">Stay here</button><button id="confirmLeave">Return to title</button></div>`,again)
    box.querySelector('#stay').onclick=again

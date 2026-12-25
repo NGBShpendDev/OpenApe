@@ -186,13 +186,14 @@ export function createSpellFx(scene,camera,hero,fx,forms){
     return {pos,advance,finish,cancel:()=>release(group)}
   }
 
-  function siphon(at){
+  function siphon(at,dragon=false){
     const start=at.clone(),end=v(),bead=glow(0xe8cdff,1.7)
-    const tail=strands(camera,0xbe72ff,3)
+    const tail=strands(camera,dragon?0x9efd68:0xbe72ff,3)
     const group=new T.Group()
     group.add(tail.mesh,bead)
     after(group,.48,u=>{
-      hero.tip.getWorldPosition(end)
+      if(dragon){hero.root.getWorldPosition(end);end.y+=1.15}
+      else hero.tip.getWorldPosition(end)
       const q=1-(1-u)**2
       bead.position.lerpVectors(start,end,q)
       bead.position.y+=sin(q*PI)*.8
@@ -281,5 +282,5 @@ export function createSpellFx(scene,camera,hero,fx,forms){
     bloom(at,1,8,.68)
     fx.emit(at,0xffbf4f,4,24)
   }
-  return {launch,impact,meteor,land,ice,tick,clear}
+  return {launch,impact,meteor,land,ice,siphon,tick,clear}
 }

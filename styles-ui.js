@@ -88,7 +88,7 @@ export function disciplinePage(panel,save,book,fighting,magic){
    }
    return true
  }
- return {draw,click,get active(){return !!id}}
+ return {draw,click,close(){id=null},get active(){return !!id}}
 }
 
 export function createStyleHud(save,book,fighting,handle){
@@ -96,11 +96,13 @@ export function createStyleHud(save,book,fighting,handle){
  row.id='styleMeter'
  row.innerHTML='<button title="Cycle styles with B or Shift + B. Train with K."><kbd>B</kbd><span></span></button><button><kbd>Z</kbd><span></span><small></small></button><output></output>'
  const [cycle,ultimate,hint]=row.children
+ const streakText=row.appendChild(document.createElement('span'))
+ streakText.className='streak'
  bar.append(row)
  cycle.onclick=()=>{cycle.blur();handle('KeyB')}
  ultimate.onclick=()=>{ultimate.blur();handle('KeyZ')}
  let current=''
- function update(spellQueue){
+ function update(spellQueue,streak){
    const id=save.style,s=styles[id],z=s.moves[5]
    if(current!==id){
      current=id
@@ -120,6 +122,8 @@ export function createStyleHud(save,book,fighting,handle){
    ultimate.style.setProperty('--charge',value)
    ultimate.classList.toggle('primed',fighting.charge===100)
    ultimate.querySelector('small').textContent=fighting.charge===100?'Ready':value
+   const score=streak?.hits>1?streak.hits+' hits · '+streak.total+' dmg':''
+   if(streakText.textContent!==score)streakText.textContent=score
    const queued=spellQueue??fighting.queuedKey
    for(let i=0;i<6;i++)(i===5?ultimate:bar.children[i]).classList.toggle('queued',i===queued)
    const a=fighting.action

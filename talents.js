@@ -1,0 +1,60 @@
+// Save IDs 0–5 stay in their original order. Both sides lead to mastery.
+export const parents=[[],[0],[1],[0],[3],[2,4],[5],[5],[6],[7]]
+export const talentCount=parents.length
+export const branches={
+ magic:['Moonfire','Spellweave','Clear Mind','Sage','Spells cost 10% less mana.'],
+ vitality:['Stoneheart','Renewal','Bulwark','Evergreen','Take 10% less damage after other reductions.'],
+ fishing:['Seastrike','Riptide','Full Nets','Pearl Diver','Catch one more fish per cast.'],
+ cooking:['Hearthfire','Flash Fry','Second Plate','Head Chef','Produce an extra meal per fish.'],
+ woodcutting:['Deep Cut','Sawyer','Heartwood Haul','Forester','Gather one more log per tree.'],
+ construction:['Ironwood','Joinery','Twin Wards','Architect','Craft two wards at a time at the lookout.'],
+ foraging:['Wildcraft','Quick Pick','Hedgerow','Herbalist','Gather an extra herb from every patch.'],
+ taming:['Wild Run','Whisperer','Pack Leader','Wildheart','Taming costs one less food, down to one.'],
+ dragon:['Wildfire','Soul Link','Second Wind','Skywarden','Your companion can use breath every 3.5 seconds instead of 5.']
+}
+export const skillNames=Object.keys(branches)
+export const cap=21
+export const threshold=level=>12.5*(level-1)*(level+2)
+export function levelForXP(xp){
+ let l=1
+ while(l<cap&&xp>=threshold(l+1))l++
+ return l
+}
+export const bonuses=[.1,.15,.15,0,0,.2,.15,0,0,0]
+
+export function progression(save,onChange){
+ const data=save.skills??={}
+ for(const key of skillNames){
+   // Give an existing companion credit for its bond once.
+   const bond=key==='dragon'?Math.min(100,Math.max(0,Number(save.dragon?.bond)||0)):0
+   data[key]??={xp:Math.floor(bond*3),learned:[]}
+ }
+ const level=k=>levelForXP(data[k].xp)
+ const has=(k,i=4)=>data[k].learned.includes(i)
+ const points=k=>Math.min(talentCount,level(k)-1)-data[k].learned.length
+ const available=(k,i)=>Number.isInteger(i)&&!!parents[i]&&(!parents[i].length||parents[i].some(j=>has(k,j)))
+ function learn(k,i){
+   if(!available(k,i)||points(k)<=0||has(k,i))return false
+   data[k].learned.push(i)
+   onChange()
+   return true
+ }
+ function progress(k){
+   const l=level(k)
+   return [data[k].xp-threshold(l),l===cap?0:threshold(l+1)-threshold(l)]
+ }
+ function reward(k,xp){
+   const rate=1+(has(k,3)?.25:0)+(has(k,9)?.5:0)
+   return Math.max(0,Math.min(threshold(cap)-data[k].xp,Math.round(xp*rate)))
+ }
+ function award(k,xp){
+   const before=level(k)
+   if(!Number.isFinite(xp)||xp<=0||before===cap)return 0
+   data[k].xp+=reward(k,xp)
+   onChange()
+   return level(k)-before
+ }
+ const strength=k=>1+(level(k)-1)*.02+data[k].learned.reduce((v,i)=>v+(bonuses[i]??0),0)
+ const speed=k=>1+(has(k,3)?.3:0)+(has(k,7)?.2:0)
+ return {data,level,reward,progress,has,points,available,learn,award,strength,speed}
+}

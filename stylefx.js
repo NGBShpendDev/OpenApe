@@ -229,6 +229,19 @@ export function createStyleFx(scene,hero,p,fx,combat,forms){
      if(point.distanceTo(center)>.75)burst(point,c,1.24,10)
    }
  }
+ function tide(choice){
+   const at=p.clone(),c=choice==='harbor'?0x57ffd9:0xffc356
+   at.y+=.2
+   arc(at,c,2.6,0,.12,true,.68)
+   arc(at,c,1.8,1,-.22,true,.56,-1)
+   batch(shard,c,14,.86,(q,u,i,b)=>{
+     const r=1.7-.9*u,a=b+u*2
+     q.position.copy(at)
+     q.position.x+=r*sin(a);q.position.z+=r*cos(a)
+     q.position.y+=u*(2+i%3*.52)
+     q.rotation.set(.2,a,.46);q.scale.set(.07,.32,.07)
+   })
+ }
  function reflect(e){
    const dir=e.pos.clone().sub(p).normalize()
    fx.seal(up(p,1.3).add(dir),0x7bffe1,3,dir)
@@ -245,5 +258,5 @@ export function createStyleFx(scene,hero,p,fx,combat,forms){
      }else x.run(x.age/x.d)
    }
  }
- return {begin,contact,tick,reflect,clear:()=>tick(Infinity)}
+ return {begin,contact,tick,reflect,tide,clear:()=>tick(Infinity)}
 }

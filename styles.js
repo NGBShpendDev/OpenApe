@@ -101,10 +101,12 @@ export function createSchools(save,skills,persist){
  const data=save.schools??={}
  for(const id of schools.slice(1))data[id]??={xp:0,learned:[]}
  if(!schools.includes(save.style))save.style='magic'
- const learned=id=>id==='magic'?save.skills.magic.learned:data[id].learned
+ const learned=id=>id==='magic'?save.skills.magic.learned.filter(i=>i<6):data[id].learned
  const has=(id,index)=>learned(id).includes(index)
  const rank=id=>id==='magic'?Math.min(6,skills.level('magic')-1):milestones.filter(x=>x<=data[id].xp).length-1
- const points=id=>rank(id)-learned(id).length
+ const points=id=>id==='magic'
+   ?Math.min(skills.points('magic'),6-learned(id).length)
+   :rank(id)-learned(id).length
  const open=(id,n)=>paths[n].every(i=>has(id,i))
  function train(id,n){
    if(id==='magic'||!Number.isInteger(n)||n<0||n>5||has(id,n)||points(id)<=0||!open(id,n))return false

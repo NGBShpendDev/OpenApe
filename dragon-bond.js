@@ -1,8 +1,11 @@
 import {elementOf} from './dragon-elements.js'
 // Older slots hatch their own egg on their next visit.
-export function dragonState(previous){
+export function dragonState(previous,choice){
  const hatched=previous?.hatched===true
- return {hatched,element:elementOf(previous).id,bond:hatched&&Number.isFinite(previous.bond)?Math.max(0,Math.min(100,previous.bond)):0}
+ const current=elementOf(previous).id
+ const marsh=previous?.marsh===true||current==='cinder'
+ const element=choice?elementOf({element:choice}).id:current
+ return {hatched,element,marsh,bond:hatched&&Number.isFinite(previous.bond)?Math.max(0,Math.min(100,previous.bond)):0}
 }
 export function dragonStage({hatched,bond}){
  return !hatched?'Egg':bond<30?'Hatchling':bond<100?'Fledgling':'Adult'

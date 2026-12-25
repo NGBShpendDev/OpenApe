@@ -24,3 +24,6 @@
 #overlay.ridingDragon #skyTarget:not([hidden]){display:block!important;position:absolute;pointer-events:none;width:32px;height:32px;transform:translate(-50%,-50%) rotate(45deg);border:2px solid #ffe49a;filter:drop-shadow(0 0 3px #311500);clip-path:polygon(0 0,30% 0,30% 30%,70% 30%,70% 0,100% 0,100% 30%,70% 30%,70% 70%,100% 70%,100% 100%,70% 100%,70% 70%,30% 70%,30% 100%,0 100%,0 70%,30% 70%,30% 30%,0 30%)}
 @media(max-width:760px),(max-height:540px){#overlay.ridingDragon #flightBar{transform:translateX(-50%) scale(.76);bottom:20px}}
 @media(max-width:470px){#overlay.ridingDragon #flightBar{transform:translateX(-50%) scale(.61)}}
+#overlay.ridingDragon #gearShortcut,#overlay.ridingDragon #growth{display:none!important}
+#overlay.ridingDragon.flightPhoto{opacity:0!important;pointer-events:none}
+#overlay.ridingDragon.flightPhoto *{pointer-events:none!important}

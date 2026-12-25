@@ -1,9 +1,10 @@
 import {saveKey,preferences} from './ui.js'
+import {playSlot} from './autoplay-slot.js'
 
 // Times are game seconds. Each cut moves the camera and player together.
 // All inventory, XP, buildings, mounts and seals come from normal play.
-function* journey(game,show){
- const {handle,cut,save,skills,keys}=game
+function interactions(game){
+ const {handle,cut}=game
  const requireStep=(ok,step)=>{if(!ok)throw Error(step)}
  function* use(type,x,z,angle=0,offset=1.45){
    const building=type==='construction'
@@ -21,6 +22,11 @@ function* journey(game,show){
      yield .55
    }
  }
+ return {use,requireStep}
+}
+function* journey(game,show){
+ const {handle,cut,save,skills,keys}=game
+ const {use,requireStep}=interactions(game)
  function* train(type,name){
    requireStep(skills.learn(type,0),'Learn '+name)
    show('Learned '+name,type[0].toUpperCase()+type.slice(1)+' level '+skills.level(type)+' · 1 point spent')
@@ -125,6 +131,7 @@ function* journey(game,show){
 }
 
 export function createAutoplay(game){
+ const live=!!game.onStop
  const panel=document.createElement('section')
  panel.id='director'
  panel.setAttribute('aria-label','Autoplay controls')
@@ -139,16 +146,34 @@ export function createAutoplay(game){
  document.body.classList.add('watching')
  const find=s=>panel.querySelector(s)
  const hold=find('#hold'),rate=find('#rate'),keep=find('#keep')
- const exit=()=>location.reload()
- find('#stop').onclick=exit
+ const total=live&&game.save.crowned?game.bounties.length:11
+ const exit=(message='Autoplay stopped')=>{
+   if(!live)return location.reload()
+   if(!panel.isConnected)return
+   document.getElementById('overlay').inert=false
+   document.getElementById('view').inert=false
+   document.body.classList.remove('watching')
+   panel.remove()
+   game.onStop(message)
+ }
+ if(live){
+   panel.classList.add('liveRun')
+   find('#stop').textContent='Stop'
+   find('#stop').title='Take control here (Esc)'
+   keep.remove()
+   const status=document.createElement('small')
+   status.textContent='Slot 0'+game.slot+'  ·  Esc to take control'
+   panel.append(status)
+ }
+ find('#stop').onclick=()=>exit()
  let paused=false,finished=false,speed=1,wait=0,chapter=0,slot
  function show(title,detail,number=chapter){
    if(chapter&&number!==chapter&&!preferences.motion){
      document.getElementById('view').animate([{opacity:.35},{opacity:1}],{duration:450/speed})
    }
    chapter=number
-   find('#chapter').textContent=chapter+' / 11'
-   find('.tourTrack i').style.width=(100*chapter/11)+'%'
+   find('#chapter').textContent=chapter+' / '+total
+   find('.tourTrack i').style.width=(100*chapter/total)+'%'
    find('strong').textContent=title
    find('#goal').textContent=detail
  }
@@ -173,7 +198,7 @@ export function createAutoplay(game){
    paused=!paused
    hold.textContent=paused?'Resume':'Pause'
    find('.tourHeading b').textContent=paused?'Paused':'Autoplay'
-   if(paused)offerSave()
+   if(paused&&!live)offerSave()
    else keep.hidden=true
  }
  rate.onclick=()=>{
@@ -181,6 +206,10 @@ export function createAutoplay(game){
    rate.textContent=speed+'×'
  }
  function finish(error){
+   if(live){
+     if(error)console.warn('Autoplay stopped',error)
+     return exit(error?error.message:'Autoplay complete')
+   }
    finished=paused=true
    game.keys.clear()
    rate.hidden=hold.hidden=true
@@ -194,7 +223,7 @@ export function createAutoplay(game){
      offerSave()
    }
  }
- const run=journey(game,show)
+ const run=live?playSlot(game,show,interactions(game)):journey(game,show)
  return {
    get showHome(){return game.showHome},
    get paused(){return paused},get speed(){return speed},

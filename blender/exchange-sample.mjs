@@ -30,7 +30,16 @@ const dt=1/60
 let t=0
 const step=technique=>animate(dt,t+=dt,{technique,locked:true,style:'staff',speed:0})
 for(let i=0;i<33;i++)step(null)
-for(const [index,chain,ticks] of [[1,0,24],[0,0,19],[0,1,15],[2,2,37]]){
+const trades=process.argv.includes('--trades')
+if(trades){
+ for(const [workType,ticks] of Object.entries({fishing:144,woodcutting:102,construction:192,foraging:54,cooking:90,taming:102})){
+   for(let j=0;j<=ticks;j++){
+     animate(dt,t+=dt,{speed:0,work:j/ticks,workType})
+     if(j===Math.round(ticks*({woodcutting:.78,construction:.64,fishing:.79}[workType]??.59)))snapshot(workType)
+   }
+   for(let i=0;i<20;i++)step(null)
+ }
+}else for(const [index,chain,ticks] of [[1,0,24],[0,0,19],[0,1,15],[2,2,37]]){
  const m=styles.staff.moves[index]
  const a={m,id:'staff',beats:[m.contact],chain}
  for(let j=0;j<ticks;j++){
@@ -38,4 +47,4 @@ for(const [index,chain,ticks] of [[1,0,24],[0,0,19],[0,1,15],[2,2,37]]){
    if(j===Math.round(m.contact/dt)||index===2&&[2,8,35].includes(j))snapshot(m.name+' '+j)
  }
 }
-writeFileSync('/tmp/openape-exchange.json',JSON.stringify({frames}))
+writeFileSync(trades?'/tmp/openape-trades.json':'/tmp/openape-exchange.json',JSON.stringify({frames}))

@@ -1,0 +1,56 @@
+import {dragonStage} from './dragon-bond.js'
+import {icon} from './ui.js'
+import {talentCount} from './talents.js'
+import {sizes} from './dragon-growth.js'
+
+// The world pauses in a book. Commands return to the world so that the
+// player sees care, attacks and mounting, with the same checks as hotkeys.
+export function roost(sheet,{save,dragon,skills,handle,panel}){
+ const {name,type,portrait,attack,tint,shade}=dragon.element
+ const state=save.dragon,bond=Math.floor(state.bond),stage=dragonStage(state)
+ const [xp,next]=skills.progress('dragon'),points=skills.points('dragon')
+ const wait=dragon.recovery
+ const {size,metres}=dragon.growth
+ const reward=amount=>next?'+'+skills.reward('dragon',amount)+' XP':'Max level'
+ const action=(key,title,hint,disabled=false)=>`<button data-command="${key}" ${disabled?'disabled':''}><kbd>${key}</kbd>
+   <span>${title}<small>${hint}</small></span></button>`
+ const track=(label,value,max,caption)=>`<div class="roostTrack"><div><b>${label}</b><span>${caption}</span></div>
+   <progress aria-label="${label}" value="${value}" max="${max}"></progress></div>`
+ sheet.innerHTML=`<article class="roost" style="--hue:${tint};--shade:${shade}">
+   <section class="roostPlate">
+     <div class="plateTitle">${icon('dragon')} Dragon roost</div>
+     <div class="astrolabe" aria-hidden="true"></div>
+     <img src="${portrait}" alt="${type} dragon">
+     <div class="plateCaption"><span>${type} &nbsp; ✦ &nbsp; ${stage}</span><h2 id="panelTitle">${name}</h2>
+       <div>${attack} &nbsp; · &nbsp; ${dragon.breathDamage()} damage</div>
+       <div>${dragon.element.ability}${type==='Ice'?' · Slows bosses and guardians':''}</div></div>
+   </section>
+   <section class="roostPage">
+    <div class="folioLine">Companion <span>Dragon Lv. ${skills.level('dragon')}</span></div>
+    ${track('Bond',bond,100,bond+' / 100')}
+    <ol class="bondPath">${[['Hatchling',0],['Assist',30],['Flight',100]].map(([name,at])=>`<li class="${bond>=at?'reached':''}">${name}<small>${at} bond</small></li>`).join('')}</ol>
+    ${track('Training',next?xp:1,next||1,next?xp+' / '+next+' XP':'Max level')}
+    <ol class="dragonSize" aria-label="Dragon growth">${sizes.map(([label,level])=>`<li aria-current="${label===size}">${label}<small>Lv. ${level}</small></li>`).join('')}</ol>
+    <p><b>${size} · ${metres.toFixed(1)} m</b> at rest. Each dragon grows with its own XP from care, travel, flight, hits and victories.</p>
+    <button class="studyDragon">${icon('skills')}<span>Train talents<small>${save.skills.dragon.learned.length} / ${talentCount} learned · ${points} available</small></span>${icon('arrow')}</button>
+    <div class="folioLine">Commands <span>${save.meals} meal${save.meals===1?'':'s'}</span></div>
+    <div class="roostOrders">
+     ${action('P','Pet',wait.pet?'Ready in '+wait.pet+'s':reward(20)+(skills.has('dragon',4)?' · Heal 12':''),wait.pet)}
+     ${action('N','Feed',wait.feed?'Ready in '+wait.feed+'s':reward(40)+' · 1 meal',wait.feed||!save.meals)}
+     ${action('L','Breath',wait.breath?'Ready in '+wait.breath+'s':'Target within 30 m',wait.breath)}
+     ${action('Y',bond<100?'Ride':'Ride / dismount',bond<100?'Needs 100 bond':'Space ↑ · C ↓',bond<100)}
+    </div>
+    <button class="assistMode" aria-pressed="${!save.dragonManual}"><i></i><span>Combat assist<small></small></span></button>
+   </section></article>`
+ const assist=sheet.querySelector('.assistMode')
+ const behavior=()=>{
+   assist.setAttribute('aria-pressed',String(!save.dragonManual))
+   assist.querySelector('small').textContent=save.dragonManual?'Off · Use L to command breath':bond<30?'On · Begins at 30 bond':'On · Follows your attacks'
+ }
+ behavior()
+ assist.onclick=()=>{dragon.toggleAssist();behavior()}
+ sheet.querySelector('.studyDragon').onclick=()=>{panel.close();skills.focus('dragon')}
+ for(const button of sheet.querySelectorAll('[data-command]')){
+   button.onclick=()=>{panel.close();handle('Key'+button.dataset.command)}
+ }
+}

@@ -24,14 +24,14 @@ function choose(id){
  element=id
  const picked=elementOf({element})
  for(const button of chooser.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.element===element))
- chooser.querySelector('output').textContent=picked.name+'  ·  '+picked.attack
+ chooser.querySelector('output').textContent=picked.name+'  ·  '+picked.attack+'  ·  '+picked.ability
 }
 function select(n){
  slot=n
  const save=read(slot)
  const current=elementOf(save?.dragon)
  const choices=Object.values(elements)
- if(current.id==='cinder')choices.unshift({...current,type:'Marsh'})
+ if(current.id==='cinder'||save?.dragon?.marsh===true)choices.unshift({...elementOf({element:'cinder'}),type:'Marsh'})
  chooser.innerHTML='<h2>Choose your dragon</h2><div>'+choices.map(d=>
    `<button data-element="${d.id}" style="--aura:${d.tint};--mist:${d.shade}"><img alt="" src="${d.portrait}"><span>${d.type}</span></button>`
  ).join('')+'</div><output aria-live="polite"></output>'
@@ -91,16 +91,16 @@ async function stage(label,percent){
 }
 $('play').onclick=()=>enter(false)
 $('autoplay').onclick=()=>enter(true)
-async function enter(autoplay){
+async function enter(autoplay,trial=false){
  if(home.hidden)return
- const save=!autoplay&&read(slot)
+ const save=!autoplay&&!trial&&read(slot)
  sound('take')
  home.hidden=chooser.hidden=true
  $('titleScreen').querySelector('footer').hidden=true
  $('titleScreen').querySelector('.titleContent').hidden=true
  const tour=beginTour()
  $('arrival').textContent=save?returnPoint(save):'Lantern Mire'
- if(!autoplay)try{localStorage.setItem('openape.slot',String(slot))}catch{}
+ if(!autoplay&&!trial)try{localStorage.setItem('openape.slot',String(slot))}catch{}
  if(preferences.low&&!new URL(location.href).searchParams.has('low')){
    const url=new URL(location.href)
    url.searchParams.set('low','1')
@@ -112,7 +112,7 @@ async function enter(autoplay){
    await start(slot,async (label,percent)=>{
      await stage(label,percent)
      if(percent===100)await tour.finish()
-   },autoplay,element)
+   },autoplay,element,trial)
    $('overlay').hidden=false
    $('titleScreen').classList.add('depart')
    setTimeout(()=>{
@@ -126,4 +126,11 @@ async function enter(autoplay){
    $('tip').textContent=e.message+' · Check WebGL support or try performance graphics in Settings.'
    $('retry').hidden=false
  }
+}
+
+// Free flight uses temporary progress and leaves journey slots untouched.
+const trialElement=new URLSearchParams(location.search).get('flight')
+if(Object.hasOwn(elements,trialElement)){
+ choose(trialElement)
+ enter(false,true)
 }

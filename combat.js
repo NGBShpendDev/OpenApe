@@ -1,5 +1,6 @@
 // Every damaging shape is sampled in the same local coordinate frame used
 // to paint the warning on the terrain. No hidden extension beyond the rim.
+import {signature,lead} from './encounters.js'
 import * as T from 'three'
 import {height} from './world.js'
 import {glow} from './scene.js'
@@ -11,13 +12,15 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const hues=[0xff562b,0xff5416,0x52dcff,0xca58ff,0xff358c]
 const castType={ashknight:1,hellhound:1,iceshard:2,frostclaw:2,bogfiend:3,thorncaller:3,dreadling:4,shadeguard:4}
 const casters=new Set(['iceshard','thorncaller','dreadling','witch'])
-export const ranged=e=>casters.has(e.id)||!!e.boss||!!e.seal
-export const phaseOf=e=>e.boss?(e.hp<=e.max*.32?3:e.hp<=e.max*.66?2:1):e.seal&&e.hp<e.max*.5?2:1
+export const ranged=e=>!!e.captain||casters.has(e.id)||!!e.boss||!!e.seal
+export const phaseOf=e=>e.boss||e.captain?(e.hp<=e.max*.32?3:e.hp<=e.max*.66?2:1):e.seal&&e.hp<e.max*.5?2:1
 
 // A spell can cover several non-overlapping islands or intersecting lanes.
 // Resolve the union once so crossing two boundaries cannot double hit.
-function plan(e,p){
-  const tier=e.phase,seq=e.turn||0
+function plan(e,target,velocity){
+  const tier=e.phase||1,seq=e.turn||0
+  const predict=velocity&&ranged(e)&&(tier>1||!e.boss&&!e.seal&&seq%2)
+  const p=predict?lead(target,velocity,tier===3?.24:.16):target
   const d=distance(e.pos,p),yaw=atan2(p.x-e.pos.x,p.z-e.pos.z)
   const zones=[]
   const disc=(at,r,hole=0)=>zones.push({x:at.x,z:at.z,w:r,h:r,angle:0,hole:hole/r,box:false})
@@ -40,8 +43,25 @@ function plan(e,p){
   const fan=(n,width)=>{
     for(let i=-n;i<=n;i++)lane(yaw+i*.36,width,max(d+5,15))
   }
+  if(e.beat||tier>1&&seq>0&&seq%4===0){
+    return {...signature(e.captain?{...e,boss:element}:e,p,{disc,lane,petals,yaw,d}),zones,yaw,d}
+  }
   const step=seq%3
-  if(e.boss){
+  if(e.captain){
+    special=true;duration=1.34
+    if(step===1){
+      name='Undertow';disc(e.pos,max(10,d+2),3.9)
+    }else if(element===1){
+      name='Burning oars';fan(tier,1.18)
+    }else if(element===2){
+      name='Ice fishing';disc(p,2.5);petals(p,3+tier,1.4,5)
+    }else if(element===3){
+      name='Tangled wick';disc(p,6,2.6);lane(yaw,1.2)
+    }else{
+      name='Royal levy';disc(p,2.7)
+      for(let i=0;i<tier;i++)lane(yaw+i*PI/tier,1.28,24,{x:p.x-12*sin(yaw+i*PI/tier),z:p.z-12*cos(yaw+i*PI/tier)})
+    }
+  }else if(e.boss){
     special=true
     if(e.boss===1){
       if(step===0){
@@ -111,7 +131,6 @@ function plan(e,p){
   }else if(['hellhound','frostclaw','shadeguard','ashknight'].includes(e.id)&&step===0&&d>reach){
     name='Wild charge';charge()
   }else swipe()
-  e.turn=seq+1
   return {name,zones,duration:duration*(1-(tier-1)*.068),element,special,rush,yaw,d}
 }
 
@@ -161,14 +180,33 @@ function warning(zone,color){
   }
   return new T.Mesh(geometry,new T.ShaderMaterial({
     uniforms:{tint:{value:new T.Color(color)},progress:{value:0},hole:{value:hole},rect:{value:Number(box)}},
-    vertexShader:warningVertex,fragmentShader:warningFragment,side:T.DoubleSide,transparent:true,depthWrite:false
+    vertexShader:warningVertex,fragmentShader:warningFragment,side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true
   }))
 }
 
-export function createCombat(scene,fx){
+export function createCombat(scene,fx,forms,reduced){
+  const low=new URLSearchParams(location.search).get('low')==='1'
+  const crests=['Forge','Forge','Rime','Briar','Umbra'].map(name=>forms.getObjectByName(name).geometry)
+  const accents=[0xffc470,0xff8a25,0x92faff,0x9aff73,0xff53d5]
+  const crest=(i)=>{
+    const m=new T.MeshBasicMaterial({vertexColors:true,color:accents[i],side:T.DoubleSide,
+      transparent:true,depthWrite:false,forceSinglePass:true,toneMapped:false})
+    return new T.Mesh(crests[i],m)
+  }
+  function awaken(e){
+    const i=e.boss||castType[e.id]||({1:3,2:4,4:2})[e.seal]
+    const o=crest(i)
+    o.position.copy(e.pos);o.position.y+=.24
+    fx.emit(e.pos,accents[i],e.h*.91,low?10:25)
+    effect(o,.85,u=>{
+      o.rotation.set(-PI/2,0,reduced()?0:u*.56)
+      o.scale.setScalar(e.h*(reduced()?.82:.28+1.1*(1-(1-u)**3)))
+      o.material.opacity=1-u*u
+    })
+  }
   const transient=[]
   const shard=new T.OctahedronGeometry(1)
-  const release=o=>{scene.remove(o);o.material.dispose();if(o.geometry!==shard&&!o.isSprite)o.geometry.dispose()}
+  const release=o=>{scene.remove(o);o.material.dispose();if(o.geometry!==shard&&!o.isSprite&&!crests.includes(o.geometry))o.geometry.dispose()}
   function effect(o,duration,update){
     scene.add(o)
     transient.push({o,duration,update,age:0})
@@ -204,8 +242,10 @@ export function createCombat(scene,fx){
       })
     }
   }
-  function begin(e,p){
-    const a=e.attack=plan(e,p)
+  function begin(e,p,selection){
+    const a=e.attack=selection||plan(e,p)
+    if(!a.beat||a.beat===1)e.turn=(e.turn||0)+1
+    if(a.beat)e.beat=a.beat
     e.duration=e.wind=a.duration;e.special=a.special;e.telegraph=a.name
     e.o.rotation.y=a.yaw
     const color=hues[a.element]
@@ -215,6 +255,13 @@ export function createCombat(scene,fx){
     })
     const point=e.pos.clone();point.y+=e.h*.62
     fx.seal(point,color,min(e.h*1.35,6),v(sin(a.yaw),0,cos(a.yaw)))
+    if(a.beat){
+      const o=a.crest=crest(a.element)
+      o.position.copy(point).addScaledVector(v(sin(a.yaw),0,cos(a.yaw)),-e.h*.33)
+      o.position.y+=e.h*.16
+      o.rotation.y=a.yaw;o.scale.setScalar(e.h*.42)
+      scene.add(o)
+    }
     if(a.element===1&&!a.zones[0].box&&!a.zones[0].hole){
       a.ember=glow(color,4)
       const {x,z}=a.zones[0]
@@ -225,6 +272,7 @@ export function createCombat(scene,fx){
   function cancel(e){
     if(e.attack){
       e.attack.meshes.forEach(release)
+      if(e.attack.crest)release(e.attack.crest)
       if(e.attack.ember)release(e.attack.ember)
       e.attack=null
     }
@@ -236,6 +284,12 @@ export function createCombat(scene,fx){
     e.wind=max(0,e.wind-dt)
     const u=1-e.wind/e.duration
     for(const mesh of a.meshes)mesh.material.uniforms.progress.value=u
+    if(a.crest){
+      const o=a.crest
+      o.rotation.z=reduced()?0:(a.beat%2?1:-1)*u*u*.78
+      o.scale.setScalar(e.h*(reduced()?.75:.42+.44*Math.sin(u*PI*.72)))
+      o.material.opacity=.5+.5*u
+    }
     if(a.ember){
       const {x,z}=a.zones[0]
       a.ember.position.y=level(x,z)+11*(1-u*u*u)
@@ -250,7 +304,17 @@ export function createCombat(scene,fx){
       }else if(z.hole){
         fx.seal(pos,color,z.w*2)
       }else if(a.element===4)lightning(pos.clone().add(v(0,13,0)),pos,color)
-      if(a.element===2||a.element===3)shards(pos,color,min(z.w,3),7)
+      if(a.beat&&!z.box&&!z.hole){
+        const ring=crest(a.element)
+        ring.position.copy(pos);ring.position.y+=.18
+        ring.rotation.x=-PI/2
+        effect(ring,.48,u=>{
+          ring.scale.setScalar(z.w*(reduced()?.92:.5+.53*(1-(1-u)**3)))
+          ring.material.opacity=1-u
+        })
+      }
+      if((a.element===2||a.element===3)&&!z.hole)
+        shards(pos,color,min(z.w,3),min(7,Math.ceil((low?7:16)/a.zones.length)))
       fx.emit(pos,color,min(z.w,6),a.zones.length>2?7:18)
     }
     return true
@@ -273,5 +337,5 @@ export function createCombat(scene,fx){
       else a.update(a.age/a.duration)
     }
   }
-  return {begin,cancel,advance,threatened,tick,lightning,shards}
+  return {plan,awaken,begin,cancel,advance,threatened,tick,lightning,shards}
 }

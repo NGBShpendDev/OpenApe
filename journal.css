@@ -1,0 +1,177 @@
+/* The field journal uses a bookcloth frame, vellum pages and red ink. */
+:is(#system,#saga,#panel,#artBook) {
+ --cloth:#152d2a;--gold:#e5c998;--mint:#b9e1c0;--rust:#a33725;--leaf:#215546;--print:#27382e;
+ --paper:radial-gradient(ellipse at 44% 40%,#fcf1d8b0,transparent 70%),repeating-linear-gradient(107deg,#5b48200a 0 1px,transparent 1px 4px),#e8d8b3;
+ --line:#d2c39650;
+ border:1px solid #d2bb87;border-image:none;outline:4px solid #112622;outline-offset:0;
+ background:repeating-linear-gradient(67deg,#cbf1c904 0 1px,transparent 1px 3px),radial-gradient(ellipse at 40% 5%,#28463c,#112723 75%);
+ box-shadow:0 0 0 5px #aa9162,0 26px 90px #020908ca,inset 0 0 50px #0a1f1a87;
+ color:#f5eedc;scrollbar-width:thin;scrollbar-color:#b19c6f #122623
+}
+:is(#system,#saga,#panel,#artBook)::backdrop {background:#071813a8;backdrop-filter:blur(8px) saturate(.6)}
+:is(#system,#sheet,#saga,#artBook) h2 {color:#fff0cd;text-shadow:none}
+:is(#artBook,#panel,#saga) .bookNav {padding-left:8px;background:#0e211ef5;border-bottom:1px solid #ddcd9c73}
+:is(#artBook,#panel,#saga) .bookNav button {min-width:0;font:600 12px Inter,sans-serif;letter-spacing:.03em;gap:6px;color:#d9dfca}
+:is(#artBook,#panel,#saga) .bookNav button svg {width:18px;height:18px;color:inherit}
+:is(#artBook,#panel,#saga) .bookNav button:is(:hover,[aria-current]) {
+ background:#274b3f;color:#ffedbd;box-shadow:inset 0 -3px #e1b575;text-shadow:none
+}
+:is(#artBook,#panel,#saga) .bookNav button[aria-current] {background:var(--paper);color:var(--print);box-shadow:inset 0 -3px var(--rust)}
+#actions button[data-key="KeyO"] .glyph {color:#9cecc3}
+#system .pauseList button:not(.primary):before {background:#142d26;box-shadow:none}
+#system .pauseList button.primary:before {background:var(--paper);box-shadow:none}
+#system .pauseList button:hover:before {background:#3b5a43}
+#system .pauseList button.primary:hover:before {background:#fff2d1}
+#system .pauseList button:after {border:0}
+:is(#panel,#system) :is(.guideTabs button,.cartography button,.openForge,.mountList button,.cinder button,.homestead,.supplies>div),
+#saga .saga-choice {background:#0e221ea6;border-color:#b7bf9261;color:#eee9d3}
+:is(#panel,#system) :is(.guideTabs button[aria-pressed=true],.guideTabs button:hover,.mountList button:enabled:hover,.openForge:hover,.cinder button:enabled:hover),
+#saga .saga-choice:hover {background:#355845;color:#ffebbd;border-color:var(--gold)}
+#saga .chapters {background:#0d241f}
+#saga .chapters nav button:is([aria-pressed=true],:hover) {color:var(--print);background:var(--paper);box-shadow:inset 4px 0 var(--rust)}
+#saga .chapters section {background-color:#18372d}
+#panel .guidePage,#system .guidePage {border-top:1px solid var(--line);padding-top:12px}
+#panel .supplies>div {border-left:2px solid #cfa26a}
+#panel .cinder {background:linear-gradient(95deg,#162b28,#28483a);border-color:var(--line)}
+
+/* Skill atlas */
+#artBook:not(.disciplines) {width:min(1240px,95vw);height:min(790px,93dvh);overflow-x:hidden;--edge:#e2cf9957}
+#artBook:not(.disciplines) .ab-header {padding:0 20px;background:#1c382f;gap:16px}
+#artBook:not(.disciplines) .ab-header h2 {font-size:clamp(17px,2vw,23px)}
+#artBook:not(.disciplines) .ab-header span {margin-right:auto;letter-spacing:.08em}
+#artBook:not(.disciplines) .ab-header button {margin:0}
+#artBook:not(.disciplines) .ab-header :is([data-styles],[data-roost]) {height:32px;width:auto;padding:0 12px;background:#102923;border:1px solid var(--edge);font:600 12px Inter;color:var(--gold)}
+#artBook:not(.disciplines) .ab-header button:hover {background:#365541}
+#artBook:not(.disciplines) .ab-body {grid-template-columns:clamp(180px,17vw,215px) minmax(0,1fr);grid-template-rows:1fr;min-height:530px}
+#artBook.magic:not(.disciplines) .ab-body {grid-template-columns:clamp(180px,16vw,211px) minmax(0,1fr) clamp(263px,24vw,310px)}
+#artBook:not(.disciplines) .ab-body>nav {display:grid;grid-template-rows:repeat(9,1fr);grid-template-columns:1fr;background:#1027239e;border:0}
+#artBook:not(.disciplines) .ab-body>nav button {font-size:13px;gap:8px;padding-inline:7%;color:#d4dfcb}
+#artBook:not(.disciplines) .ab-body>nav button svg {width:20px}
+#artBook:not(.disciplines) .ab-body>nav button[aria-pressed=true] {background:var(--paper);color:var(--print);box-shadow:inset 4px 0 var(--rust)}
+#artBook:not(.disciplines) .ab-body>nav button[aria-pressed=true] i {background:var(--rust)}
+#artBook:not(.disciplines) .ab-pages {background:var(--paper);color:var(--print);box-shadow:inset 10px 0 20px #88613d25,inset -4px 0 18px #88613d20}
+#artBook:not(.disciplines) .ab-info {background:#fff6d842;color:var(--print);padding:18px 5% 14px;border-bottom:1px solid #6e552747}
+#artBook:not(.disciplines) .ab-info h3 {color:var(--leaf);font-size:24px;letter-spacing:.03em}
+#artBook:not(.disciplines) .ab-info :is(h3 small,small:last-child) {color:#8e311e;font-weight:700}
+#artBook:not(.disciplines) .ab-line {height:5px;background:#cbbb95}
+#artBook:not(.disciplines) .ab-line div {background:var(--leaf);box-shadow:none}
+#artBook .ab-chart {min-width:0;min-height:0;position:relative;display:grid;grid-template-rows:minmax(0,1fr);isolation:isolate;
+ background:linear-gradient(#604a2610 1px,transparent 1px) 50% 50% / 26px 26px,linear-gradient(90deg,#604a2610 1px,transparent 1px) 50% 50% / 26px 26px}
+#artBook .ab-chart:before {content:'';position:absolute;inset:0;z-index:-1;background:url(art/lantern-mire.jpg) center 48% / cover;filter:grayscale(1);opacity:.14;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,#000)}
+#artBook .ab-chart:after {content:'✧';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:190px/1 Georgia;color:#7a5d2e21;text-align:center;border:1px solid #725a302e;width:190px;height:190px;outline:1px dashed #7356233d;outline-offset:7px;border-radius:50%;z-index:-1}
+#artBook:not(.disciplines) .ab-chart .ab-sky {background:none;isolation:auto;overflow:visible;container-type:size;margin:0 11px}
+#artBook:not(.disciplines) .ab-chart .ab-sky:before,#artBook:not(.disciplines) .ab-chart .ab-sky:after {display:none}
+#artBook .ab-chart .ab-sky>svg path {stroke:#746640;stroke-dasharray:3 5;stroke-width:1.6}
+#artBook .ab-chart .ab-sky>svg .gold {stroke:#a14b27;stroke-dasharray:none}
+#artBook .ab-chart .ab-sky>svg .lit {stroke:#1e624a;stroke-width:3;stroke-dasharray:none;filter:none}
+#artBook:not(.disciplines) .ab-chart .ab-sky button {
+ --w:clamp(39px,min(9cqw,17cqh),63px);left:var(--x);top:var(--y);color:#675c43;isolation:isolate
+}
+#artBook:not(.disciplines) .ab-chart .ab-sky button span {
+ border:1px solid currentColor;background:#e8d9b9;border-radius:30% 30% 46% 46%;box-shadow:0 0 0 3px #e8d8b2,0 3px 0 3px #91774d50;
+ outline:1px solid #74553068;outline-offset:-5px
+}
+#artBook:not(.disciplines) .ab-chart .ab-sky button b {top:calc(100% + 9px);width:15cqw;white-space:normal;overflow-wrap:anywhere;line-height:1.16;background:none;color:inherit;font:600 clamp(11px,1.9cqw,14px)/1.18 Inter;text-shadow:0 1px 2px #fff5da;padding:0}
+#artBook:not(.disciplines) .ab-chart .ab-sky button.ready span {color:#fff3cf;background:var(--rust);outline-color:#efc891}
+#artBook:not(.disciplines) .ab-chart .ab-sky button.learned span {color:#fff2c4;background:var(--leaf);outline-color:#ecc88e}
+#artBook:not(.disciplines) .ab-chart .ab-sky button.learned:after {content:'✓';position:absolute;right:-6px;bottom:-2px;width:19px;height:19px;background:#ffedbf;color:#134b39;font:700 13px/19px Inter;border:1px solid #355444;border-radius:50%}
+#artBook:not(.disciplines) .ab-chart .ab-sky button:is([aria-pressed=true],:hover,:focus-visible) {outline:2px solid var(--rust);outline-offset:5px;border-radius:30% 30% 46% 46%;color:#842c1d}
+#artBook:not(.disciplines) .ab-detail {background:#18372f;min-height:104px;padding:14px 5%;color:#fff0cd}
+#artBook:not(.disciplines) .ab-detail p {color:#e0e6d9}
+#artBook:not(.disciplines) .ab-detail button:enabled {background:#f8e0a9;color:#28352d}
+#artBook:not(.disciplines) .grimoire {min-width:0;background:#0e2722ad;overflow:auto}
+
+/* Roost portrait and field notes */
+#panel:has(.roost) {padding:0;width:min(970px,94vw);max-height:94dvh;overflow-x:hidden}
+#panel:has(.roost) .bookNav {margin:0;padding-right:54px}
+#sheet .roost {display:grid;grid-template-columns:44% 1fr;isolation:isolate}
+.roostPlate {position:relative;overflow:hidden;display:flex;align-items:flex-end;background:
+ radial-gradient(ellipse at 60% 42%,var(--hue),var(--shade) 46%,#0c171a 86%)}
+.roostPlate:before {content:'';position:absolute;inset:0;background:url(art/lantern-mire.jpg) 50% 50%/cover;filter:grayscale(1);mix-blend-mode:multiply;opacity:.55}
+.roostPlate .astrolabe {width:87%;aspect-ratio:1;position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);border-radius:50%;border:1px solid #fddc91ad;outline:1px dashed #ffe09a8c;outline-offset:8px;box-shadow:inset 0 0 0 17px #20151021}
+.roostPlate .astrolabe:after {content:'';position:absolute;inset:6%;border:1px solid #fff0b4a8;transform:rotate(45deg)}
+.roostPlate>img {position:absolute;width:112%;height:82%;object-fit:contain;object-position:center;top:4%;right:-4%;filter:drop-shadow(-8px 8px 14px #06151a86);mask-image:linear-gradient(#000 70%,transparent)}
+.roostPlate .plateCaption {position:relative;width:100%;padding:100px 10% 8%;background:linear-gradient(transparent,#071614ec 55%,#091714);color:#f4deb9;font-size:13px}
+#sheet .plateCaption h2 {font:600 clamp(32px,4vw,52px)/1.25 var(--serif);margin:5px 0;text-align:left;color:#fff2cc}
+.plateCaption>span,.plateTitle,.folioLine {font:700 11px/1.4 Inter,sans-serif;text-transform:uppercase;letter-spacing:.16em}
+.plateTitle {display:flex;align-items:center;gap:9px;position:absolute;z-index:1;top:5%;left:9%;text-shadow:0 2px 6px #000;color:#fff2cc}
+.roostPage {padding:26px clamp(20px,3vw,38px);color:var(--print);background:var(--paper);box-shadow:inset 10px 0 26px #7e583733;font-size:13px}
+.folioLine,.roostTrack>div {display:flex;justify-content:space-between;align-items:center}
+.folioLine {padding-bottom:10px;border-bottom:1px solid #67532d54;color:var(--rust)}
+.folioLine span {letter-spacing:.04em}
+.roostTrack {margin-top:14px;font-variant-numeric:tabular-nums}
+.roostTrack b {font:700 18px var(--serif)}
+.roostTrack progress {display:block;width:100%;height:6px;border:none;background:#bfae88;accent-color:var(--leaf);margin-top:6px}
+.roostTrack progress::-webkit-progress-bar {background:#c6b690}
+.roostTrack progress::-webkit-progress-value {background:var(--leaf)}
+.bondPath {display:flex;justify-content:space-between;list-style:none;padding:0;margin:9px 0 17px;font:600 12px Inter;color:#746447}
+.bondPath li:nth-child(2) {text-align:center}
+.bondPath li:last-child {text-align:right}
+.bondPath .reached {color:var(--leaf)}
+.bondPath .reached:before {content:'◆ ';font-size:9px}
+#sheet .roostPage p {font:13px/1.45 Inter;margin:10px 0 14px;color:#465042}
+#sheet .roostPage small {display:block;color:inherit;font:400 11px/1.4 Inter;margin-top:2px;letter-spacing:0}
+#sheet .roostPage button {cursor:pointer;display:flex;align-items:center;gap:11px;text-align:left;font:600 14px/1.25 Inter;padding:10px 12px;background:#fff9df53;color:var(--print);border:1px solid #75603866}
+#sheet .roostPage button:hover:enabled {border-color:var(--rust);background:#fff6dd}
+#sheet .roostPage button:focus-visible {outline:2px solid var(--rust)}
+#sheet .roostPage button:disabled {opacity:.65;cursor:default;background:#93794716}
+#sheet .roostPage .studyDragon {width:100%;margin-bottom:21px;background:var(--leaf);color:#fff0cf;padding:12px 15px}
+#sheet .roostPage .studyDragon:hover {background:#346954}
+.studyDragon svg:last-child {margin-left:auto}
+.roostOrders {display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
+.roostOrders kbd {color:#6d392a;padding:3px 6px;font:600 12px Inter;background:transparent;border:1px solid #91694787}
+#sheet .roostPage .assistMode {margin-top:8px;width:100%;background:none;border-color:transparent;padding-inline:0}
+.assistMode i {width:33px;height:18px;background:#847454;padding:3px;border-radius:16px}
+.assistMode i:before {content:'';display:block;background:#fff3d0;width:12px;height:12px;border-radius:50%}
+.assistMode[aria-pressed=true] i {background:var(--leaf)}
+.assistMode[aria-pressed=true] i:before {margin-left:auto}
+
+@media(max-width:1160px){
+ #artBook.magic:not(.disciplines) .ab-body {grid-template-columns:minmax(0,1fr) 270px;grid-template-rows:50px 1fr;min-height:548px}
+ #artBook.magic:not(.disciplines) .ab-body>nav {grid-column:1/-1;grid-template-columns:repeat(9,1fr);grid-template-rows:1fr}
+ #artBook.magic:not(.disciplines) .ab-body>nav button {justify-content:center;position:relative;padding:0}
+ #artBook.magic:not(.disciplines) .ab-body>nav button :is(span,b) {display:none}
+ #artBook.magic:not(.disciplines) .ab-body>nav button i {position:absolute;right:6px;top:8px}
+}
+@media(max-width:900px){
+ :is(#artBook,#panel,#saga) .bookNav button {flex-direction:column;gap:3px;font-size:11px}
+ #artBook.magic:not(.disciplines) .ab-body {grid-template-columns:100%;grid-template-rows:48px minmax(480px,1fr) auto;height:auto}
+ #artBook:not(.disciplines) .grimoire {grid-template-columns:1fr 1fr;grid-template-rows:auto;padding:18px 0}
+ #artBook:not(.disciplines) .grimoire :is(h3,.gr-rule) {grid-column:1/-1}
+}
+@media(max-width:760px){
+ #artBook:not(.disciplines) .ab-body {grid-template-columns:100%;grid-template-rows:48px 1fr}
+ #artBook:not(.disciplines) .ab-body>nav {grid-template-columns:repeat(9,1fr);grid-template-rows:1fr}
+ #artBook:not(.disciplines) .ab-body>nav button {justify-content:center;position:relative;padding:0}
+ #artBook:not(.disciplines) .ab-body>nav button :is(span,b) {display:none}
+ #artBook:not(.disciplines) .ab-body>nav button i {position:absolute;right:4px;top:6px}
+ #artBook:not(.disciplines) .ab-header {padding:0 10px;gap:6px}
+ #artBook:not(.disciplines) .ab-header span {display:none}
+ #artBook:not(.disciplines) .ab-header h2 {margin-right:auto}
+ #artBook:not(.disciplines) .ab-header :is([data-styles],[data-roost]) {font-size:11px;padding-inline:6px}
+ #sheet .roost {grid-template-columns:1fr}
+ .roostPlate {height:196px}
+ .roostPlate>img {width:56%;height:110%;top:-4%;right:0}
+ .roostPlate .astrolabe {left:77%;width:42%}
+ .roostPlate .plateCaption {padding:36px 6% 16px;line-height:1.3;font-size:12px}
+ .plateTitle {left:6%;top:10%}
+ .roostPage {padding:18px}
+ #panel:has(.roost) .bookNav {padding-right:38px}
+}
+@media(max-width:550px){
+ :is(#artBook,#panel,#saga) .bookNav button {font-size:9px;letter-spacing:0}
+ :is(#artBook,#panel,#saga) .bookNav {padding-left:0}
+ #artBook:not(.disciplines) .ab-body,#artBook.magic:not(.disciplines) .ab-body {height:auto;grid-template-rows:46px auto auto}
+ #artBook:not(.disciplines) .ab-pages {grid-template-rows:auto clamp(420px,52dvh,495px) auto}
+ #artBook:not(.disciplines) .ab-chart .ab-sky button {left:var(--y);top:var(--x);--w:39px}
+ #artBook:not(.disciplines) .ab-chart .ab-sky button b {width:33cqw;top:calc(100% + 6px)}
+ #artBook:not(.disciplines) .ab-chart .ab-sky>svg path {transform:matrix(0,1,1,0,0,0)}
+ #artBook:not(.disciplines) .grimoire {grid-template-columns:1fr}
+ #artBook:not(.disciplines) .ab-info h3 {font-size:17px}
+ #artBook:not(.disciplines) .ab-info small {font-size:11px}
+ #artBook:not(.disciplines) .ab-detail {min-height:82px;padding:10px 4%}
+ #artBook:not(.disciplines) .ab-detail button {padding:10px 6px;white-space:normal;font-size:12px}
+ #artBook:not(.disciplines) .ab-header:has([data-roost]) h2 {font-size:0}
+ #artBook:not(.disciplines) .ab-header:has([data-roost]) h2:after {content:'Skills';font-size:16px}
+ #sheet .roostOrders button {padding:9px 7px;gap:6px;font-size:12px}
+}

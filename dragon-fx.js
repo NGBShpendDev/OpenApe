@@ -34,6 +34,9 @@ export function dragonBreath(scene,forms,element,reduced){
  const ice=element.id==='ice',dark=element.id==='dark'
  const color=new T.Color(element.tint),core=new T.Color(element.core)
  const flash=glow(element.tint,3),charge=glow(element.core,1)
+ flash.material.toneMapped=charge.material.toneMapped=false
+ const corona=glow(element.tint,1.2)
+ corona.material.toneMapped=false
  const flow=new T.Mesh(new T.CylinderGeometry(1,1,1,low?13:25,low?24:56, true)
    .rotateX(PI/2).translate(0,0,.5),new T.ShaderMaterial({
    transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true,toneMapped:false,
@@ -87,7 +90,7 @@ export function dragonBreath(scene,forms,element,reduced){
  const wave=new T.Mesh(new T.RingGeometry(.94,1,56),new T.MeshBasicMaterial({
    side:T.DoubleSide,transparent:true,depthWrite:false,toneMapped:false,color,blending:T.AdditiveBlending
  }))
- root.add(tip,flow,flash,charge,spray,arcs,wave)
+ root.add(tip,flow,flash,charge,corona,spray,arcs,wave)
  root.visible=false
  scene.add(root)
  function draw(origin,end,h){
@@ -95,11 +98,14 @@ export function dragonBreath(scene,forms,element,reduced){
    const hit=smoothstep(h,.536,.93),power=1-smoothstep(h,.57,.89)
    const speed=reduced()?.38:1
    dir.subVectors(end,origin)
-   const length=dir.length()
-   root.visible=true;root.position.copy(origin)
+   const inset=min(.17,dir.length()*.05),length=dir.length()+inset
+   root.visible=true;root.position.copy(origin).addScaledVector(dir.normalize(),-inset)
    root.quaternion.setFromUnitVectors(front,dir.normalize())
    const z=head*length,span=(head-tail)*length
-   charge.scale.setScalar((.4+1.18*sin(PI*min(1,h/.47)))*power)
+   charge.scale.setScalar((.78+.81*sin(PI*min(1,h/.47)))*power)
+   charge.position.z=corona.position.z=inset*.5
+   corona.scale.setScalar((2+.24*sin(h*48))*power)
+   corona.material.opacity=reduced()?.42:.8
    flash.position.z=tip.position.z=z
    flash.scale.setScalar(head*(2.8+5*sin(PI*hit)))
    flash.material.opacity=power*(reduced()?.42:.85)
@@ -123,9 +129,9 @@ export function dragonBreath(scene,forms,element,reduced){
    }
    arcs.instanceMatrix.needsUpdate=true
    for(let i=0;i<count;i++){
-     const a=i*2.4+h*speed*5,u=(i*.618+h*1.8)%1
+     const a=i*2.4+h*speed*5,u=(i*.427+h*(1.7+.24*sin(i)))%1
      const burst=hit>0&&i%3!==0
-     const r=burst?(1-(1-hit)**3)*(.74+i%7*.28):(.08+.51*u)*sin(u*PI)
+     const r=burst?(1-(1-hit)**3)*(.74+i%7*.28):(.06+.69*u)*sin(u*PI)*(.84+.32*cos(i))
      pivot.position.set(cos(a)*r,sin(a)*r,burst?length+sin(i*7)*hit*2:tail*length+span*u)
      pivot.rotation.set(burst?-sin(a)*1.45:0,burst?cos(a)*1.45:0,a)
      const k=(.015+.009*(i%4))*head*(burst?1-hit:power)

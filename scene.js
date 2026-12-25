@@ -49,7 +49,7 @@ export function fit(mesh,h,yaw=0){
   return root
 }
 const v=(...a)=>new T.Vector3(...a)
-export function atmosphere(canvas){
+export function atmosphere(canvas,height){
  const low=new URLSearchParams(location.search).get('low')==='1'
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.085,1100)
  const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
@@ -81,7 +81,7 @@ export function atmosphere(canvas){
  lightHatch(0)
  const dir=v(-.184,.276,-1).normalize(),skyTex=new T.TextureLoader().load('art/sky2.jpg')
  skyTex.colorSpace=T.SRGBColorSpace;skyTex.wrapS=T.RepeatWrapping
- const weather=climate(scene,sun,dir,skyTex,low),render=compositor(renderer,scene,camera,dir,low)
+ const weather=climate(scene,sun,dir,skyTex,low,height),render=compositor(renderer,scene,camera,dir,low)
  const lights=new T.BufferGeometry(),coords=Float32Array.from({length:900},()=>Math.random()-.5)
  lights.setAttribute('position',new T.BufferAttribute(coords,3))
  const dust=new T.Points(lights,new T.ShaderMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,
@@ -92,11 +92,13 @@ export function atmosphere(canvas){
   }`,fragmentShader:`varying float a;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.87,.37,a*(.65*exp(-9.*r)+.95*(1.-smoothstep(.03,.13,r))));}`}))
  dust.frustumCulled=false;scene.add(dust)
  function draw(t,p){
-   weather(p,t,camera);dust.position.copy(p);dust.position.y+=2;dust.material.uniforms.t.value=t
+   dust.visible=scene.userData.rain<.18
+   dust.position.copy(p);dust.position.y+=2;dust.material.uniforms.t.value=t
    rim.position.copy(rimOffset).add(p);sun.target.position.copy(p);sun.position.copy(p).addScaledVector(dir,53)
+   rim.position.y+=2.2*T.MathUtils.smoothstep(scene.userData.flightHeight||0,0,3)
    render()
  }
- return {scene,camera,renderer,draw,lightHatch}
+ return {scene,camera,renderer,draw,lightHatch,weather:(p,t,front,reduced)=>weather(p,t,camera,front,reduced)}
 }
 const tex=document.createElement('canvas');tex.width=tex.height=128
 const ctx=tex.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64)
@@ -138,7 +140,7 @@ export function effects(scene){
  }
  const active=[],circle=new T.RingGeometry(.957,1,80),spark=new T.OctahedronGeometry(1)
  function flash(at,col,size){
-   flare.color.setHex(col);flare.intensity=Math.min(70,size*15);flare.position.copy(at);flare.position.y+=.45
+   flare.color.set(col);flare.intensity=Math.min(70,size*15);flare.position.copy(at);flare.position.y+=.45
  }
  function emit(at,col,size,n=18){
   if(n>=14){

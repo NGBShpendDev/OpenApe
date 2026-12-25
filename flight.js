@@ -2,11 +2,11 @@
 // Glide carries momentum after release, S brakes to hover, diving stores speed.
 const {max,min,abs,exp,sin,cos,hypot,atan2}=Math
 const clamp=(x,a,b)=>min(b,max(a,x))
-const damp=(a,b,k,dt)=>b+(a-b)*exp(-k*dt)
+const damp=(a,b,k,dt)=>k===Infinity?b:b+(a-b)*exp(-k*dt)
 export const ceiling=64
 export function flightState(){
  return {alt:0,vertical:0,speed:0,bank:0,climb:0,dive:0,boost:0,touch:0,air:0,
-   exhausted:false,plunge:null,strikeCd:0,fireCd:0,contact:false,launch:false,impact:false,aimDown:0}
+   overhead:0,attackView:0,roll:0,spray:0,exhausted:false,plunge:null,strikeCd:0,fireCd:0,contact:false,launch:false,impact:false,aimDown:0}
 }
 
 export function plunge(f,p,aim,target){
@@ -20,7 +20,7 @@ export function plunge(f,p,aim,target){
 
 export function steer(f,dt,p,velocity,input){
  const {forward,turn,rise,sprint,stamina,rate}=input
- const air=f.alt>.01||rise>0
+ const air=f.alt>0||rise>0
  const brake=forward<0&&air
  const previous=f.alt
  f.fireCd=max(0,f.fireCd-dt)
@@ -34,11 +34,12 @@ export function steer(f,dt,p,velocity,input){
  let vx,vz,drag
  if(f.plunge){
    const a=f.plunge
-   const remain=max(dt,a.duration-a.age)
+   // A blocked approach must never turn into a teleport in the final frames.
+   const remain=max(.0001,dt,a.duration-a.age,hypot(a.x-p.x,a.z-p.z)/52)
    vx=(a.x-p.x)/remain;vz=(a.z-p.z)/remain
    a.age+=dt
    f.alt=a.height*(1-Math.pow(min(1,a.age/a.duration),1.24))
-   f.vertical=(f.alt-previous)/dt
+   f.vertical=dt>0?(f.alt-previous)/dt:0
    drag=Infinity
  }else if(air){
    const down=rise<0

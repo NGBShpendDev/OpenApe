@@ -1,0 +1,80 @@
+/* Hero level and the most recently trained skill */
+#growth {
+ position:absolute;left:var(--edge);top:calc(var(--edge) + clamp(135px,min(13vw,20vh),224px) + 53px);
+ transform-origin:top left
+}
+#progressCard {
+ display:flex;align-items:center;gap:4px;padding:0 14px 0 0;text-align:left;text-shadow:inherit;
+ background:linear-gradient(90deg,transparent,#12100fe0 16%,#151614ce 85%,transparent);
+ border:0;border-block:1px solid;border-image:linear-gradient(90deg,transparent,#b79255a8,transparent) 1
+}
+#progressCard:hover {filter:brightness(1.22)}
+#level.rankCrest,#promotion .rankCrest {
+ display:grid;place-items:center;position:relative;inset:auto;transform:none;flex:none;
+ background:url(art/hud/ascension.png) center/contain no-repeat;border-radius:0;box-shadow:none;
+ width:94px;aspect-ratio:512/300;filter:drop-shadow(0 2px 4px #000b);
+ color:#ffedbe;font:700 17px var(--serif);border:none
+}
+#level.rankCrest {margin:-4px -5px -4px -12px}
+.progressBody {display:grid;gap:5px;grid-template-columns:1fr auto;align-items:center;padding:9px 0;min-width:175px}
+#trackName {font:600 13px var(--serif);color:#ffe3ac;white-space:nowrap}
+#trackCount {font:600 11px Inter;color:#c9f5f3}
+.xpLine {height:6px;background:#080907;box-shadow:0 0 0 1px #aa8e55a8;padding:1px;grid-column:1/-1}
+.xpLine i {height:100%;background:linear-gradient(90deg,#168a95,#94fff1);display:block;box-shadow:0 0 7px #2cffdf;transition:width .4s}
+#xpFeed {margin-top:7px;display:grid;gap:3px}
+#xpFeed div {font:600 15px var(--serif);padding:6px 13px;background:linear-gradient(90deg,#071012de,transparent);animation:xpfly .35s ease-out both}
+#xpFeed b {font:700 16px Inter;color:#9efff1;margin-right:8px;text-shadow:0 0 8px #52f9fa91,0 2px 3px #000}
+@keyframes xpfly {from{opacity:0;transform:translateY(10px) scale(.94)}}
+#promotion {
+ position:absolute;top:13%;left:50%;transform:translateX(-50%);pointer-events:none;
+ display:flex;align-items:center;gap:6px;padding:0 60px 0 40px;text-align:left;
+ background:radial-gradient(ellipse,#71431380,transparent 74%),linear-gradient(90deg,transparent,#0d0907e6 18%,#161007e6 82%,transparent);
+ border-block:1px solid;border-image:linear-gradient(90deg,transparent,#ffe39c,transparent) 1
+}
+#promotion .rankCrest {width:184px;font-size:31px;margin:-8px 0;animation:crestRise .58s cubic-bezier(.18,.86,.45,1.25)}
+@keyframes crestRise {from{transform:scale(.5) translateY(19px);filter:brightness(2.5)}}
+#promotion>div {display:grid;gap:3px;padding:9px 0;white-space:nowrap;font:600 15px var(--serif)}
+#promotion strong {font:700 32px/1.15 var(--serif);letter-spacing:.12em;text-transform:uppercase;text-shadow:0 0 17px #ffab36ae,0 1px 2px #000;color:#ffe799}
+#promotion small {font:600 12px Inter;color:#aefff0}
+#overlay:has(#target:not([hidden]),#reveal:not(:empty)) #promotion {
+ left:var(--edge);top:calc(var(--edge) + clamp(135px,min(13vw,20vh),224px) + 116px);
+ transform:scale(.77);transform-origin:top left;padding:0 22px 0 0
+}
+#overlay:has(#target:not([hidden]),#reveal:not(:empty)) #promotion .rankCrest {width:126px;font-size:22px}
+#overlay:has(#target:not([hidden]),#reveal:not(:empty)):has(#promotion:not([hidden])) #xpFeed {margin-top:96px}
+
+/* Quick changes stay outside the crosshair and the combat strip. */
+#gearShortcut,#gearNotice {position:absolute;right:var(--edge);bottom:var(--edge);background:linear-gradient(110deg,#1c1b18ec,#090c0de6);border:1px solid #caa26699}
+#gearShortcut {display:flex;align-items:center;gap:6px;padding:5px 10px 5px 5px}
+#gearShortcut img {width:clamp(36px,3vw,56px);background:radial-gradient(#564a38,#131417);border:1px solid #9673436b}
+#gearShortcut kbd {color:var(--gold);margin-left:4px;background:#141210}
+#gearShortcut:hover {border-color:var(--gold);filter:brightness(1.2)}
+#gearNotice {bottom:calc(var(--edge) + 72px);display:grid;text-align:right;gap:4px;padding:8px 14px;animation:xpfly .27s both}
+#gearNotice strong {font:600 18px var(--serif)}
+#gearNotice small {font:600 10px Inter;letter-spacing:.13em;text-transform:uppercase;color:var(--gold)}
+.watching #gearShortcut,.ridingDragon #gearShortcut {display:none}
+@media(max-width:1090px),(max-height:640px) {
+ #growth {transform:scale(.83);top:175px}
+ #promotion {transform:translateX(-50%) scale(.8)}
+ #overlay:has(#target:not([hidden]),#reveal:not(:empty)) #promotion {top:226px;transform:scale(.64)}
+}
+.compact #growth {transform:scale(.8);top:calc(var(--edge) + clamp(108px,min(10.4vw,16vh),180px) + 42px)}
+@media(max-width:830px),(max-height:560px) {
+ #gearShortcut,#trackCount {display:none}
+ .progressBody {min-width:90px}
+ #growth,.compact #growth {transform:scale(.75);top:160px}
+ #promotion {transform:translateX(-50%) scale(.7)}
+ #overlay:has(#target:not([hidden]),#reveal:not(:empty)) #promotion {top:211px;transform:scale(.53)}
+ #xpFeed div:nth-child(n+2) {display:none}
+}
+@media(max-width:620px) {
+ #growth,.compact #growth {top:133px;left:4px;transform:scale(.6)}
+ #compass {top:170px}
+ #target,#target.boss {top:211px}
+ #promotion,#overlay:has(#target:not([hidden]),#reveal:not(:empty)) #promotion {top:auto;bottom:167px;left:50%;transform:translateX(-50%) scale(.59);transform-origin:center bottom}
+ #overlay:has(#promotion:not([hidden])) #xpFeed {display:none}
+}
+
+/* The local clock sits between the region ribbon and the skill tracker. */
+#growth,.compact #growth {margin-top:14px}
+@media(max-width:620px){#growth,.compact #growth{margin-top:21px}}

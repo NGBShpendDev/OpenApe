@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {impactSound} from './foley.js'
 const {min,max,exp,sin,cos,PI,hypot}=Math
 const {clamp,smoothstep}=T.MathUtils
 const V=(...a)=>new T.Vector3(...a)
@@ -68,7 +67,7 @@ function pose(e,s){
  const lean=hit.slam?-.23:.16
  const yaw=e.o.rotation.y
  const x=s.dx*cos(yaw)-s.dz*sin(yaw),z=s.dz*cos(yaw)+s.dx*sin(yaw)
- const hop=s.lift*4*u*(1-u)
+ const hop=s.lift*4*u*(1-u)+s.startHeight*(1-smoothstep(u,0,.52))
  const offset=min(.28,e.h*.09)*force
  pivot.position.set(x*offset,hop-(hit.slam?.034*force*e.h:0),z*offset)
  pivot.rotation.set(z*lean*recoil,twist,-x*lean*recoil,'YXZ')
@@ -124,9 +123,10 @@ export function createReactions(scene,combat,origin,reduced,feedback){
    const rig=rigs.get(e)||rigFor(e)
    rigs.set(e,rig)
    const prev=active.get(e)
-   const lift=braced||e.h>4||h.slam||reduced()?0:max(h.lift*.72,prev?.rig.pivot.position.y||0)
+   const startHeight=max(0,prev?.rig.pivot.position.y||0)
+   const lift=braced||e.h>4||h.slam||reduced()?0:max(0,h.lift*.72-startHeight*.42)
    const duration=lift>.3?.55:.24+.22*weight
-   active.set(e,{rig,age:0,hit:h,strength,dx:x+swing*z,dz:z-swing*x,lift,duration})
+   active.set(e,{rig,age:0,hit:h,strength,startHeight,dx:x+swing*z,dz:z-swing*x,lift,duration})
    e.flash=max(e.flash||0,.085+weight*.105)
    if(len<36){
      const pos=e.pos.clone().add(V(-x,0,-z).multiplyScalar(min(.95,.2*e.h)))
@@ -151,7 +151,7 @@ export function createReactions(scene,combat,origin,reduced,feedback){
    // A whole crowd shares one transient, one camera impulse and one hit stop.
    if(strongest){
      const h=strongest
-     feedback(h.stop);impactSound(h.weight,h.heavy)
+     feedback(h.stop,h.weight,h.heavy)
      if(h.weight>kick*.55){kick=h.weight;side=h.side;age=0}
      strongest=null
    }

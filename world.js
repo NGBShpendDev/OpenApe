@@ -1,10 +1,12 @@
 // Mudtopia. Heights in metres. The same triangulated field drives water,
 // character movement, vegetation roots and the map's dry routes.
+import {crossings} from './crossing.js'
 import * as T from 'three'
 import {vaults} from './depths.js'
 import {weights} from './biomes.js'
 import {invaders,wrecks} from './frontier.js'
-import {faultTexture,crustShader,populateFrontiers} from './art/world/frontiers.js'
+import {terrainMaterial} from './art/world/terrain.js'
+import {faultTexture,populateFrontiers} from './art/world/frontiers.js'
 import {ancientGrove} from './art/world/cypress.js'
 import {finish} from './art/world/detail.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -20,7 +22,7 @@ const glades = [[0,7,14,1.32],[-40,-18,9,1.6],[43,-25,9,1],[0,-74,16,2.5],[-75,6
 const sectors=new Uint8Array(n*n*4)
 const arenas=[[-270,0,22,6.2],[270,0,22,4.1],[0,270,22,2.1],[0,-300,25,7.6]]
 const gates=vaults.map(d=>d.gate)
-const waypoints=[...arenas,...gates.map(([x,z])=>[x,z,7,1.6]),...wrecks.map(([,x,z])=>[x,z,8,1.6])]
+const waypoints=[...crossings.map(d=>[d.x,d.z,14,1.6]),...arenas,...gates.map(([x,z])=>[x,z,7,1.6]),...wrecks.map(([,x,z])=>[x,z,8,1.6])]
 for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) {
   waypoints.push([a*180,b*180,9,1.6],[a*220,b*220,10,2.1])
 }
@@ -190,54 +192,14 @@ function ridgeIndices(x,z,width) {
   return out
 }
 
-function terrain(scene,tex,player) {
+function terrain(scene,tex,player,weather,low) {
   const g=new T.PlaneGeometry(n-1,n-1,n-1,n-1).rotateX(-Math.PI/2)
   const p=g.attributes.position
   for(let k=0;k<field.length;++k) p.setY(k,field[k])
   g.computeVertexNormals()
   g.setAttribute('road',new T.BufferAttribute(paths,1))
   g.setAttribute('region',new T.BufferAttribute(sectors,4,true))
-  const m=new T.MeshStandardMaterial({map:tex.moss,bumpMap:tex.mud,bumpScale:.123,roughness:.91})
-  tex.mud.repeat.set(226,226)
-  m.onBeforeCompile = s => {
-    s.uniforms.soil={value:tex.mud}
-    s.uniforms.fracture={value:tex.fracture}
-    s.uniforms.walker=player
-    s.vertexShader='attribute float road; attribute vec4 region; varying vec4 vTerrain, vRegion; varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      vTerrain = vec4(position,road); vRegion=region; vUp=normal.y;
-    `)
-    s.fragmentShader='uniform sampler2D soil, fracture; uniform vec3 walker; varying vec4 vTerrain,vRegion; varying float vUp;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-      vec2 q=vTerrain.xz;
-      float dust=texture2D(soil,q*.194).g;
-      float blotch=texture2D(soil,q*.034).g;
-      float a=texture2D(map,q*.16).g;
-      float b=texture2D(map,vec2(q.y-q.x,q.y+q.x)*.035).g;
-      float loam=texture2D(soil,q*.42+vec2(.23,.15)).r;
-      float pebble=texture2D(soil,q*.09).g;
-      float stains=smoothstep(.33,.83,blotch*.54+pebble*.16+loam*.30);
-      vec3 moss=vec3(.66,.73,.49)*(a*.64+b*.39)*(.29+blotch);
-      vec3 road=mix(vec3(.088,.074,.064),vec3(.327,.251,.171),stains);
-      road*=clamp(dust*loam*1.96,.09,1.75);
-      float path=smoothstep(.19,.80,vTerrain.w+(dust-.59)*.74+(blotch-.56)*.92);
-      vec3 earth=mix(moss,road,path);
-      float wet=1.-smoothstep(.41,.61,blotch*.63+pebble*.37);
-      earth*=1.-wet*.35;
-      float dry=smoothstep(.025,.45,vTerrain.y+.39*(blotch-.63)+.12*(dust-.66));
-      // Contact occlusion drops away when the wizard leaves the ground.
-      float contact=1.-smoothstep(.06,.74,length(q-walker.xz));
-      contact*=1.-smoothstep(.1,.83,abs(walker.y-vTerrain.y));
-      diffuseColor.rgb=mix(vec3(.078,.067,.043)*dust,earth,dry);
-      ${crustShader}
-      diffuseColor.rgb*=1.-.74*contact;
-    `).replace('#include <emissivemap_fragment>',`
-      #include <emissivemap_fragment>
-      totalEmissiveRadiance+=innerGlow;
-    `).replace('#include <roughnessmap_fragment>',`
-      #include <roughnessmap_fragment>
-      roughnessFactor=mix(.45,.99,dry*(1.-.085*path)*(1.-.21*wet));
-    `)
-  }
+  const m=terrainMaterial(tex,player,weather,low)
   // Share the attribute buffers but split indices for frustum culling.
   const tiles=[]
   const tile=53
@@ -270,7 +232,7 @@ function terrain(scene,tex,player) {
   }
 }
 
-function estuary(scene,tex,clock,player,low) {
+function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
   const tint=new T.DataTexture(sectors,n,n,T.RGBAFormat)
   tint.minFilter=tint.magFilter=T.LinearFilter
   tint.needsUpdate=true
@@ -298,7 +260,8 @@ function estuary(scene,tex,clock,player,low) {
       #include <fog_pars_fragment>
       uniform sampler2D tDiffuse,eddy,depths,noiseMap,regions;
       uniform float tick;
-      uniform vec3 actor;
+      uniform vec3 actor,sunDirection;
+      uniform vec4 conditions;
       varying vec4 coord;
       varying vec3 point;
       void main(){
@@ -330,14 +293,19 @@ function estuary(scene,tex,clock,player,low) {
         pool=mix(pool,vec3(.092,.024,.017)*(.56+a),region.x);
         pool=mix(pool,mix(vec3(.132,.467,.608),vec3(.013,.136,.258),s),region.y);
         pool=mix(pool,mix(vec3(.017,.27,.244),vec3(.047,.016,.15),s),region.z);
-        vec3 light=normalize(vec3(-.184,.276,-1.));
+        float night=conditions.y;
+        float obscured=max(conditions.z*.86,conditions.w);
+        vec3 light=normalize(sunDirection);
+        vec3 illumination=mix(vec3(1.,.71,.42),vec3(.44,.65,.97),night);
+        float shine=mix(1.,.25,night)*(1.-.92*obscured);
+        pool*=mix(vec3(1.),vec3(.24,.37,.58),night)*(1.-.31*obscured);
         float glint=max(0.,dot(reflect(-v,normal),light));
         vec3 water=mix(pool,refl*vec3(.77,.86,.87),.12+.63*f);
         water+=region.z*vec3(.028,.72,.67)*c*(.29+.43*(1.-s));
         water+=region.y*vec3(.028,.09,.14)*(.37+c);
         water+=region.x*vec3(.39,.028,.009)*max(.0,.86-s+c*.34);
-        water+=vec3(1.,.62,.25)*(pow(glint,46.)*.085+pow(glint,725.)*3.2);
-        water+=vec3(.32,.47,.42)*(smoothstep(.73,.99,rings)+.28*(1.-smoothstep(0.,.065,s+c*.11)))*a;
+        water+=illumination*shine*(pow(glint,46.)*.085+pow(glint,725.)*3.2);
+        water+=vec3(.32,.47,.42)*(1.-.53*night)*(smoothstep(.73,.99,rings)+.28*(1.-smoothstep(0.,.065,s+c*.11)))*a;
         gl_FragColor=vec4(water,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -347,7 +315,7 @@ function estuary(scene,tex,clock,player,low) {
   const water=new Reflector(new T.PlaneGeometry(1200,1200),{shader,textureWidth:448,textureHeight:300,multisample:0})
   water.rotation.x=-Math.PI/2
   water.material.fog=true
-  Object.assign(water.material.uniforms,{regions:{value:tint},depths:{value:depths},eddy:{value:tex.eddy},noiseMap:{value:tex.mud},actor:player,tick:clock})
+  Object.assign(water.material.uniforms,{regions:{value:tint},depths:{value:depths},eddy:{value:tex.eddy},noiseMap:{value:tex.mud},actor:player,tick:clock,sunDirection,conditions})
   // Reuse the last projected reflection between samples. The surface keeps
   // animating at full speed. A fast camera turn refreshes the sample early.
   const reflect=water.onBeforeRender, oldRotation=new T.Quaternion()
@@ -361,7 +329,7 @@ function estuary(scene,tex,clock,player,low) {
     water.onBeforeRender=()=>{}
     water.material.fragmentShader=water.material.fragmentShader.replace(
       'texture2D(tDiffuse,clamp(uv,.001,.999)).rgb',
-      'mix(vec3(.068,.096,.104),vec3(.54,.448,.327),smoothstep(.53,1.,-v.z+.23*normal.z+.08*a))'
+      'mix(vec3(.068,.096,.104),mix(vec3(.54,.448,.327),vec3(.051,.103,.188),conditions.y),smoothstep(.53,1.,dot(reflect(-v,normal),sunDirection)+.08*a))*(1.-.48*conditions.z)'
     )
   }
   scene.add(water)
@@ -448,15 +416,19 @@ function breeze(m,clock,player) {
       #include <emissivemap_fragment>
       totalEmissiveRadiance+=diffuseColor.rgb*vec3(.19,.17,.135)*vMapUv.y;
     `)
-    s.uniforms.tick=clock; s.uniforms.actor=player
-    s.vertexShader='uniform float tick; uniform vec3 actor;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.uniforms.tick=clock; s.uniforms.actor=player;s.uniforms.gust=clock.wind
+    s.vertexShader='uniform float tick,gust; uniform vec3 actor;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec2 patchPos=instanceMatrix[3].xz;
       float flow=sin(tick*1.6+.37*patchPos.x+.61*patchPos.y)+.5*sin(tick*2.+patchPos.y);
+      flow+=gust*(1.25+sin(.54*patchPos.x-.32*patchPos.y-3.3*tick)+.45*sin(5.8*tick+patchPos.y));
       vec2 bend=patchPos-actor.xz;
       bend*=1.3*(1.-smoothstep(.1,.95,length(bend)))*(1.-smoothstep(.2,2.,abs(instanceMatrix[3].y-actor.y)));
       vec2 shift=(bend+vec2(.082,.053)*flow)*position.y*position.y;
       transformed.xz+=vec2(dot(normalize(instanceMatrix[0].xz),shift),dot(normalize(instanceMatrix[2].xz),shift));
+      // Fold nearby blades out of the lens during low-angle orbits.
+      float viewGap=length((modelMatrix*instanceMatrix[3]).xyz-cameraPosition);
+      transformed.y*=smoothstep(.48,1.72,viewGap);
     `)
   }
   return m
@@ -763,7 +735,7 @@ function landscape(scene,models,tex,clock,player,low,flower) {
 
 // Folded and eroded ridges. The near range reaches right down to the
 // lake floor. Separate atmospheric perspective leaves the far peaks hazy.
-function mountains(scene,tex,fog) {
+function mountains(scene,tex,fog,sunDirection,conditions) {
   const count=520, steps=11
   for(let layer=0;layer<3;layer++) {
     const g=new T.PlaneGeometry(1,1,count,steps)
@@ -783,7 +755,7 @@ function mountains(scene,tex,fog) {
     }
     g.computeVertexNormals()
     const m=new T.ShaderMaterial({
-      uniforms:{cliff:{value:tex.mud},mist:{value:fog?.color||new T.Color(0x87928e)},layer:{value:layer}},
+      uniforms:{sunDirection,conditions,cliff:{value:tex.mud},mist:{value:fog?.color||new T.Color(0x87928e)},layer:{value:layer}},
       vertexShader:`
         varying vec3 p,n;
         varying vec2 vUv;
@@ -797,21 +769,25 @@ function mountains(scene,tex,fog) {
         uniform sampler2D cliff;
         uniform vec3 mist;
         uniform float layer;
+        uniform vec3 sunDirection;
+        uniform vec4 conditions;
         void main(){
           float grit=texture2D(cliff,vUv*vec2(1.,.47)).r;
           float patches=texture2D(cliff,p.xz*.0038+grit*.018).g;
           vec3 normal=normalize(n)*sign(dot(n,cameraPosition-p));
-          vec3 sun=normalize(vec3(-.184,.276,-1.));
-          float exposure=max(0.,dot(normal,sun));
+          vec3 sun=normalize(sunDirection);
+          float light=(1.-.83*conditions.z)*(1.-.79*conditions.y);
+          float exposure=max(0.,dot(normal,sun))*light;
           float variation=.046+grit*.73+.74*patches;
           vec3 rock=vec3(.048,.064,.071)*variation+vec3(.165,.137,.107)*exposure*variation+.108*max(.0,patches-.54)*grit;
           float haze=smoothstep(60.,560.,length(cameraPosition-p));
           float pool=1.-smoothstep(-6.,36.+layer*42.+patches*14.,p.y);
           vec3 atmosphere=mist*vec3(.79,.89,.95);
+          rock*=mix(vec3(1.),vec3(.27,.37,.52),conditions.y);
           vec3 color=mix(rock,atmosphere,.15+.19*haze+layer*.14);
           color=mix(color,mist,.76*pool);
           float glow=pow(max(0.,dot(normalize(p-cameraPosition),sun)),13.);
-          color+=vec3(.19,.125,.08)*glow*(.21+.45*layer);
+          color+=vec3(.19,.125,.08)*glow*(.21+.45*layer)*light;
           gl_FragColor=vec4(color,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -823,10 +799,10 @@ function mountains(scene,tex,fog) {
 }
 
 export async function createWorld(scene,load) {
-  const clock={value:0},player={value:new T.Vector3()}
+  const clock={value:0,wind:{value:0}},player={value:new T.Vector3()}
   const low=new URLSearchParams(globalThis.location?.search).get('low')==='1'
   const loader=new T.TextureLoader()
-  const maps={moss:'alb_moss.jpg',mud:'det_mud.jpg',eddy:'det_caus.jpg',reed:'reed.webp',fern:'leafB.webp',lily:'lily.webp'}
+  const maps={bedding:'bedding.webp',moss:'alb_moss.jpg',mud:'det_mud.jpg',eddy:'det_caus.jpg',reed:'reed.webp',fern:'leafB.webp',lily:'lily.webp'}
   const tex={fracture:faultTexture()},models={}
   const assets=['e_cattail','e_palmetto','e_boulders','e_bush']
   const [star]=await Promise.all([
@@ -834,7 +810,7 @@ export async function createWorld(scene,load) {
     ...assets.map(async name=>{models[name]=await load('world/'+name)}),
     ...Object.entries(maps).map(async ([name,file])=>{
       const t=tex[name]=await loader.loadAsync('./art/world/'+file)
-      if(name!=='eddy'&&name!=='mud')t.colorSpace=T.SRGBColorSpace
+      if(name!=='eddy'&&name!=='mud'&&name!=='bedding')t.colorSpace=T.SRGBColorSpace
       t.anisotropy=4
       t.wrapS=t.wrapT=T.RepeatWrapping
     })
@@ -842,14 +818,22 @@ export async function createWorld(scene,load) {
   const outdoor=new T.Group()
   outdoor.name='Mudtopia landscape'
   scene.add(outdoor)
-  const refreshGround=terrain(outdoor,tex,player)
-  mountains(outdoor,tex,scene.fog)
-  estuary(outdoor,tex,clock,player,low)
+  // Shared by the trail, reflective surface and far ridges. The climate
+  // controller updates the values just before the scene is rendered.
+  const conditions={value:new T.Vector4(0,0,0,0)}
+  const sunDirection={value:scene.userData.sunDirection||new T.Vector3(-.184,.276,-1).normalize()}
+  const refreshGround=terrain(outdoor,tex,player,conditions,low)
+  mountains(outdoor,tex,scene.fog,sunDirection,conditions)
+  estuary(outdoor,tex,clock,player,low,sunDirection,conditions)
   const {solids,refresh,tree}=landscape(outdoor,models,tex,clock,player,low,star?.children[0].geometry)
   return {solids,tree,update(dt,time,position){
     outdoor.visible=position.x<=800
     if(!outdoor.visible)return
+    const sky=scene.userData
+    conditions.value.set(sky.wetness||0,sky.night||0,sky.cloudCover||0,sky.rain||0)
+    if(sky.sunDirection)sunDirection.value=sky.sunDirection
     clock.value=time
+    clock.wind.value=sky.wind||0
     refreshGround(position)
     player.value.copy(position)
     refresh(position)

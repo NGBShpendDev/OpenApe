@@ -1,0 +1,45 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {progression,skillNames,threshold,talentCount} from '../talents.js'
+import {manaCost} from '../magic.js'
+
+test('Old saves get Dragon credit once, preserving the other skills',()=>{
+ const old={dragon:{hatched:true,bond:64.5},skills:{fishing:{xp:135,learned:[0,3]}}}
+ const tree=progression(old,()=>{})
+ assert.equal(tree.data.dragon.xp,193)
+ assert.deepEqual(tree.data.fishing,{xp:135,learned:[0,3]})
+ tree.award('dragon',20)
+ old.dragon.bond=100
+ assert.equal(progression(structuredClone(old),()=>{}).data.dragon.xp,213)
+})
+test('Every skill has two linked paths after mastery and ten spendable points',()=>{
+ let writes=0
+ const tree=progression({},()=>writes++)
+ assert.equal(skillNames.length*talentCount,90)
+ for(const key of skillNames){
+   assert.equal(tree.learn(key,0),false)
+   tree.award(key,threshold(21))
+   assert.equal(tree.points(key),10)
+   for(const n of [-1,1,4,5,9,10])assert.equal(tree.learn(key,n),false)
+   for(const n of [0,3,4,5,7,9,6,8,1,2]){
+     assert.equal(tree.learn(key,n),true)
+     assert.equal(tree.learn(key,n),false)
+   }
+   assert.equal(tree.points(key),0)
+   assert.equal(tree.speed(key),1.5)
+   assert.equal(tree.strength(key),2.15)
+   assert.deepEqual(tree.progress(key),[0,0])
+ }
+ assert.equal(writes,99)
+ assert.equal(manaCost(tree,1),16.875)
+})
+test('Talents spend their own XP and affect future awards only',()=>{
+ const tree=progression({},()=>{})
+ tree.award('dragon',threshold(7))
+ for(const n of [0,3,4,5,7,9])tree.learn('dragon',n)
+ const before=tree.data.dragon.xp
+ tree.award('dragon',40)
+ assert.equal(tree.data.dragon.xp-before,70)
+ assert.equal(tree.data.taming.xp,0)
+ assert.equal(tree.award('dragon',-4),0)
+})

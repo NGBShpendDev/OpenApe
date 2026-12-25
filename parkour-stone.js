@@ -20,16 +20,19 @@ export async function buildCourse(blocks,load){
   // world-space segment in the orbit viewer and the game camera.
   group.cutaway=(p,camera)=>{
     const x=camera.x-group.position.x-p.x,z=camera.z-group.position.z-p.z
-    const y=camera.y-p.y-1.1,steps=Math.ceil(Math.hypot(x,y,z)/.15)
+    const steps=Math.ceil(Math.hypot(x,camera.y-p.y,z)/.15)
     for(const {block,materials} of modules){
+      // The low training sill can cover the boots without touching the
+      // torso ray. Keep its full silhouette when approached from the front.
+      const targetY=p.y+(block===blocks[0]?.12:1.1)
       let gap=1
       if(Math.hypot(block.x-p.x,block.z-p.z)<block.r+Math.hypot(x,z)+1){
         for(let i=1;i<=steps;i++){
           const t=i/steps
-          gap=Math.min(gap,Math.max(distanceTo(block,p.x+t*x,p.z+t*z),p.y+1.1+t*y-block.top))
+          gap=Math.min(gap,Math.max(distanceTo(block,p.x+t*x,p.z+t*z),targetY+t*(camera.y-targetY)-block.top))
         }
       }
-      const opacity=Math.max(.065,Math.min(1,(gap+.09)/.4))
+      const opacity=block===blocks[0]?Math.max(0,Math.min(1,(gap-.2)/.54)):Math.max(.065,Math.min(1,(gap+.09)/.4))
       for(const m of materials){
         m.opacity=opacity
         if(m.transparent!==(opacity<1)){

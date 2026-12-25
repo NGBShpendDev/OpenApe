@@ -27,11 +27,12 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
   target,blocked,strike,read,spend,restore,launch,notify,persist,resetCast}){
  const charge={},ready={}
  for(const id of schools){charge[id]=0;ready[id]=Array(5).fill(0)}
+ let tide=0
  let action=null,pending=null,now=0,chain=0,until=0,guard=0,answer=0
  const has=i=>book.has(save.style,i)
  function resetChain(){chain=until=guard=answer=0;pending=null}
  function reset(){
-   resetChain();action=null;visual.clear()
+   tide=0;resetChain();action=null;visual.clear()
    for(const id of schools){charge[id]=0;ready[id].fill(0)}
  }
  function equip(id){
@@ -52,7 +53,17 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    // Reward a completed combo or a timed defense. Free, repeatable attacks
    // contribute less than committed moves. Multi-hit moves pay out once.
    const gain=bonus?(id==='warden'?24:28):slot===0?(id==='magic'?16:12):20
-   charge[id]=min(100,before+gain)
+   let extra=0
+   if(bonus&&save.tide){
+     tide=(tide+1)%3
+     if(!tide){
+       if(save.tide==='harbor')restore('hp',20)
+       else extra=35
+       visual.tide(save.tide)
+     }
+     hit(p,tide?'Tidecall · '+tide+'/3':extra?'Storm · +35 charge':'Harbor','#9cffe0',2)
+   }
+   charge[id]=min(100,before+gain+extra)
    if(book.earn(id,bonus?24:15))notify(styles[id].name+' talent available   ·   K')
    if(before<100&&charge[id]===100&&id===save.style)hit(p,'Z · '+styles[id].moves[5].name,'#ffe7aa',2.52)
  }

@@ -8,20 +8,34 @@
 <link rel="stylesheet" href="./armory.css"><link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./regalia.css"><link rel="stylesheet" href="./dragon.css"><link rel="stylesheet" href="./flight.css">
 <link rel="stylesheet" href="./autoplay.css">
+<link rel="stylesheet" href="./ascension.css">
+<link rel="stylesheet" href="./relics.css">
+<link rel="stylesheet" href="./journal.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
 </head><body>
 <canvas id="view"></canvas>
 <div id="overlay" hidden>
  <button id="radar" data-key="KeyM" title="Open atlas · M" aria-label="Open atlas">
   <canvas id="minimap" width="320" height="320"></canvas><span id="north">N</span>
-  <span id="portrait"><img alt="" src="art/ape.webp"><span id="level">1</span></span>
+  <span id="portrait"><img alt="" src="art/ape.webp"></span>
   <span id="region">Lantern Mire</span>
+  <span id="almanac"></span>
  </button>
  <div id="compass"><canvas id="dial" width="900" height="104"></canvas><small id="distance"></small></div>
  <button id="quest" data-key="KeyJ" title="Open quest journal · J"><span class="eyebrow">Crown quest</span><strong></strong><span id="objective"></span></button>
  <div id="target" hidden><span></span><div><i></i></div><small></small></div>
  <nav id="actions" aria-label="Game menus"></nav>
  <button id="provisions" data-key="KeyI" title="Travel pack · I"></button>
+ <button id="gearShortcut" data-key="KeyU" aria-label="Armory · U"></button>
+ <div id="gearNotice" role="status" hidden></div>
+ <div id="growth">
+  <button id="progressCard" title="Skill tree · K">
+   <span class="rankCrest" id="level">1</span>
+   <span class="progressBody"><span id="trackName"></span><span id="trackCount"></span><span class="xpLine"><i></i></span></span>
+  </button>
+  <div id="xpFeed" role="status"></div>
+ </div>
+ <div id="promotion" role="status" hidden></div>
  <div id="battleDock">
   <div class="orb"><div><i id="health"></i><output aria-label="Health"></output></div></div>
   <div id="abilities"><div class="endurance"><i id="stamina"></i><output aria-label="Stamina"></output></div><div id="bar"></div></div>

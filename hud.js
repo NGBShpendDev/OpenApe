@@ -1,3 +1,4 @@
+import {roost} from './roost.js'
 import {elementOf} from './dragon-elements.js'
 import {styles,schools} from './styles.js'
 import {dragonStage} from './dragon-bond.js'
@@ -8,7 +9,7 @@ import {objective,tracking,pageNames,territories} from './frontier.js'
 import {vaults,villageAt,depthIndex,vaultGoal} from './depths.js'
 import {drawAtlas} from './atlas.js'
 import {createMinimap} from './minimap.js'
-import {armory} from './armory.js'
+import {armory,gearHud} from './armory.js'
 import {loadout} from './art/armory/catalog.js'
 const $=id=>document.getElementById(id)
 const tau=Math.PI*2
@@ -18,12 +19,14 @@ const actions=[
  ...spells.map((s,i)=>[s.name,String(i+1),'x_'+s.icon,(s.frame%4*100/3)+'% '+(Math.floor(s.frame/4)*100/3)+'%']),
  ['Eat meal','Q','m_heal','33.33% 33.33%']
 ]
-const supplies=[['logs','Cypress logs','Cut cypresses'],['herbs','Marsh herbs','Pick blue mushrooms'],['fish','Fresh fish','Fish by the skiff'],['meals','Cooked meals','Eat with Q'],['ward','Camp wards','Absorb one hit'],['kills','Enemies slain','Lifetime total']]
-const portrait=key=>key==='kills'?icon('play'):'<img alt="" src="art/hud/'+key+'.png">'
+const supplies=[['logs','Cypress logs','Cut cypresses'],['herbs','Marsh herbs','Pick blue mushrooms'],['fish','Fresh fish','Fish by the skiff'],['meals','Cooked meals','Eat with Q'],['ward','Camp wards','Absorb one hit'],['pearls','River pearls','Trade with Ivo’s lamps'],['kills','Enemies slain','Lifetime total']]
+const portrait=key=>key==='pearls'?icon('skills'):key==='kills'?icon('play'):'<img alt="" src="art/hud/'+key+'.png">'
 export function createHud(save,skills,p,handle,equip,book,enemies=[]){
  const dial=$('dial').getContext('2d')
  const map=createMinimap($('minimap'),p,enemies)
- const stock=supplies.filter(([key])=>key!=='kills'&&key!=='meals')
+ const gear=gearHud(save,equip,skills.equipment)
+ let inspection
+ const stock=supplies.filter(([key])=>key!=='kills'&&key!=='meals'&&key!=='pearls')
  $('provisions').innerHTML=stock.map(([key,name])=>'<span title="'+name+' · I">'+portrait(key)+'<span class="srOnly">'+name+'</span><b></b></span>').join('')
  const amounts=$('provisions').querySelectorAll('b')
  let ceremony,current,pin
@@ -48,7 +51,8 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
    const show=()=>{
      if(i<5&&save.style!=='magic'){
        const m=book.moveFor(save.style,i)
-       tooltip.innerHTML='<strong>'+m.name+'</strong><small>'+(m.power?m.power+' damage · ':'')+m.cost+' '+styles[save.style].resource+' · '+m.cd+'s cooldown</small>'+m.description
+       const damage=Math.round(m.power*(1+skills.equipment.stats.damage/100))
+       tooltip.innerHTML='<strong>'+m.name+'</strong><small>'+(damage?damage+' damage · ':'')+m.cost+' '+styles[save.style].resource+' · '+m.cd+'s cooldown</small>'+m.description
        tooltip.hidden=false
        return
      }
@@ -67,7 +71,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
  function compass(yaw){
   const [title,x,z]=quest()
   const inside=depthIndex(p.x),town=villageAt(p.x,p.z),chapter=inside>=0?7:tracking(save)
-  $('quest').querySelector('.eyebrow').textContent=['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults'][chapter]
+  $('quest').querySelector('.eyebrow').textContent=['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults','Ferry route'][chapter]
   $('quest').querySelector('strong').textContent=chapter===5?(save.story?.ending==='share'?'Keeper of the Dawn':save.story?.ending==='bind'?'Sovereign of the Sun':'King Ape of Mudtopia'):pageNames[chapter]
   $('objective').textContent=title+'  ·  '+Math.round(dist(p,x,z))+' m'
   $('region').textContent=inside>=0?vaults[inside].name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0]
@@ -114,12 +118,18 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
     ailment.textContent=chilled||wet?(chilled?(e.boss||e.seal?'Slowed':'Frozen'):'Soaked')+
       (save.style==='elements'?(chilled?' · Shatter [4]':' · Hail [3]'):'')+'  '+((chilled?e.frozen:e.soaked)-time).toFixed(1)+'s':''
   }
+  if(e?.burn&&!ailment.textContent)ailment.textContent='Burning  '+Math.max(0,e.burn.until-time).toFixed(1)+'s'
   ailment.classList.toggle('ice',chilled)
   const a=$('target');a.hidden=!e;a.classList.toggle('boss',!!(e?.boss||e?.seal))
   if(e){a.firstChild.textContent=(e.locked?'◇  ':'')+e.name+(e.phase>1?'   ·   '+['','I','II','III'][e.phase]:'')
     const warning=a.querySelector('small')
-    warning.textContent=e.wind>0?(e.telegraph||'Incoming strike')+'  ·  '+e.wind.toFixed(1)+'s':''
-    warning.style.setProperty('--wind',100*(1-e.wind/(e.duration||1))+'%')
+    const cast=e.attack,open=e.openUntil>time
+    a.dataset.phases=e.boss?3:e.seal?2:0
+    warning.classList.toggle('exposed',open)
+    const count=cast?.beat?'  '+cast.beat+'/'+cast.total:''
+    warning.textContent=e.wind>0?(e.telegraph||'Incoming strike')+count+(cast?.low?' · Jump':'')+'  ·  '+e.wind.toFixed(1)+'s':
+      open?'Exposed   ·   +25% damage':e.risingUntil>time?'◆  '+(e.phase===3?'Final phase':'Phase II')+'  ◆':''
+    warning.style.setProperty('--wind',100*(open?Math.min(1,(e.openUntil-time)/1.6):1-e.wind/(e.duration||1))+'%')
     a.querySelector('i').style.width=100*e.hp/e.max+'%'}
  }
  function stats(hp,mp,st,cd,combo=0,remaining=0,seconds=[],fighting){
@@ -141,7 +151,6 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
   const available=schools.slice(1).reduce((sum,id)=>sum+book.points(id),0)+Object.keys(save.skills).reduce((sum,key)=>sum+skills.points(key),0)
   const training=$('actions').querySelector('[data-key="KeyK"]')
   if(training.dataset.points!==String(available||''))training.dataset.points=available||''
-  $('level').textContent=1+Object.keys(save.skills).reduce((s,k)=>s+skills.level(k)-1,0)
   $('bar').querySelector('b').textContent=save.meals
   cd.forEach((n,i)=>{
     const btn=$('bar').children[i]
@@ -154,11 +163,29 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
     timers[i].textContent=remaining>.15&&i!==0?remaining.toFixed(1):''
   })
  }
- function open(code){
+ function open(code,dragon){
   const wasOpen=panel.open&&current===code
   if(panel.open)panel.close()
   if(wasOpen)return
   current=code
+  if(code==='KeyO'){
+    roost(sheet,{save,dragon,skills,handle,panel})
+    bookNav(panel,code)
+    panel.showModal()
+    panel.scrollTop=0
+    return
+  }
+  if(code==='KeyU'){
+    armory(sheet,{gear:save.gear,crowned:save.crowned,apply:gear.apply,back:()=>open('KeyI'),
+      equipment:skills.equipment,inspect:inspection,baseHealth:Math.round(100*skills.power('vitality'))-skills.equipment.stats.health,
+      manaRate:save.story.moth?12:9})
+    inspection=null
+    bookNav(panel,'KeyI')
+    panel.showModal()
+    sheet.querySelector('.atelier').focus({preventScroll:true})
+    panel.scrollTop=0
+    return
+  }
   const title={KeyM:'Atlas of Mudtopia',KeyI:'Travel pack',KeyH:'Field guide'}[code]
   sheet.innerHTML='<div class="eyebrow">Mudtopia &nbsp; ✧ &nbsp; '+(save.crowned?'King Ape':'Crown seeker')+'</div><h2 id="panelTitle">'+title+'</h2>'
   if(code==='KeyM'){
@@ -166,7 +193,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
   }else if(code==='KeyI'){
    const stock=supplies.map(([key,name,tip])=>'<div>'+portrait(key)+'<span>'+name+'<small>'+tip+'</small></span><b>'+save[key]+'</b></div>').join('')
    const mounts=beasts.map((b,i)=>{
-     const owned=save.tamed.includes(i),cost=Math.max(1,b.cost-Number(skills.has('taming')))
+     const owned=save.tamed.includes(i),cost=Math.max(1,b.cost-Number(skills.has('taming'))-Number(skills.has('taming',8)))
      const label=owned?(save.selected===i?'Selected · R':'Summon'):Math.min(save[b.food],cost)+' / '+cost+' '+b.food
      return '<button data-beast="'+i+'" '+(owned?'':'disabled')+'><span>'+b.name+'<small>'+b.mode+' · '+['Lantern Mire','Fisher’s Bend','Owlwatch'][i]+'</small></span><b>'+label+'</b></button>'
    }).join('')
@@ -175,26 +202,19 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
    '<div class="homestead">'+icon('home')+'<span>Cypress Rise · '+['Unbuilt','Shack','Lodge','Lookout lodge'][save.house]+'<small>'+['Build a shack','Upgrade to a lodge','Build a lookout','Craft a ward'][save.house]+'</small></span><b>'+save.logs+' / '+cost+' logs</b></div>'
    const {weapon,outfit}=loadout(save.gear)
    sheet.querySelector('h2').insertAdjacentHTML('afterend',`<button class="openForge"><img src="art/armory/icon-${weapon.id}.webp" alt="">
-     <span>Armory<small>${weapon.name} · ${outfit.name}</small></span><b>›</b></button>`)
+     <span>Armory &nbsp; <kbd>U</kbd><small>${weapon.name} · ${outfit.name}</small></span><b>›</b></button>`)
    const d=save.dragon,starter=elementOf(d)
    sheet.querySelector('.openForge').insertAdjacentHTML('afterend',`<section class="cinder">
     <img src="${starter.portrait}" alt="">
     <div><strong>${starter.name}</strong> · ${starter.type} · ${dragonStage(d)}
     <small>Bond ${Math.floor(d.bond)} / 100 · ${d.bond===100?'Space to rise · C to land':'Explore, share meals and win battles'}</small>
+    <small>${starter.ability}${starter.id==='ice'?' · Slows guardians and bosses':''}</small>
     <progress max="100" value="${d.bond}"></progress>
-    <div><button data-dragon="P">Pet · P</button><button data-dragon="N" ${save.meals?'':'disabled'}>Feed · N</button>
+    <div><button data-dragon="O">Roost · O</button><button data-dragon="P">Pet · P</button><button data-dragon="N" ${save.meals?'':'disabled'}>Feed · N</button>
     <button data-dragon="L">${starter.attack} · L</button><button data-dragon="Y" ${d.bond<100?'disabled':''}>Ride · Y</button></div>
     </div></section>`)
    for(const btn of sheet.querySelectorAll('[data-dragon]'))btn.onclick=()=>{panel.close();handle('Key'+btn.dataset.dragon)}
-   sheet.querySelector('.openForge').onclick=()=>{
-     armory(sheet,{gear:save.gear,crowned:save.crowned,apply:equip,back:()=>{
-       current=null
-       open('KeyI')
-       sheet.querySelector('.openForge').focus()
-     }})
-     panel.scrollTop=0
-     sheet.querySelector('[data-back]').focus()
-   }
+   sheet.querySelector('.openForge').onclick=()=>open('KeyU')
    for(const btn of sheet.querySelectorAll('[data-beast]'))btn.onclick=()=>{handle('mount'+btn.dataset.beast);panel.close()}
   }else{
    sheet.innerHTML+=guideContent()
@@ -204,5 +224,5 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
   panel.showModal()
   panel.scrollTop=0
  }
- return {open,toast,stats,reveal,prompt,target,compass}
+ return {open,toast,stats,reveal,prompt,target,compass,cycleGear:gear.cycle,inspectDrop:id=>inspection=id}
 }

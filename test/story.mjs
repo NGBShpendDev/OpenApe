@@ -56,8 +56,11 @@ test('The borrowed sun · legacy save, village choices, two endings and travel',
   },id)
   const slay=id=>page.evaluate(id=>qa.slay(id),id)
   const branch=async data=>{
-    await page.evaluate(data=>localStorage.setItem('openape.mudtopia.1',JSON.stringify(data)),data)
-    await page.reload({waitUntil:'domcontentloaded'});await ready()
+    // Restore on navigation so a late pickup on the old page cannot overwrite the fixture.
+    const restore=await page.evaluateOnNewDocument(data=>localStorage.setItem('openape.mudtopia.1',JSON.stringify(data)),data)
+    await page.reload({waitUntil:'domcontentloaded'})
+    await page.removeScriptToEvaluateOnNewDocument(restore.identifier)
+    await ready()
   }
   await go('guide');await act(0);await act('q2');await shot('journal')
   await act('track')

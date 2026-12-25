@@ -91,7 +91,7 @@
 #artBook.magic .ab-sky .learned span {background:radial-gradient(#397c72,#0b2523);box-shadow:0 0 0 3px var(--ink),0 0 0 4px #93ffde57,0 0 28px #50fbd44d}
 #artBook.magic .ab-sky button[aria-pressed=true] span {outline-offset:6px;box-shadow:0 0 0 4px #342b1f,0 0 24px #eeb75564;color:#ffe3a5}
 #artBook.magic .ab-sky button b {top:calc(100% + 9px);background:#0d1c19de}
-#artBook.magic .ab-sky button[data-knot="5"] {top:84%!important}
+#artBook.disciplines .ab-sky button[data-knot="5"] {top:84%!important}
 #artBook .grimoire {background:linear-gradient(150deg,#20333952,#0004);border-left:1px solid var(--edge);display:grid;grid-template-rows:auto repeat(5,1fr) auto;padding:16px 0}
 #artBook .grimoire h3 {font-size:18px;margin:0 20px 8px;color:var(--gold)}
 #artBook .gr-spell {display:grid;grid-template-columns:44px 1fr;column-gap:12px;row-gap:5px;align-content:center;align-items:center;padding:6px 18px;border-top:1px solid #d3bb8024}

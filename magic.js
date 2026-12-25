@@ -9,7 +9,7 @@ export const spells = [
 export const starfall={radius:4,delay:.58,power:42}
 export const chainWindow=3.3
 export const markDuration=skills=>skills.has('magic',0)?5:3
-export const manaCost=(skills,i)=>spells[i].cost*(skills.has('magic',4)?.75:1)
+export const manaCost=(skills,i)=>spells[i].cost*(skills.has('magic',4)?.75:1)*(skills.has('magic',8)?.9:1)
 export const cooldown=(skills,i)=>spells[i].delay/skills.speed('magic')
 const baseDamage=[...spells.map(s=>s.power),55,starfall.power] // the last two are parry and Starfall
 export const damageFor=(skills,i,multiplier=1)=>Math.round(baseDamage[i]*multiplier*skills.power('magic'))

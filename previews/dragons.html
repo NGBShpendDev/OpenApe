@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../"><title>Dragons of Mudtopia</title><link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#081016;color:#ffedcb;font:14px Inter,system-ui;--aura:#ff8b42;--mist:#572714}
+main{background:radial-gradient(ellipse at 52% 43%,color-mix(in srgb,var(--mist) 64%,#33434a) 0,#0d1920 59%,#04090c);height:100dvh}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header,footer{position:fixed;inset:5% 4% auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;pointer-events:none}
+footer{inset:auto 4% 5%}
+h1{font:normal clamp(34px,4vw,69px) Georgia;margin:4px 0;text-shadow:0 2px 16px #0008}
+small{color:var(--aura);font:600 12px system-ui;letter-spacing:.18em;text-transform:uppercase}
+nav{display:flex;gap:6px;pointer-events:auto}
+button{font:inherit;padding:11px 17px;border-radius:3px;border:1px solid #dac2935c;color:#fff1d0;background:#0a121be0;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--aura)}
+button[aria-pressed=true]{background:#ffe1a9;color:#1b1913}
+#status{color:#c5d3d7}
+@media(max-width:650px){header,footer{inset-inline:5%}button{padding:9px;font-size:13px}#status{display:none}header{display:grid}small{font-size:10px}}
+</style></head>
+<body><main><canvas aria-label="Interactive dragon model"></canvas>
+<header><div><small id="line">Mudtopia</small><h1 id="name">Dragons</h1></div>
+<nav aria-label="Element"><button data-type="fire">Fire</button><button data-type="ice">Ice</button><button data-type="dark">Dark</button></nav></header>
+<footer><nav aria-label="Animation"><button data-mode="pose">Portrait</button><button data-mode="fly">Flight</button><button data-mode="attack">Attack</button><button id="pause">Pause</button></nav><span id="status">Loading the dragons…</span></footer>
+</main><script type="module" src="previews/dragons.js"></script></body></html>
