@@ -24,13 +24,16 @@ function spellPose(u,spell,branch) {
   const check=pulse(u,.158,.232,.246,.36)
   const returnArc=pulse(u,.221,.358,.376,.55)
   const side=ice||drain?-1:1
+  // Spell-specific recoil begins after the socket's guaranteed release hold.
+  const recoil=pulse(u,.16,.205,.222,.345)
+  const kick=storm?.23:fire?.19:ice?.13:drain?-.085:.085
   return {
     wind,strike,follow,drive,check,returnArc,
     // The free hand guides each element while the right wrist holds the socket.
     bank:(fire?-.21:drain?.19:ice?-.24:storm?.16:.09)*follow+.095*side*returnArc,
-    guide:(drain?.24:fire?-.47:ice?-.61:storm?-.86:-.25)*strike-.28*returnArc,
-    recoil:(branch?.34:.19)*follow,
-    spiral:(fire?.44:drain?-.51:ice?.36:storm?-.39:.14)*follow+(drain?.32:ice?-.29:storm?.29:-.14)*returnArc,
+    guide:(drain?.24:fire?-.47:ice?-.61:storm?-.86:-.25)*strike-.28*returnArc+side*kick*check,
+    recoil:(branch?.34:.19)*follow+kick*recoil,
+    spiral:side*kick*(recoil-.65*check)+(fire?.44:drain?-.51:ice?.36:storm?-.39:.14)*follow+(drain?.32:ice?-.29:storm?.29:-.14)*returnArc,
     lift:storm ? strike+.65*follow : 0,
     sweep:ice ? follow : 0,
     pull:drain ? follow : 0,

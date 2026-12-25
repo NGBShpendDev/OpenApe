@@ -241,6 +241,8 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    visual.contact(a,at,radius,victims,reacted)
    if(landed||!m.power||m.ultimate)techniqueSound(id,m.ultimate?'crash':'hit',i)
    if(!landed)return
+   // Record the specific beat that connected, even in a buffered combo.
+   a.contactBeat=beat
    // Per-beat rewards only apply once, even in a crowd.
    if(f==='wheel'&&left)restore('stamina',8)
    if(branch?.stamina)restore('stamina',branch.stamina)

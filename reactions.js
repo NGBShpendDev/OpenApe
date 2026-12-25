@@ -60,40 +60,56 @@ const rotation=new T.Quaternion(),local=new T.Quaternion(),axis=V()
 function pose(e,s){
  const {pivot,joints}=s.rig
  const {hit,age}=s, u=age/s.duration
- const load=smoothstep(age,0,.048)
+ // At contact, hips yield first and the head follows a fraction later.
+ const load=smoothstep(age,0,hit.slam?.057:.038)
  const force=s.strength*load*(1-smoothstep(u,.18,1))
  const recoil=force*(1-1.33*smoothstep(u,.22,.77))
  const twist=hit.side*.19*recoil
  const lean=hit.slam?-.23:.16
  const yaw=e.o.rotation.y
  const x=s.dx*cos(yaw)-s.dz*sin(yaw),z=s.dz*cos(yaw)+s.dx*sin(yaw)
- const hop=s.lift*4*u*(1-u)+s.startHeight*(1-smoothstep(u,0,.52))
+ const hop=s.lift*4*u*(1-u)
+ const carry=s.previous?1-smoothstep(age,0,.082):0
  const offset=min(.28,e.h*.09)*force
  pivot.position.set(x*offset,hop-(hit.slam?.034*force*e.h:0),z*offset)
  pivot.rotation.set(z*lean*recoil,twist,-x*lean*recoil,'YXZ')
+ if(carry){
+   pivot.position.lerp(s.previous.position,carry)
+   pivot.quaternion.slerp(s.previous.rotation,carry)
+ }
  if(!joints.length)return
  // Convert the world-space blow into each joint's parent frame. Imported
  // skins have different bind axes, so a fixed local Euler offset won't work.
  axis.set(s.dz*lean,hit.side*.29,-s.dx*lean)
+ // Carry the outgoing torso deflection in world space through rapid
+ // reversals. Never accumulate offsets on top of the sampled clip.
+ const lag=smoothstep(age,.009,.055)
+ axis.multiplyScalar(recoil*lag)
+ if(carry)axis.lerp(s.previous.bend,carry)
+ s.bend.copy(axis)
  const magnitude=axis.length()
+ if(!magnitude)return
  axis.normalize()
  for(const j of joints){
    const {bone,base,amount}=j
    base.copy(bone.quaternion)
    bone.parent.getWorldQuaternion(local).invert()
-   rotation.setFromAxisAngle(axis,magnitude*amount*recoil)
+   rotation.setFromAxisAngle(axis,magnitude*amount)
    rotation.premultiply(local).multiply(local.invert())
    bone.quaternion.premultiply(rotation)
  }
  s.rig.applied=true
 }
 
-export function createReactions(scene,combat,origin,reduced,feedback){
+export function createReactions(scene,combat,origin,reduced,feedback,chip){
  const active=new Map(),rigs=new WeakMap()
- const geometry=new T.OctahedronGeometry(1),matrix=new T.Object3D(),white=new T.Color(0xfff9d2)
+ const geometry=chip||new T.OctahedronGeometry(1),matrix=new T.Object3D(),white=new T.Color(0xfff9d2)
+ const tint=new T.Color()
  const sparks=new T.InstancedMesh(geometry,new T.MeshBasicMaterial({
-   transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false
+   transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,vertexColors:!!geometry.attributes.color
  }),120)
+ sparks.name='Contact sparks'
+ sparks.instanceMatrix.setUsage(T.DynamicDrawUsage)
  sparks.frustumCulled=false;sparks.visible=false;scene.add(sparks)
  const flashes=[]
  let strongest=null,kick=0,side=0,age=0
@@ -123,16 +139,18 @@ export function createReactions(scene,combat,origin,reduced,feedback){
    const rig=rigs.get(e)||rigFor(e)
    rigs.set(e,rig)
    const prev=active.get(e)
-   const startHeight=max(0,prev?.rig.pivot.position.y||0)
+   const previous=prev?{position:rig.pivot.position.clone(),rotation:rig.pivot.quaternion.clone(),bend:prev.bend}:null
+   const startHeight=max(0,previous?.position.y||0)
    const lift=braced||e.h>4||h.slam||reduced()?0:max(0,h.lift*.72-startHeight*.42)
    const duration=lift>.3?.55:.24+.22*weight
-   active.set(e,{rig,age:0,hit:h,strength,startHeight,dx:x+swing*z,dz:z-swing*x,lift,duration})
+   active.set(e,{rig,age:0,hit:h,strength,previous,bend:V(),dx:x+swing*z,dz:z-swing*x,lift,duration})
    e.flash=max(e.flash||0,.085+weight*.105)
    if(len<36){
      const pos=e.pos.clone().add(V(-x,0,-z).multiplyScalar(min(.95,.2*e.h)))
      pos.y+=e.h*(h.slam?.36:.54)+max(0,rig.pivot.position.y)
-     const count=reduced()?3:Math.round(5+weight*8)
-     flashes.push({pos,age:0,count,weight,color:new T.Color(color),x,z,side:h.side})
+     const calm=reduced()
+     const count=calm?3:Math.round(6+weight*8)
+     flashes.push({pos,age:0,count,weight,color:new T.Color(color),x,z,side:h.side,calm,lift:h.lift,slam:h.slam,seed:t*13+e.pos.x})
      if(flashes.length>14)flashes.shift()
    }
    if(h.form!=='companion'&&(!strongest||weight>strongest.weight)){
@@ -144,6 +162,7 @@ export function createReactions(scene,combat,origin,reduced,feedback){
    for(const [e,s] of active){
      s.age+=dt
      if(s.age>=s.duration){
+       restore(s.rig)
        s.rig.pivot.rotation.set(0,0,0);s.rig.pivot.position.set(0,0,0)
        active.delete(e)
      }else pose(e,s)
@@ -162,16 +181,23 @@ export function createReactions(scene,combat,origin,reduced,feedback){
      const u=f.age/(.19+.13*f.weight)
      if(u>=1){flashes.splice(j,1);continue}
      for(let i=0;i<f.count&&n<sparks.instanceMatrix.count;i++){
-       const a=i*2.4+.45,dx=cos(a)+.42*f.side,dy=sin(a)+.23
-       const distance=(.11+(1-(1-u)**3)*(.34+i%4*.18))*(.68+f.weight*.59)
-       axis.set(dx*f.z-f.x*.3,dy,-dx*f.x-f.z*.3).normalize()
-       matrix.position.copy(f.pos).addScaledVector(axis,distance)
-       matrix.position.y-=u*u*.42
-       matrix.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP,axis)
-       const w=.033*(1-u)
-       matrix.scale.set(w,(.31+f.weight*.19)*(1-u)**2,w)
+       // Strike direction biases the spray. Drag shortens the hot streak
+       // while gravity bends both the path and its tangent.
+       const a=i*2.4+f.seed,dx=cos(a)+.79*f.side
+       const dy=sin(a)+(f.slam?-.51:.2+f.lift*.95)
+       const reach=(.55+.26*(i%4))*(.76+f.weight*.57)*(f.calm?.55:1)
+       const drag=1-(1-u)**2,depth=.31+.24*sin(3*a)
+       axis.set(dx*f.z-f.x*depth,dy,-dx*f.x-f.z*depth).normalize()
+       matrix.position.copy(f.pos).addScaledVector(axis,.09+drag*reach)
+       const drop=f.calm?.12:.47
+       matrix.position.y-=drop*u*u
+       axis.multiplyScalar(reach*(1-u));axis.y-=drop*u
+       matrix.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP,axis.normalize())
+       const w=(.062+.043*f.weight)*(1-u)
+       matrix.scale.set(w,(.36+.27*f.weight)*(1-u)**2*(f.calm?.53:1),w)
        matrix.updateMatrix();sparks.setMatrixAt(n,matrix.matrix)
-       sparks.setColorAt(n++,i%3?f.color:white)
+       tint.copy(f.color).lerp(white,i%3?.48*(1-u):.91).multiplyScalar(1.65*(1-u*u))
+       sparks.setColorAt(n++,tint)
      }
    }
    sparks.visible=!!n;sparks.count=n

@@ -119,3 +119,43 @@ test('Buffered Staff links preserve the outgoing stroke and finish in the new po
    if(i===9)assert.deepEqual(pose,techniquePose(incoming))
  }
 })
+
+test('A reversed strike picks up the current root and joint recoil without a neutral frame',()=>{
+ const scene=new T.Scene(),o=new T.Group(),head=new T.Bone()
+ head.name='Head';o.add(head);o.position.set(2,0,1)
+ const e={o,pos:o.position,h:2,hp:200,boss:1}
+ const hits=createReactions(scene,{},new T.Vector3(),()=>false,()=>{})
+ hits.strike(e,strikeProfile('cross',false,1),0,0xffffff)
+ hits.tick(.074)
+ const pivot=o.getObjectByName('Recoil')
+ const start=pivot.position.clone(),turn=pivot.quaternion.clone(),bend=head.quaternion.clone()
+ assert(start.length()>.01)
+ hits.beforeAnimation()
+ hits.strike(e,strikeProfile('cross',false,-1),.074,0xffffff)
+ hits.tick(0)
+ assert(start.distanceTo(pivot.position)<1e-6)
+ assert(turn.angleTo(pivot.quaternion)<1e-6)
+ assert(bend.angleTo(head.quaternion)<1e-6)
+ hits.beforeAnimation()
+ hits.tick(.093)
+ assert(pivot.rotation.y<0)
+ hits.reset()
+ assert.equal(head.quaternion.angleTo(new T.Quaternion()),0)
+ assert.deepEqual(o.position.toArray(),[2,0,1])
+})
+
+test('Only a confirmed beat checks the weapon and every style settles before its next beat',()=>{
+ for(const id of schools){
+   for(const m of styles[id].moves){
+     if(!m.contact||!m.power)continue
+     const beats=m.beats||[m.contact]
+     for(const [i,time] of beats.entries()){
+       const sample=(age,contactBeat)=>techniquePose({id,m,age,beats,chain:0,contactBeat})
+       assert.deepEqual(sample(time,i),sample(time))
+       assert.notDeepEqual(sample(time+.05,i),sample(time+.05))
+       const next=beats[i+1]??m.duration
+       assert.deepEqual(sample(next,i),sample(next))
+     }
+   }
+ }
+})

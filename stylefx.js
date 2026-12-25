@@ -19,7 +19,7 @@ const colorOf=a=>a.m.variant?variants[a.id][a.m.variant-18]:palette[a.m.form]??t
 // Tapered crescent with a flared leading edge and a softer trailing edge.
 // All attacks reuse the same two geometries, even during a multi-hit spin.
 function crescent(span,steps){
- const g=new T.BufferGeometry(),pos=[],light=[],idx=[]
+ const g=new T.BufferGeometry(),pos=[],light=[],idx=[],uv=[]
  for(let j=0;j<=steps;j++){
    const u=j/steps,angle=(u-.5)*span,w=sin(PI*u)**.72
    // Thin illuminated edge, a translucent wash and a counterstroke.
@@ -29,13 +29,51 @@ function crescent(span,steps){
      const r=1+offset*w
      pos.push(sin(angle)*r,h*w,cos(angle)*r)
      light.push(k,k,k,alpha*w)
+     uv.push(u,(offset+.27)/.299)
    }
    if(j)for(let k=j*7;k<j*7+6;k++)idx.push(k-7,k,k+1,k-7,k+1,k-6)
  }
  g.setIndex(idx)
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.setAttribute('color',new T.Float32BufferAttribute(light,4))
  return g
+}
+
+// Draw the hot edge and trailing filaments together. Sample the mist tile
+// along the stroke to break up the wash without adding another sprite layer.
+function edgeMaterial(tint,atlas){
+ return new T.ShaderMaterial({
+   vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,toneMapped:false,
+   uniforms:{tint:{value:new T.Color(tint)},atlas:{value:atlas},age:{value:0},spin:{value:1},fade:{value:0}},
+   vertexShader:`
+     varying vec4 edge;
+     varying vec2 st;
+     void main(){
+       edge=color;
+       st=uv;
+       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+     }`,
+   fragmentShader:`
+     varying vec4 edge;
+     varying vec2 st;
+     uniform vec3 tint;
+     uniform sampler2D atlas;
+     uniform float spin,age,fade;
+     void main(){
+       float along=spin<0.?1.-st.x:st.x;
+       float flow=along-age*.33;
+       float mist=texture2D(atlas,.045+.41*vec2(fract(flow*2.2),st.y)).r;
+       float strand=pow(.5+.5*cos(st.y*52.+flow*8.+2.4*mist),6.);
+       float front=exp(-85.*pow(abs(along-(.32+.66*age)),2.));
+       float blade=smoothstep(.82,.86,st.y)*(1.-smoothstep(.87,.94,st.y));
+       float detail=.14+.52*mist+.42*strand+.68*blade;
+       vec3 col=tint*edge.r*(.88+mist)+vec3(blade*(.42+front)+strand*.24);
+       float opacity=edge.a*fade*clamp(detail+.45*front,0.,1.);
+       gl_FragColor=vec4(col,opacity);
+       #include <colorspace_fragment>
+     }`
+ })
 }
 
 export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,reduced,impacts){
@@ -65,11 +103,12 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    const key=g.id+'/'+count
    const cached=spare.get(key)?.pop()
    if(cached){
-     cached.material.color.setHex(color)
+     if(cached.material.isShaderMaterial)cached.material.uniforms.tint.value.setHex(color)
+     else cached.material.color.setHex(color)
      cached.material.opacity=0
      return cached
    }
-   const material=new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,
+   const material=g===short||g===wide?edgeMaterial(color,impacts.atlas):new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,
      vertexColors:!!g.attributes.color,side:T.DoubleSide})
    material.forceSinglePass=true
    const o=count?new T.InstancedMesh(g,material,count):new T.Mesh(g,material)
@@ -95,8 +134,11 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    add(o,d,u=>{
      const size=r*(.5+.62*ease(u))
      o.scale.set(size,size*(1-u),size)
-     o.rotation.set(0,yaw+spin*(u-.34)*(full?3:1.6),tilt,'YZX')
-     o.material.opacity=(1-u*u)*(reduced()?.56:.98)
+     const calm=reduced(),uniforms=o.material.uniforms
+     o.rotation.set(0,yaw+spin*(u-.34)*(calm?.45:full?3:1.6),tilt,'YZX')
+     uniforms.spin.value=spin
+     uniforms.age.value=calm?.45:u
+     uniforms.fade.value=(1-u*u)*(calm?.56:.98)
    })
  }
  // All simultaneous hit showers share a fixed buffer, including crowd hits.

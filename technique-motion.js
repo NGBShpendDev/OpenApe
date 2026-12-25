@@ -302,6 +302,41 @@ export function techniquePose(a){
      pose.sink+=(first?.087*catchWeight:.068*gather)
    }
  }
+ // The weapon checks against resistance only on a confirmed beat. The
+ // shoulder absorbs the blow first, then the hips load for the next move.
+ if(a.contactBeat!=null){
+   const beat=a.contactBeat,at=a.beats[beat],age=t-at
+   const span=Math.min(.235,(a.beats[beat+1]??d)-at)
+   if(age<=0||age>=span)return pose
+   const pulse=(peak,stop)=>s(age,0,peak)*(1-s(age,peak,stop))
+   const check=pulse(.038,span*.77),brace=pulse(.083,span)
+   const side=(chain+beat)%2?-1:1
+   const hard=f==='smash'||f==='toll'||f==='dive'||f==='comet'||f==='wheel'&&beat===3
+   if(a.id==='staff'){
+     pose.reach-=(hard?.19:.13)*check
+     pose.roll-=side*.19*check
+     pose.twist-=side*.15*brace
+     pose.pitch-=(hard?.29:.085)*check
+     pose.sink+=(hard?.048:.023)*brace
+   }else if(a.id==='warden'){
+     pose.lean-=.14*check
+     pose.left+=.25*check-.11*brace
+     pose.roll+=.16*brace
+     pose.hipZ-=.046*brace
+   }else if(a.id==='sky'){
+     pose.open+=.24*check
+     pose.bank-=side*.17*brace
+     pose.knee+=.24*check
+     pose.pitch-=(hard?.27:.14)*check
+   }else{
+     const draw=f==='wave'||f==='hail'||m.variant===19&&f==='orrery'
+     pose.right+=.17*check
+     pose.reach-=.16*check
+     pose.left+=(draw?-.29:.24)*brace
+     pose.bank+=(draw?.095:-.095)*brace
+     pose.lean-=.09*check
+   }
+ }
  return pose
 }
 
