@@ -1,6 +1,7 @@
+import {interior,depthIndex} from './depths.js'
+import {windfall} from './windfall.js'
 import {viewDepth,shafts,contacts} from './airlight.js'
 import * as T from 'three'
-import {depthIndex,vaults} from './depths.js'
 import {weights} from './biomes.js'
 import {precipitation} from './weather.js'
 const v=(...a)=>new T.Vector3(...a),color=h=>new T.Color(h)
@@ -83,6 +84,7 @@ void main(){
  #include <colorspace_fragment>
 }`
 export function climate(scene,sun,dir,skyTex,low,height){
+ const leaves=windfall(scene,height,low)
  const hemi=new T.HemisphereLight()
  scene.add(hemi)
  const zone={value:new T.Vector4()},time={value:0},skyState={value:new T.Vector4()}
@@ -136,10 +138,11 @@ export function climate(scene,sun,dir,skyTex,low,height){
    orient(dir,angle+Math.PI*night,Math.max(.135,Math.abs(elevation)))
    skyState.value.set(night,cloud,twilight,flash)
    rainfall(p,t,front,reduced)
+   leaves(p,t,front,reduced)
    const w=weights(p.x,p.z)
    if(scene.userData.dawn)w[3]=0
    const inside=depthIndex(p.x)
-   if(inside>=0){w.fill(0);w[inside]=1}
+   if(inside>=0){w.fill(0);w[inside%4]=1}
    zone.value.fromArray(w);actor.value.copy(p);time.value=t
    weather.visible=w.some(k=>k>.02)
    sky.position.copy(camera.position)
@@ -164,9 +167,9 @@ export function climate(scene,sun,dir,skyTex,low,height){
    hemi.intensity+=flash*1.08
    if(inside>=0){
      dir.set(-.184,.276,-1).normalize()
-     scene.fog.color.setHex(vaults[inside].shade)
+     scene.fog.color.setHex(interior(inside).shade)
      scene.fog.density=.026
-     hemi.intensity=.68
+     hemi.intensity=inside>=4?1.07:.68
      hemi.color.setHex(0x9fb3d3)
      hemi.groundColor.setHex(0x514946)
      sun.intensity=1.18

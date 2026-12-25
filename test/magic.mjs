@@ -38,6 +38,8 @@ test('Spellbook, reactions, empowered Stormcall and delayed Starfall', {
           skills.close()
           dummy.hp=dummy.max=3000
           dummy.cd=100
+          // Isolate spell damage from the boss's separate guard-break multiplier.
+          dummy.braceUntil=t+60
           yaw=-Math.PI/6
           const x=dummy.x-13*Math.sin(yaw),z=dummy.z+13*Math.cos(yaw)
           p.set(x,floor(x,z),z)

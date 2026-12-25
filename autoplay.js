@@ -85,6 +85,10 @@ function* journey(game,show){
    yield 2.5
    game.showHome=false
  }
+ while(save.meals<3){
+   if(!save.fish)yield* use('fishing',9,7)
+   yield* use('cooking',-6,10)
+ }
  show('Above Owlwatch','Befriend the Lantern Owl with three meals',7)
  yield* use('taming',76,55,-Math.PI/3)
  handle('KeyR')

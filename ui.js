@@ -54,6 +54,9 @@ export function dialog(title,html,back,caption='Mudtopia'){
  if(!box.open)box.showModal()
  box.onkeydown=event=>{
    const list=box.querySelector('.pauseList')
+   if(event.code==='F2'&&box.querySelector('#enterPhoto')){
+     event.preventDefault();event.stopPropagation();box.querySelector('#enterPhoto').click();return
+   }
    const shortcut=box.querySelector('[data-route="'+event.code+'"]')
    if(shortcut&&!event.repeat){event.preventDefault();event.stopPropagation();shortcut.click();return}
    if(!list||!['ArrowUp','ArrowDown'].includes(event.code))return
@@ -92,19 +95,19 @@ export function settings(back){
 const topics=[
  ['Exploration',[
  ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Skills / pack / armory','K / I / U'],['Cycle weapon','[ or ]'],['Cycle outfit','Shift + [ or ]'],['Guide / sound','H / V'],['Pause / resume','Esc']
- ],'Use Arrow on the quest panel to toggle directions. Free roam hides guidance and keeps your progress. Click the map to pin a waypoint. Follow the sandbars beyond the villages to eight islands. Read each camp log to unlock travel in J → The Unwritten Coast. Ask Ivo about The Fifth Ferry. Tap E in the gold band during a trade to earn a river pearl.'],
+ ],'Use Arrow on the quest panel to toggle directions. Free roam hides guidance and keeps your progress. Click the map to pin a waypoint. Open J → Trails to find the four witnesses. Each trail leads to a hidden chamber off a shrine aisle. Follow the sandbars beyond the villages to eight islands. Read each camp log to unlock travel in J → The Unwritten Coast. Ask Ivo about The Fifth Ferry. Tap E in the gold band during a trade to earn a river pearl.'],
  ['Combat',[
- ['Style / talents','B / K'],['Style / dragon ultimate','Z / 6'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or tap right-click'],['Aim on foot','Hold right-click or C'],['Toggle HUD','Backquote'],['Parry / dodge','X / F'],['Eat a meal','Q']
- ],'Press B to cycle styles. Train in K → Fighting styles. Hits and counters charge Z separately for each style. Land Z with a trained dragon ultimate for 25 dragon charge. Cast 6 within 5s for Concord (+20% damage). With Arcane, follow Arc Bolt with Fireburst for 50% extra damage, or shatter ice with fire for double damage. Land three hits to empower Stormcall. Parry just before impact.'],
+ ['Style / talents','B / K'],['Style / dragon ultimate','Z / 6'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or tap right-click'],['Aim on foot','Hold right-click or C'],['Toggle HUD','Backquote'],['Parry / dodge','X / F'],['Twin strike','Hit → dragon L → hit'],['Boss rematches','J → Echo trials'],['Eat a meal','Q']
+ ],'Vary attacks and parry to break a boss’s guard for +50% damage. Strike a healing enemy to interrupt Rally. Approach from behind for a +40% ambush. Press B to cycle styles. Train in K → Fighting styles. Hits and counters charge Z separately for each style. Land Z with a trained dragon ultimate for 25 dragon charge. Cast 6 at full charge within 5s for Concord (+20% damage and a follow-up based on your opening style and dragon). Preview all 15 combinations in O → Concord. With Arcane, follow Arc Bolt with Fireburst for 50% extra damage, or shatter ice with fire for double damage. Land three hits to empower Stormcall. Parry just before impact.'],
  ['Camp & mounts',[
- ['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['House plans & yard','Shift H or Home'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Dragon roost','O'],['Pet / feed dragon','P / N'],['Breath / ride','L / Y']
+ ['Pack, bags & bank','I'],['Nearby loot','Shift U'],['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['House plans & yard','Shift H or Home'],['Decorate on your plot','Shift I'],['Sun lift in the keep','E on the disk'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Dragon roost','O'],['Pet / feed dragon','P / N'],['Breath / ride','L / Y']
  ],'Open the roost with O to check bond, set combat behavior and train Dragon talents. Earn XP through care, travel and combat. At 30 bond it assists in combat. At 100 you can fly together. Gather blue mushrooms and feed the Mosshorn two herbs. Fish by the skiff east of camp. Cook at the campfire or save fish for the Tideback. Cut cypresses and bring three logs south to build your first home.'],
  ['Parkour',[
  ['Vault a low obstacle','Sprint straight at it'],['Wall run','Sprint alongside a wall'],['Kick off the wall','Space'],['Catch a ledge','Sprint or jump toward it'],['Hang','Release direction on catch'],['Pull up','Keep moving in or tap Space'],['Drop','C or move away']
  ],'Look south from the Lantern Mire starting point. Sprint straight over the stone marked with a glowing arrow and keep going. The ape will run along the wall, catch the far ledge and pull up.'],
  ['Gear',[
  ['River Guild','I → River Guild'],['Merchant stalls','E by a gold coin'],['Inspect a pickup','U or click its card'],['Browse gear','← / →'],['Switch slot','↑ / ↓'],['Compare appearance','Hold C'],['Equip selection','Enter'],['Cycle weapons','[ or ]'],['Cycle outfits','Shift + [ or ]']
- ],'Hunt for regional sets or trade gold with Maela west of spawn. Village stalls discount local gear by 15%. Equip two or six matching pieces for stats and four for a combat power. Rings must be different. Bosses drop a signature item and a regional piece. Crystals fly to you. Duplicates reinforce gear up to +3.'],
+ ],'Hunt for regional sets or trade Mudmarks with Maela west of spawn. Village stalls discount local gear by 15%. Equip two or six matching pieces for stats and four for a combat power. Rings must be different. Bosses drop a signature item and a regional piece. Crystals fly to you. Duplicates reinforce gear up to +3.'],
  ['Flight',[
  ['Ride at 100 bond / dismount','Y'],['Take off / climb','Space'],['Fly / bank','W / A or D'],['Surge','Shift'],['Brake to hover','S'],['Dive / land','C'],['Elemental shot','L or click'],['Dive strike from 4 m','F'],['Hide / show HUD','G']
  ],'Dive to build speed, then pull up with Space. Release the controls to coast and recover stamina. Face an enemy and watch for the targeting ring. A dive strike lands you in the fight.']
@@ -144,7 +147,7 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
   <h3><span></span></h3><div class="pausedGoal"></div>
   <button data-route="KeyK">${icon('skills')}<span>Fighting style<b>${style.name}</b></span><small id="pausedLevel"></small></button>
   <button data-route="KeyO"><img src="${companion.portrait}" alt=""><span>${companion.type} dragon<b>${companion.name}</b></span><small>Lv. ${level}</small></button>
-  <div class="pauseWealth"><span>Gold &nbsp; ${Number(save.gold)||0}</span><span>River pearls &nbsp; ${Number(save.pearls)||0}</span></div>
+  <div class="pauseWealth"><span>Mudmarks &nbsp; ${Number(save.gold)||0}</span><span>River pearls &nbsp; ${Number(save.pearls)||0}</span></div>
  </aside>`,null,document.getElementById('region').textContent)
  box.querySelector('.pauseParty h3 span').textContent=document.querySelector('#questJournal strong').textContent
  box.querySelector('.pausedGoal').textContent=document.getElementById('objective').textContent
@@ -152,6 +155,11 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
  for(const btn of box.querySelectorAll('[data-route]'))btn.onclick=()=>{
    resume()
    document.querySelector('#actions [data-key="'+btn.dataset.route+'"]').click()
+   if(btn.closest('.pauseParty')&&btn.dataset.route==='KeyK'){
+     const tree=document.getElementById('artBook')
+     if(!tree.classList.contains('disciplines'))tree.querySelector('[data-styles]').click()
+     tree.querySelector('[data-school="'+save.style+'"]')?.click()
+   }
  }
  box.querySelector('#resume').onclick=resume
  if(photo)box.querySelector('#enterPhoto').onclick=()=>{resume();photo()}

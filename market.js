@@ -1,9 +1,10 @@
+import {marks} from './wallet.js'
 import {gearCatalog,supplyPrices} from './equipment.js'
 import {orders,orderByKey,setsFor,formatStats,targetSlot} from './tide.js'
 import {sound} from './foley.js'
 
 export const iconFor=id=>'<img alt="" src="art/armory/icon-'+id+'.webp">'
-const coin=n=>'<span class="crowns">'+n+' gold</span>'
+const coin=n=>'<span class="crowns">'+marks(n)+'</span>'
 export function setPanel(item,gear){
  if(!item.set)return ''
  const set=orderByKey[item.set],count=setsFor(gear).find(s=>s.key===set.key)?.count||0
@@ -13,7 +14,7 @@ export function setPanel(item,gear){
 }
 const goods={logs:'Cypress logs',fish:'Fresh fish',herbs:'Marsh herbs',meals:'Cooked meals'}
 const modes={buy:'Buy',sell:'Sell gear',supplies:'Sell supplies',recover:'Buy back'}
-const types={all:'All gear',weapon:'Weapons',armor:'Armor',jewels:'Jewelry',outfit:'Outfits'}
+const types={all:'All gear',mage:'Mage',weapon:'Weapons',armor:'Armor',jewels:'Jewelry',outfit:'Outfits'}
 const group=it=>['ring','amulet'].includes(it.slot)?'jewels':['weapon','outfit'].includes(it.slot)?it.slot:'armor'
 export function market(root,save,bag,inspect,region=0,id){
  const local=orders[region]||orders[0]
@@ -36,7 +37,7 @@ export function market(root,save,bag,inspect,region=0,id){
  function stock(){
    if(mode==='supplies')return Object.keys(goods)
    if(mode==='recover')return [...new Set(bag.buyback.map(r=>r.id))]
-   return catalog.filter(it=>(filter==='all'||group(it)===filter)&&(mode==='buy'?it.price:owned(it.id)))
+   return catalog.filter(it=>(filter==='all'||group(it)===filter||filter==='mage'&&it.magic)&&(mode==='buy'?it.price:owned(it.id)))
      .sort((a,b)=>(Number(b.set===local.key)-Number(a.set===local.key))||a.level-b.level||a.price-b.price)
      .map(it=>it.id)
  }
@@ -48,8 +49,8 @@ export function market(root,save,bag,inspect,region=0,id){
    find('.stockFilter').innerHTML=mode==='recover'?'Last 8 sales · Original rank restored':mode==='supplies'?'Sell one unit at a time':tabs('type',types,filter)
    rack.innerHTML=list.map(k=>{
      const it=gearCatalog[k]
-     const info=it?it.rarity.name+' · Lv. '+bag.required(k):'In pack · '+(save[k]||0)
-     const price=mode==='sell'?bag.sellBlock(k):mode!=='supplies'&&owned(k)?'Owned':''
+     const info=it?it.rarity.name+' · Lv. '+bag.required(k)+(it.magic?' · Magic '+it.magic:''):'In pack · '+(save[k]||0)
+     const price=mode==='sell'?bag.sellBlock(k):mode!=='supplies'&&owned(k)?'Owned':bag.stored(k)?'In bank':''
      return `<button data-stock="${k}" style="--gem:${it?.rarity.color||'#eccd93'}" aria-pressed="${k===id}">
        ${image(k)}<span>${title(k)}<small>${info}</small></span><b>${price||coin(cost(k))}</b></button>`
    }).join('')||'<div class="vacant">No items here yet.</div>'
@@ -58,7 +59,7 @@ export function market(root,save,bag,inspect,region=0,id){
    const panel=find('.appraise'),item=gearCatalog[id]
    if(!id){panel.innerHTML='<div class="vacant">Select another tab to browse goods.</div>';return}
    const amount=cost(id),sale=mode==='sell'||mode==='supplies'
-   const reason=mode==='supplies'?save[id]>0?'':'None in pack':mode==='sell'?bag.sellBlock(id):owned(id)?'Already owned':amount>bag.gold?'Need '+(amount-bag.gold)+' more gold':''
+   const reason=mode==='supplies'?save[id]>0?'':'None in pack':mode==='sell'?bag.sellBlock(id):owned(id)?'Already owned':bag.stored(id)?'Withdraw from bank':amount>bag.gold?'Need '+(amount-bag.gold)+' more Mudmarks':''
    panel.style.setProperty('--gem',item?.rarity.color||'#e8c489')
    const preview=item?{...save.gear,[targetSlot(save.gear,item)]:id}:null
    const diff={}
@@ -69,13 +70,13 @@ export function market(root,save,bag,inspect,region=0,id){
      }
    }
    panel.innerHTML=`<div class="gemstone">${image(id)}</div>
-     <small>${item?item.rarity.name+' · '+item.kind+' · Level '+bag.required(id):'Trade goods'}</small>
+     <small>${item?item.rarity.name+' · '+item.kind+' · Level '+bag.required(id)+(item.magic?' · Magic '+item.magic:''):'Trade goods'}</small>
      <h3>${title(id)}</h3>
      ${item?'<div class="itemPower">'+(formatStats(bag.itemStats(id,rank(id)))||'Standard issue')+'</div>'+
       (Object.keys(diff).length?'<div class="tradeDelta">On swap &nbsp; '+Object.entries(diff).map(([k,n])=>'<span class="'+(n>0?'plus':'minus')+'">'+formatStats({[k]:n})+'</span>').join(' · ')+'</div>':'')+
       setPanel(item,preview):'<p>In your pack · '+save[id]+'</p>'}
      <div class="shopTools">${item?'<button data-look>Inspect</button>':''}
-     <button data-trade ${reason?'disabled':''}>${reason||(confirm?'Confirm sale':sale?'Sell':'Buy')+' · '+amount+' gold'}</button></div>`
+     <button data-trade ${reason?'disabled':''}>${reason||(confirm?'Confirm sale':sale?'Sell':'Buy')+' · '+marks(amount)}</button></div>`
    if(reset)rack.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
  }
  box.onclick=e=>{
@@ -90,7 +91,7 @@ export function market(root,save,bag,inspect,region=0,id){
      confirm=false
      if(!bag.trade(mode,id,region))return draw('Trade unavailable')
      sound('take')
-     draw((mode==='sell'||mode==='supplies'?'Sold ':'Bought ')+name+' · '+amount+' gold')
+     draw((mode==='sell'||mode==='supplies'?'Sold ':'Bought ')+name+' · '+marks(amount))
      return
    }
    confirm=false

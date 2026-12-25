@@ -1,3 +1,6 @@
+import {chamber} from './pilgrimage.js'
+import {ports,hallGoal} from './ports.js'
+export const interior=i=>i>=4?ports[i-4]:vaults[i]
 // The four vaults sit on isolated patches of level ground outside the exterior
 // circle. Only the active interior is rendered. Coordinates are in metres.
 export const vaults=[
@@ -20,9 +23,14 @@ export const vaults=[
 ]
 export function depthIndex(x){
  const i=Math.round((x-1000)/240)
- return i>=0&&i<4&&Math.abs(x-(1000+240*i))<60?i:-1
+ return i>=0&&i<4+ports.length&&Math.abs(x-(1000+240*i))<60?i:-1
 }
 export function layout(i){
+ if(i>=4){
+   // A port's wing holds the two seal names, not a mainland side chamber.
+   const {cx,cells,shrines}=ports[i-4]
+   return {cx,cells,shrines}
+ }
  const d=vaults[i],cx=1000+240*i
  const cells=[]
  for(let j=0;j<=6;j++)cells.push([0,-j*12])
@@ -32,7 +40,9 @@ export function layout(i){
    for(const j of [4,5,6])cells.push([12*side,-12*j])
  }
  const shrines=d.branches.map((n,k)=>[cx+(k?27:-27),-12*n])
- return {cx,cells,shrines}
+ const wing=chamber(i,{shrines})
+ cells.push([wing.x-cx,wing.z])
+ return {cx,cells,shrines,wing}
 }
 export const dungeonFoes=vaults.flatMap((d,i)=>{
  const {cx,shrines}=layout(i)
@@ -44,6 +54,7 @@ export const dungeonFoes=vaults.flatMap((d,i)=>{
 })
 export function discovery(save,i){return save.depths?.[i]||{}}
 export function vaultGoal(save,i){
+ if(i>=4)return hallGoal(save,i-4)
  const d=vaults[i],{cx,shrines}=layout(i),s=discovery(save,i)
  if(s.taken)return ['Return to '+d.village,cx,3.7]
  for(const j of [0,1])if(!(s.lit&(1<<j))){

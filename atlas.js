@@ -1,4 +1,6 @@
-import {vaults,depthIndex,layout,discovery} from './depths.js'
+import {trails} from './pilgrimage.js'
+import {ports,portState} from './ports.js'
+import {interior,vaults,depthIndex,layout,discovery} from './depths.js'
 import {height,trailValue} from './world.js'
 import {coasts,bearing} from './shoals.js'
 import {radius,weights} from './biomes.js'
@@ -40,7 +42,7 @@ export function terrainPatch(left,top,side,stride=1){
  return map
 }
 
-export function drawAtlas(sheet,p,save,quest,pin,change){
+export function drawAtlas(sheet,p,save,quest,pin,change,sites=[]){
  const inside=depthIndex(p.x)
  if(inside>=0)return underground(sheet,p,save,quest,inside)
  const canvas=document.createElement('canvas'),info=document.createElement('div')
@@ -88,7 +90,10 @@ export function drawAtlas(sheet,p,save,quest,pin,change){
      type(known?'✧':'◇',X(x),Y(z),known?'#ffdb90':'#bbc5c0',32)
      type(lit?'✓':'♜',X(d.spire[0]),Y(d.spire[1]),lit?'#95efc5':'#ffe7c0',29)
      if(close){
-       type(d.name,X(x),Y(z)+34)
+       const village=ports[d.i],[a,b]=village.gate
+       type(village.village,X(x),Y(z)+34)
+       type(portState(save,d.i).taken?'✓':'◈',X(a),Y(b),'#b2ffee',31)
+       type(village.name,X(a),Y(b)+30,'#b2ffee',19)
        type(d.task==='hunt'?'Hunt':d.task==='cipher'?'Dial':'Lens',X(d.trial[0]),Y(d.trial[1]))
      }
    }
@@ -109,6 +114,15 @@ export function drawAtlas(sheet,p,save,quest,pin,change){
       type(state.taken?'✓':'♜',X(a),Y(b),r.css,32)
       if(close)type(d.name,X(a),Y(b)+38,r.css,22)
     }
+   }
+   for(const a of sites){
+     if(a.kind!=='trace')continue
+     const i=a.district,s=discovery(save,i).witness
+     if(!s?.started&&!(s?.seen&1<<a.j)||s?.done&&a.j)continue
+     const tracked=save.chronicle?.focus==='trail:'+i
+     if(!close&&!tracked&&!s.done)continue
+     type(s.done?'⇄':s.marks&1<<a.j?'✓':'✦',X(a.x),Y(a.z),territories[i].css,close?32:22)
+     if(close)type(trails[i].labels[a.j],X(a.x),Y(a.z)-22,territories[i].css,17)
    }
    wrecks.forEach(([name,x,z],i)=>{
      if(save.story?.pages&(1<<i))return
@@ -151,7 +165,7 @@ export function drawAtlas(sheet,p,save,quest,pin,change){
 
 function underground(sheet,p,save,quest,i){
  if(save.story?.roam)quest=['Free roam']
- const d=vaults[i],state=discovery(save,i),{cx,cells,shrines}=layout(i)
+ const d=interior(i),state=i>=4?portState(save,i-4):discovery(save,i),{cx,cells,shrines,wing}=layout(i)
  const canvas=document.createElement('canvas'),info=document.createElement('div')
  sheet.querySelector('h2').textContent=d.name
  canvas.width=canvas.height=1024
@@ -161,7 +175,7 @@ function underground(sheet,p,save,quest,i){
  info.textContent='◆  '+quest[0]+'    ·    '+(state.taken?d.relic+' recovered':'Reward · '+d.gift)
  sheet.append(canvas,info)
  const g=canvas.getContext('2d'),X=x=>512+(x-cx)*10,Y=z=>872+z*10
- const accent=territories[i].css
+ const accent=i>=4?'#'+d.hue.toString(16).padStart(6,'0'):territories[i].css
  g.fillStyle='#04131ab3';g.fillRect(0,0,1024,1024)
  for(const n of [8,0]){
    g.fillStyle=n?'#8f784f':'#1a3637'
@@ -183,6 +197,13 @@ function underground(sheet,p,save,quest,i){
  for(const [n,[x,z]] of shrines.entries()){
    label(d.wing[n],X(x),Y(z)-85,accent)
    label(state.lit&(1<<n)?'✓':'✧',X(x),Y(z)+11,accent,38)
+ }
+ if(wing){
+   const u=X(wing.x),s=state.witness
+   g.fillStyle=s?.open?'#81e5ba':'#cf735a'
+   g.fillRect(u-59,Y(wing.door)-4,118,8)
+   label(s?.solved?'⇄':s?.open?'✦':'◇',u,Y(wing.z)+9,accent,35)
+   label(trails[i].hall,u,Y(wing.z)+92,accent,22)
  }
  label('Exit',512,975)
  if(!save.story?.roam)label('◆',X(quest[1]),Y(quest[2])+12,'#f3c359',34)

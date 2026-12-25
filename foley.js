@@ -7,6 +7,7 @@ function wake(){
  if(!window.AudioContext)return
  if(ac){if(ac.state==='suspended')ac.resume();return}
  ac=new AudioContext()
+ prepareCry()
  master=ac.createGain();master.gain.value=enabled?.31:0;master.connect(ac.destination)
  noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate)
  const data=noise.getChannelData(0)
@@ -52,6 +53,13 @@ const contacts=[
  ()=>{voice(4900,155,.24,.6,true);voice(112,26,.8,.43);voice(470,61,1.06,.55,true,.054)}
 ]
 export function sound(event,spell){
+ if(event==='ferry'){
+   for(const delay of [0,.22,.61]){
+     const decay=delay>.5?1.9:.19
+     voice(1540,870,.07,.24,true,delay)
+     for(const [hz,level] of [[416,.17],[911,.086],[1682,.042]])voice(hz,hz*.997,decay,level,false,delay)
+   }
+ }
  if(event==='relic'){
    voice(2800,8600,.44,.18,true)
    voice(760,764,.82,.09)
@@ -69,6 +77,11 @@ export function sound(event,spell){
    else{voice(152,32,.38,.35);voice(2000,95,.38,.46,true)}
  }
  if(event==='gate'){
+   if(slab&&enabled&&ac?.state==='running'){
+     const source=ac.createBufferSource(),amp=ac.createGain()
+     source.buffer=slab;source.playbackRate.value=.86;source.connect(amp);amp.gain.value=1.28
+     amp.connect(master);source.start()
+   }
    voice(132,34,2.5,.72,true);voice(74,29,2.4,.12)
    for(let j=0;j<7;j++)voice(780,131,.29,.12,true,j*.26)
  }
@@ -161,4 +174,38 @@ export function weatherSound(front){
    voice(98,31,2.7,.84,true,.32)
  }
  lastFlash=flash>.43
+}
+
+// Decode only after the first gesture. Keep the creature on the user's
+// existing master bus so mute, volume and hidden-tab behaviour stay intact.
+let cry,lastCry=-20,slab,loadingGate
+export function prepareGate(){
+ if(!ac||slab||loadingGate||!enabled)return
+ loadingGate=import('./art/pilgrimage/slab.js').then(({default:data})=>
+   ac.decodeAudioData(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer)
+ ).then(buffer=>slab=buffer).catch(()=>{loadingGate=null})
+}
+function prepareCry(){
+ import('./art/fieldcraft/warcry.js').then(({default:data})=>{
+   const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0))
+   return ac.decodeAudioData(bytes.buffer)
+ }).then(buffer=>cry=buffer).catch(()=>{})
+}
+export function fieldSound(kind,pan=0,pitch=1){
+ if(!ac||!enabled||ac.state!=='running')return
+ if(kind==='roar'){
+  if(ac.currentTime-lastCry<4)return
+  lastCry=ac.currentTime
+  if(!cry){voice(175,41,.83,.5,true);return}
+  const source=ac.createBufferSource(),gain=ac.createGain(),pos=ac.createStereoPanner()
+  source.buffer=cry;source.playbackRate.value=pitch
+  gain.gain.value=.81;pos.pan.value=Math.max(-1,Math.min(1,pan))
+  source.connect(gain).connect(pos).connect(master);source.start()
+ }else if(kind==='fracture'){
+  voice(4900,320,.36,.34,true);voice(241,44,.31,.28);voice(870,170,.27,.16,true,.085)
+ }else if(kind==='link'){
+  voice(190,1600,.31,.16,true);voice(1600,520,.3,.085,false,.11)
+ }else if(kind==='alarm'){
+  voice(620,1010,.18,.054);voice(860,410,.17,.046,false,.1)
+ }
 }

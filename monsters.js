@@ -1,3 +1,4 @@
+import {actor} from './court-cast.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {fit} from './scene.js'
@@ -165,6 +166,7 @@ function humanoid(model){
 }
 
 export async function createMonster(id,h,load){
+  if(id==='eclipse')return actor(await load('razz'),h,id)
   const [source,theme,boss=false]=roster[id]
   const animal=source==='pyreloup'
   const model=await load(animal||source==='serpent'?source:'monsters/'+source)

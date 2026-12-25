@@ -15,83 +15,6 @@
 #artBook button {appearance:none;background:none;box-shadow:none;border:0;border-radius:0;color:inherit;cursor:pointer;font:inherit;letter-spacing:inherit;padding:0;display:flex;align-items:center;justify-content:center;transition:color .16s,background .16s}
 #artBook button:focus-visible {outline:1px solid var(--mint);outline-offset:-2px}
 #artBook button svg {width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linejoin:round;stroke-linecap:round;flex:none}
-#artBook .ab-header {height:70px;display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--edge);padding:0 26px}
-#artBook .ab-header span {color:var(--gold);text-transform:uppercase;font-size:11px;letter-spacing:.14em}
-#artBook .ab-header button {color:var(--gold);width:38px;height:38px;margin-left:auto}
-#artBook .ab-header button:hover {color:white}
-#artBook .ab-body {height:calc(100% - 70px);min-height:505px;display:grid;grid-template-columns:clamp(225px,27%,265px) 1fr}
-#artBook :where(.ab-body) nav {display:grid;grid-template-rows:repeat(8,1fr);border-right:1px solid var(--edge);background:#010b0726}
-#artBook :where(.ab-body) nav button {border-bottom:1px solid #b59a6c2e;padding:0 8%;gap:12px;color:var(--faded);justify-content:start}
-#artBook :where(.ab-body) nav button:last-child {border-bottom:0}
-#artBook :where(.ab-body) nav button:hover {background:#ffc3770b;color:white}
-#artBook :where(.ab-body) nav button[aria-pressed=true] {background:linear-gradient(90deg,#deb57533,#deb57508);box-shadow:inset 3px 0 var(--gold);color:var(--gold)}
-#artBook :where(.ab-body) nav b {margin-left:auto;font:600 18px var(--display)}
-#artBook :where(.ab-body) nav i {width:6px;height:6px;background:var(--mint);transform:rotate(45deg);box-shadow:0 0 9px var(--mint)}
-#artBook .ab-pages {display:grid;grid-template-rows:auto 1fr auto;min-width:0}
-#artBook .ab-info {display:grid;grid-template-columns:1fr auto;padding:20px 6% 0;align-items:center;color:var(--faded);font-size:12px;font-variant-numeric:tabular-nums}
-#artBook h3 {color:#fff1d9;font-size:22px}
-#artBook .ab-info small {font:12px Inter,sans-serif;letter-spacing:.01em}
-#artBook h3 small {color:var(--gold)}
-#artBook .ab-info :is(span,small:last-child) {text-align:right}
-#artBook .ab-info>small:last-child {color:var(--mint)}
-#artBook .ab-line {grid-column:1/-1;background:#d9f2e328;height:3px;margin:10px 0 8px}
-#artBook .ab-line div {background:var(--mint);height:100%;box-shadow:0 0 10px #98e7d566}
-#artBook .ab-sky {position:relative;isolation:isolate;container-type:size;overflow:hidden;background:radial-gradient(ellipse at center,#19524b66,transparent 65%)}
-#artBook .ab-sky::before,#artBook .ab-sky::after {content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:66cqh;aspect-ratio:1;border-radius:50%;border:1px solid #e5c38617;box-shadow:0 0 0 10px #e5c38607,inset 0 0 0 3px #e5c38608}
-#artBook .ab-sky::after {width:51cqh;border:1px dashed #e5c38633;box-shadow:inset 0 0 0 14px #e5c38605}
-#artBook .ab-sky>svg {position:absolute;width:100%;height:100%;inset:0}
-#artBook .ab-sky>svg path {vector-effect:non-scaling-stroke;stroke:#71664c;stroke-width:1.4;fill:none}
-#artBook .ab-sky>svg .lit {stroke:var(--mint);filter:drop-shadow(0 0 3px #42fdcb99)}
-#artBook .ab-sky>svg .gold {stroke:var(--gold)}
-#artBook .ab-sky button {--w:clamp(31px,10cqh,48px);position:absolute;width:var(--w);height:var(--w);transform:translate(-50%,-50%);border-radius:50%;color:#abb7b1;z-index:1}
-#artBook .ab-sky button span {width:100%;height:100%;border:1px solid currentColor;border-radius:50%;display:grid;place-items:center;background:#0a1716;box-shadow:0 0 0 3px var(--ink)}
-#artBook .ab-sky button svg {width:57%;height:57%}
-#artBook .ab-sky .ready {color:var(--gold)}
-#artBook .ab-sky .learned {color:var(--mint)}
-#artBook .ab-sky .learned span {background:radial-gradient(#286555,#0b2a27);box-shadow:0 0 22px #64ffdc44}
-#artBook .ab-sky button[aria-pressed=true] span {outline:1px solid var(--gold);outline-offset:4px}
-#artBook .ab-sky button b {position:absolute;top:calc(100% + 4px);font:600 clamp(11px,3cqh,14px) var(--display);background:#0d1c19;padding:0 5px;white-space:nowrap;border-radius:2px}
-#artBook .ab-sky button:hover b,#artBook .ab-sky button[aria-pressed=true] b {color:#fff3d8}
-#artBook .ab-detail {padding:14px 6%;min-height:87px;display:flex;align-items:center;gap:15px;border-top:1px solid var(--edge);background:#02080626}
-#artBook .ab-detail strong {font-size:17px;color:var(--gold)}
-#artBook .ab-detail p {font-size:13px;color:#d2dad7;margin-top:4px}
-#artBook .ab-detail button {background:var(--gold);color:#1b1811;font-weight:600;margin-left:auto;padding:11px 18px;min-width:135px;max-width:48%;flex-shrink:0;font-size:13px}
-#artBook .ab-detail button:hover {background:#ffe2aa}
-#artBook .ab-detail button:disabled {background:transparent;color:var(--faded);border:1px solid var(--edge);cursor:default}
-@media (max-width:730px) {
-  #artBook .ab-header {height:50px;padding:0 12px;gap:12px}
-  #artBook :is(h2,h3) {font-size:18px}
-  #artBook .ab-header span {font-size:10px;letter-spacing:.04em}
-  #artBook .ab-body {height:calc(100% - 50px);min-height:554px;grid-template-columns:1fr;grid-template-rows:50px 1fr}
-  #artBook :where(.ab-body) nav {grid-template-columns:repeat(8,1fr);grid-template-rows:1fr;border:0;border-bottom:1px solid var(--edge)}
-  #artBook :where(.ab-body) nav button {position:relative;justify-content:center;padding:0;border:0}
-  #artBook :where(.ab-body) nav button span,#artBook :where(.ab-body) nav b {display:none}
-  #artBook :where(.ab-body) nav i {position:absolute;top:4px;right:4px}
-  #artBook :where(.ab-body) nav button[aria-pressed=true] {box-shadow:inset 0 -2px var(--gold)}
-  #artBook .ab-info {padding:14px 4% 0}
-  #artBook .ab-info small {font-size:11px}
-  #artBook .ab-sky button b {font-size:11px}
-  #artBook .ab-detail {padding:12px 4%;gap:6px;min-height:102px}
-  #artBook .ab-detail p {font-size:12px}
-  #artBook .ab-detail button {min-width:100px;padding:9px;max-width:41%;font-size:12px}
-}
-
-#artBook.magic {width:min(1170px,94vw)}
-#artBook.magic .ab-body {grid-template-columns:clamp(192px,19%,224px) 1fr clamp(294px,29%,348px);min-height:568px}
-#artBook.magic .ab-detail {min-height:122px;padding-inline:5%}
-#artBook.magic .ab-sky {
-  background:radial-gradient(ellipse,#63cece19,transparent 62%),
-    radial-gradient(ellipse at 22% 47%,#86412626,transparent 45%),
-    radial-gradient(ellipse at 78% 47%,#46338d3b,transparent 48%)
-}
-#artBook.magic .ab-sky:before {width:74cqh;background:repeating-conic-gradient(from 0deg,#f5d89851 0deg .55deg,transparent .65deg 5deg);mask:radial-gradient(transparent 66%,black 66.5%)}
-#artBook.magic .ab-sky:after {width:58cqh;background:center / 400% 400% url(art/x_slash.jpg);background-position:33.33% 66.67%;mix-blend-mode:screen;opacity:.17;pointer-events:none}
-#artBook.magic .ab-sky button {--w:clamp(36px,12cqh,55px)}
-#artBook.magic .ab-sky button span {background:radial-gradient(#263739,#091715 72%);box-shadow:0 0 0 3px var(--ink),0 0 0 4px #d2b67846}
-#artBook.magic .ab-sky .learned span {background:radial-gradient(#397c72,#0b2523);box-shadow:0 0 0 3px var(--ink),0 0 0 4px #93ffde57,0 0 28px #50fbd44d}
-#artBook.magic .ab-sky button[aria-pressed=true] span {outline-offset:6px;box-shadow:0 0 0 4px #342b1f,0 0 24px #eeb75564;color:#ffe3a5}
-#artBook.magic .ab-sky button b {top:calc(100% + 9px);background:#0d1c19de}
-#artBook.disciplines .ab-sky button[data-knot="5"] {top:84%!important}
 #artBook .grimoire {background:linear-gradient(150deg,#20333952,#0004);border-left:1px solid var(--edge);display:grid;grid-template-rows:auto repeat(5,1fr) auto;padding:16px 0}
 #artBook .grimoire h3 {font-size:18px;margin:0 20px 8px;color:var(--gold)}
 #artBook .gr-spell {display:grid;grid-template-columns:44px 1fr;column-gap:12px;row-gap:5px;align-content:center;align-items:center;padding:6px 18px;border-top:1px solid #d3bb8024}
@@ -105,27 +28,16 @@
 #artBook .gr-spell p,#artBook .gr-rule {grid-column:1/-1;color:#c5d3cf;font:12px/1.4 Inter}
 #artBook .gr-rule {padding:10px 18px 0;border-top:1px solid var(--edge);color:var(--gold)}
 @media(max-height:790px){
-  #artBook.magic .ab-body {min-height:548px}
   #artBook .gr-rule {padding-top:5px;font-size:11px}
   #artBook .grimoire {padding:8px 0}
   #artBook .gr-spell {padding-block:3px;row-gap:2px}
   #artBook .gr-spell p {font-size:11px}
 }
-@media(max-width:1020px){
-  #artBook.magic .ab-body {grid-template-columns:1fr min(39%,336px);grid-template-rows:50px 1fr;min-height:645px}
-  #artBook.magic :where(.ab-body) nav {grid-column:1/-1;grid-template-columns:repeat(8,1fr);grid-template-rows:1fr;border:0;border-bottom:1px solid var(--edge)}
-  #artBook.magic :where(.ab-body) nav button {position:relative;justify-content:center;padding:0;border:0}
-  #artBook.magic :where(.ab-body) nav button span,#artBook.magic :where(.ab-body) nav b {display:none}
-  #artBook.magic :where(.ab-body) nav i {position:absolute;top:4px;right:4px}
-  #artBook.magic :where(.ab-body) nav button[aria-pressed=true] {box-shadow:inset 0 -2px var(--gold)}
-}
 @media(max-width:730px){
-  #artBook.magic .ab-body {grid-template-columns:1fr;grid-template-rows:50px minmax(520px,1fr) auto;height:auto}
   #artBook .grimoire {border-top:1px solid var(--edge);border-left:none}
   #artBook .gr-spell {padding-block:10px}
 }
 
 /* Leave room for the shared menu bar on short screens. */
 #artBook[open] {display:flex;flex-direction:column}
-#artBook>.bookNav,#artBook .ab-header {flex-shrink:0}
-#artBook .ab-body {flex:1}
+#artBook>.bookNav {flex-shrink:0}

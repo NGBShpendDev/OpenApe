@@ -6,7 +6,8 @@ const damp=(a,b,k,dt)=>k===Infinity?b:b+(a-b)*exp(-k*dt)
 export const ceiling=64
 export function flightState(){
  return {alt:0,vertical:0,speed:0,bank:0,climb:0,dive:0,boost:0,touch:0,air:0,
-   overhead:0,attackView:0,roll:0,spray:0,exhausted:false,plunge:null,strikeCd:0,fireCd:0,contact:false,launch:false,impact:false,aimDown:0}
+   overhead:0,attackView:0,roll:0,spray:0,exhausted:false,plunge:null,strikeCd:0,fireCd:0,contact:false,launch:false,impact:false,aimDown:0,
+   launchAge:1,landAge:1,flare:0,landingForce:0}
 }
 
 export function plunge(f,p,aim,target){
@@ -71,7 +72,12 @@ export function steer(f,dt,p,velocity,input){
  f.impact=f.contact&&!!f.plunge
  f.launch=previous===0&&f.alt>0
  f.touch=f.contact?min(1,abs(f.vertical)*.09):f.touch*exp(-dt*7)
+ f.launchAge=f.launch?0:min(1,f.launchAge+dt)
+ f.landAge=f.contact?0:min(1,f.landAge+dt)
+ const approach=clamp((6-f.alt)/5,0,1)*clamp(-f.vertical/10,0,1)
+ f.flare=damp(f.flare,f.plunge?approach*.29:approach,approach>f.flare?13:6,dt)
  if(f.contact){
+   f.landingForce=f.impact?1:min(1,.18+f.touch*.74)
    f.vertical=0;f.plunge=null
    if(f.impact){velocity.x*=.17;velocity.z*=.17}
  }

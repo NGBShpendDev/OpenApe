@@ -24,7 +24,7 @@ test('Five fighting styles, fifteen ultimate animations and transient cleanup',{
      const targetDummy=enemies.find(e=>e.seal===1)
      const strikeParts=new Set()
      shapes.traverse(o=>{if(o.isMesh)strikeParts.add(o.geometry)})
-     const batches=()=>scene.children.filter(o=>strikeParts.has(o.geometry))
+     const batches=()=>scene.children.filter(o=>strikeParts.has(o.geometry)||o.name==='Elemental impacts'&&o.visible)
      function testSteps(n){
        testDraw=false
        for(let i=0;i<n;i++)frame(last+25)
@@ -49,7 +49,15 @@ test('Five fighting styles, fifteen ultimate animations and transient cleanup',{
          const a=fighting.action
          if(!a?.m.ultimate||(a.m.variant||null)!==variant)throw Error('Wrong selection '+id)
          testSteps(Math.ceil((a.beats.at(-1)+.13)/.025))
+         const particles=scene.getObjectByName('Elemental impacts')
+         if(!particles.visible||!particles.count)throw Error('Missing impact for '+a.m.name)
+         if(variant&&id!=='elements'&&!batches().some(o=>strikeParts.has(o.geometry)))
+           throw Error('Missing strike mesh for '+a.m.name)
          for(const o of batches()){
+           if(o.name==='Elemental impacts'){
+             if(o.count>o.instanceMatrix.count||!o.geometry.attributes.phase.array.every(Number.isFinite))
+               throw Error('Invalid impact batch')
+           }
            if(!o.instanceMatrix.array.every(Number.isFinite))throw Error('Invalid instance transform')
          }
          const times=[]
@@ -63,6 +71,15 @@ test('Five fighting styles, fifteen ultimate animations and transient cleanup',{
            calls:renderer.info.render.calls,ms:times.sort((a,b)=>a-b)[1]}
        },
        settle(){testSteps(108);return [batches().length,!!fighting.action,falling]},
+       crowd(){
+         const mesh=scene.getObjectByName('Elemental impacts')
+         for(let i=0;i<50;i++)spellFx.impacts.burst(i%2?'fire':'ice',p,5)
+         spellFx.impacts.tick(.16)
+         const visible=mesh.count,limit=mesh.instanceMatrix.count
+         const finite=mesh.instanceMatrix.array.every(Number.isFinite)&&mesh.geometry.attributes.phase.array.every(Number.isFinite)
+         spellFx.impacts.tick(2)
+         return visible>0&&visible<=limit&&finite&&!mesh.visible&&mesh.count===0
+       },
        defense(){
          const e=targetDummy
          for(const code of ['KeyX','KeyF']){
@@ -91,6 +108,7 @@ test('Five fighting styles, fifteen ultimate animations and transient cleanup',{
      }
    }
    assert.equal(names.size,15)
+   assert(await page.evaluate(()=>strikes.crowd()))
    assert.deepEqual(await page.evaluate(()=>strikes.defense()),[0,60])
    assert.deepEqual(errors,[])
  }finally{await browser.close()}

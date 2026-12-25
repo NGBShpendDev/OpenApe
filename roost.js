@@ -1,3 +1,6 @@
+import {concords} from './concord.js'
+import {styles,schools} from './styles.js'
+import {elements} from './dragon-elements.js'
 import {icon} from './ui.js'
 import {talentCount} from './talents.js'
 import {sizes} from './dragon-growth.js'
@@ -6,6 +9,7 @@ import {sizes} from './dragon-growth.js'
 // player sees care, attacks and mounting, with the same checks as hotkeys.
 export function roost(sheet,{save,dragon,skills,handle,panel}){
  const {name,type,portrait,attack,tint,shade}=dragon.element
+ const current=dragon.concord??concords[save.style||'magic'][dragon.kind]
  const bond=Math.floor(save.dragon.bond)
  const [xp,next]=skills.progress('dragon'),points=skills.points('dragon')
  const wait=dragon.recovery
@@ -22,7 +26,8 @@ export function roost(sheet,{save,dragon,skills,handle,panel}){
      <img src="${portrait}" alt="${type} dragon">
      <div class="plateCaption"><span>${type} &nbsp; ✦ &nbsp; ${size}</span><h2 id="panelTitle">${name}</h2>
        <div>${attack} &nbsp; · &nbsp; ${dragon.breathDamage()} damage</div>
-       <div>${dragon.element.ability}${type==='Ice'?' · Slows bosses and guardians':''}</div></div>
+       <div>${dragon.element.ability}${type==='Ice'?' · Slows bosses and guardians':''}</div>
+       <button class="concordOpen" aria-expanded="false" aria-controls="concordBook">Concord · ${current.name} ›</button></div>
    </section>
    <section class="roostPage">
     <div class="folioLine">Companion <span>Dragon Lv. ${skills.level('dragon')}</span></div>
@@ -39,9 +44,58 @@ export function roost(sheet,{save,dragon,skills,handle,panel}){
      ${action('L','Breath',wait.breath?'Ready in '+wait.breath+'s':'Target within 30 m',wait.breath)}
      ${action('Y',bond<100?'Ride':'Ride / dismount',bond<100?'Needs 100 bond':'Space ↑ · C ↓',bond<100)}
     </div>
-    ${dragon.ultimate?'<button class="orderUltimate" '+(dragon.charge<100?'disabled':'')+'><kbd>6</kbd> '+dragon.ultimate[0]+' · '+dragon.charge+'%</button>':''}
+    ${dragon.ultimate?'<button class="orderUltimate" '+(dragon.charge<100?'disabled':'')+'><kbd>6</kbd> '+(dragon.concord?.name??dragon.ultimate[0])+' · '+dragon.charge+'%</button>':''}
     <button class="assistMode" aria-pressed="${!save.dragonManual}"><i></i><span>Combat assist<small></small></span></button>
+   </section>
+   <section id="concordBook" class="roostPage" hidden>
+    <div class="folioLine">Concord <span>15 pairings</span></div>
+    <p>Train a dragon ultimate in <b>K</b>. Land <b>Z</b> for 25 charge and press <b>6</b> at full charge within 5s. Your dragon hits 20% harder, then follows up with the style that landed <b>Z</b>.</p>
+    <div class="concordTabs" aria-label="Preview dragon type">${Object.entries(elements).map(([k,e])=>
+       `<button data-preview="${k}" style="--ink:${e.tint}">${e.type}</button>`).join('')}</div>
+    <ol aria-live="polite"></ol>
+    <button class="concordBack">‹ Back to commands</button>
    </section></article>`
+ const open=sheet.querySelector('.concordOpen'),guide=sheet.querySelector('#concordBook')
+ const commands=sheet.querySelector('.roostPage')
+ const tabs=guide.querySelectorAll('[data-preview]')
+ const plate=sheet.querySelector('.roostPlate')
+ const caption=plate.querySelector('.plateCaption')
+ const details=caption.querySelectorAll('div')
+ const original=Array.from(details,d=>d.textContent)
+ function portraitOf(e,browsing){
+   const image=plate.querySelector('img')
+   image.src=e.portrait;image.alt=e.type+' dragon'
+   plate.style.setProperty('--hue',e.tint)
+   plate.style.setProperty('--shade',e.shade)
+   caption.querySelector('span').textContent=e.type+' · '+(browsing?(e.id===dragon.kind?'Equipped':'Preview'):size)
+   caption.querySelector('h2').textContent=e.name
+   details[0].textContent=browsing?e.attack:original[0]
+   details[1].textContent=browsing?e.ability:original[1]
+   open.textContent=browsing?'‹ Back to commands':'Concord · '+current.name+' ›'
+ }
+ function preview(kind){
+   portraitOf(elements[kind],true)
+   for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.preview===kind))
+   guide.style.setProperty('--ink',elements[kind].tint)
+   guide.querySelector('ol').innerHTML=schools.map(id=>{
+     const c=concords[id][kind]
+     const status=c===current?(dragon.concord?'Linked':'Selected'):''
+     return `<li${status?' class="selected"':''}><b>${styles[id].name} ${status?' · '+status:''}</b>
+      <strong>${c.name}</strong><small>${c.description}</small></li>`
+   }).join('')
+ }
+ for(const tab of tabs)tab.onclick=()=>preview(tab.dataset.preview)
+ function showGuide(show){
+   open.setAttribute('aria-expanded',String(show))
+   guide.hidden=!show;commands.hidden=show
+   if(show){
+     preview(dragon.kind)
+     guide.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+     guide.scrollIntoView({block:'nearest'})
+   }else{portraitOf(dragon.element,false);open.focus()}
+ }
+ open.onclick=()=>showGuide(guide.hidden)
+ guide.querySelector('.concordBack').onclick=()=>showGuide(false)
  const order=sheet.querySelector('.orderUltimate')
  if(order)order.onclick=()=>{panel.close();handle('Digit6')}
  const assist=sheet.querySelector('.assistMode')

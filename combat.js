@@ -1,5 +1,6 @@
 // Every damaging shape is sampled in the same local coordinate frame used
 // to paint the warning on the terrain. No hidden extension beyond the rim.
+import {formation,major} from './battlecraft.js'
 import {signature,lead} from './encounters.js'
 import * as T from 'three'
 import {height} from './world.js'
@@ -12,7 +13,7 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const hues=[0xff562b,0xff5416,0x52dcff,0xca58ff,0xff358c]
 const castType={ashknight:1,hellhound:1,iceshard:2,frostclaw:2,bogfiend:3,thorncaller:3,dreadling:4,shadeguard:4}
 const casters=new Set(['iceshard','thorncaller','dreadling','witch'])
-export const ranged=e=>e.form==='Ray'||e.form==='Moth'||!!e.captain||casters.has(e.id)||!!e.boss||!!e.seal
+export const ranged=e=>e.form==='Ray'||e.form==='Moth'||(!!e.captain&&e.hall==null)||casters.has(e.id)||!!e.boss||!!e.seal
 export const phaseOf=e=>e.boss||e.captain?(e.hp<=e.max*.32?3:e.hp<=e.max*.66?2:1):e.seal&&e.hp<e.max*.5?2:1
 
 // A spell can cover several non-overlapping islands or intersecting lanes.
@@ -46,8 +47,25 @@ function plan(e,target,velocity){
   if(e.beat||tier>1&&seq>0&&seq%4===0){
     return {...signature(e.captain?{...e,boss:element}:e,p,{disc,lane,petals,yaw,d}),zones,yaw,d}
   }
+  if(major(e)&&seq%4===2)return {...formation(e,p,{disc,lane,petals,yaw,d}),zones,yaw,d}
   const step=seq%3
-  if(e.form){
+  if(e.hall!=null&&e.captain&&step===0){
+    // Every island opens with its own tell. Reuse the live warning shapes
+    // for the hit test so the gaps stay safe through every combat phase.
+    special=true;duration=1.64
+    const stripe=(a,offset,width)=>lane(a,width,22,{
+      x:p.x-11*sin(a)+offset*cos(a),z:p.z-11*cos(a)-offset*sin(a)})
+    switch(e.hall){
+      case 0:name='Falling constellation';disc(p,2.2);petals(p,5,1.45,5.4);break
+      case 1:name='Frozen loom';for(const n of [-5,0,5])stripe(yaw,n,1.17);break
+      case 2:name='Anchor lock';stripe(yaw+.78,0,1.32);stripe(yaw-.78,0,1.32);break
+      case 3:name='High noon';fan(2,.8);break
+      case 4:name='Seed crown';petals(p,7,2.1,4);disc(p,8.5,6.7);break
+      case 5:name='Boiler purge';for(const n of [-5,0,5])stripe(yaw+PI/2,n,1.4);break
+      case 6:name='Returning echo';disc(p,1.6);disc(p,9,4.2);break
+      case 7:name='Last watch';disc(e.pos,12,4.3);lane(yaw,1.24,13);break
+    }
+  }else if(e.form){
     special=true;duration=1.22
     if(e.form==='Ray'){
       if(step===1){name='Slipstream';disc(e.pos,max(9,d+3),4);duration=1.55}
@@ -135,9 +153,13 @@ function plan(e,target,velocity){
     special=true;name='Silt hex';duration=1.14;disc(p,3.45)
     if(tier===2)petals(p,3,1.6,5.8)
   }else if(e.seal===4){
-    if(step===1){name='Death roll';charge()}
-    else if(d<reach){name='Jawbreaker';swipe()}
-    else{special=true;name='Riptide';duration=1.18;disc(p,3.7);if(tier===2)lane(yaw,1.3)}
+    element=4
+    if(step===1){name='Rocket rush';charge()}
+    else if(d<reach){name='Power fist';swipe()}
+    else{
+      special=true;name='Bass drop';duration=1.26;disc(p,2.85)
+      if(tier===2)petals(p,4,1.52,5)
+    }
   }else if(casters.has(e.id)){
     special=true;duration=1.2
     name={iceshard:'Frostbite',thorncaller:'Barbed root',dreadling:'Nightfall'}[e.id]||'Ashen curse'

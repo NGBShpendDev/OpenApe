@@ -1,4 +1,5 @@
 import {bolt} from './dragon-fx.js'
+import {pressureFx} from './flight-pressure.js'
 import * as T from 'three'
 import {glow} from './scene.js'
 const {sin,cos,min,max,PI}=Math
@@ -7,8 +8,8 @@ const {smoothstep}=T.MathUtils
 
 // Sample the actual wingtip positions in world space. Old samples stay behind
 // through turns and the ribbon tapers at both ends.
-function wake(parent,element){
- const count=34,trail=Array.from({length:count},v),positions=new T.BufferAttribute(new Float32Array(count*6),3)
+export function wake(parent,element,count=34){
+ const trail=Array.from({length:count},v),positions=new T.BufferAttribute(new Float32Array(count*6),3)
  const geometry=new T.PlaneGeometry(1,1,1,count-1)
  geometry.setAttribute('position',positions)
  const mat=new T.ShaderMaterial({
@@ -27,14 +28,14 @@ function wake(parent,element){
  strip.frustumCulled=false;parent.add(strip)
  const side=v(),dir=v()
  let elapsed=0,live=false
- return (point,dt,strength,heat)=>{
+ return (point,dt,strength,heat,width=1)=>{
    strip.visible=strength>.01
    if(!strip.visible){live=false;return}
    if(!live||trail[0].distanceToSquared(point)>20)for(const q of trail)q.copy(point)
    live=true
    elapsed+=dt
-   if(elapsed>=.016){
-     elapsed%=.016
+   while(elapsed>=.016){
+     elapsed-=.016
      for(let i=count-1;i>0;i--)trail[i].copy(trail[i-1])
    }
    trail[0].copy(point)
@@ -42,9 +43,9 @@ function wake(parent,element){
    for(let i=0;i<count;i++){
      const p=trail[i],f=i/count
      dir.subVectors(trail[max(0,i-1)],trail[min(i+1,count-1)]).normalize()
-     side.set(-dir.z,.47,dir.x).normalize().multiplyScalar(.042+.21*f)
-     positions.setXYZ(i*2,p.x+side.x,p.y+side.y+.45*f*f,p.z+side.z)
-     positions.setXYZ(i*2+1,p.x-side.x,p.y-side.y+.45*f*f,p.z-side.z)
+     side.set(-dir.z,.47,dir.x).normalize().multiplyScalar((.042+.21*f)*width)
+     positions.setXYZ(i*2,p.x+side.x,p.y+side.y+.45*f*f*width,p.z+side.z)
+     positions.setXYZ(i*2+1,p.x-side.x,p.y-side.y+.45*f*f*width,p.z-side.z)
    }
    positions.needsUpdate=true
  }
@@ -125,6 +126,7 @@ function slipstream(parent,low){
 
 export function flightFx(scene,dragon,low){
  const group=new T.Group();scene.add(group)
+ const pressure=pressureFx(group,dragon,low)
  const left=wake(group,dragon.element),right=wake(group,dragon.element),vapor=mist(group,low),streaks=slipstream(group,low)
  const tip=v(),ball=new T.Group()
  const {element,breath}=dragon
@@ -138,7 +140,11 @@ export function flightFx(scene,dragon,low){
  scene.add(ball)
  group.visible=ball.visible=false
  return {
-   hide(){group.visible=ball.visible=false;scene.userData.flightHeight=0},
+   hide(){
+     group.visible=ball.visible=false;scene.userData.flightHeight=0
+     left(tip,0,0,0);right(tip,0,0,0)
+     pressure.clear()
+   },
    projectile(at,dir,t){
      ball.visible=!!at
      if(!at)return
@@ -151,12 +157,14 @@ export function flightFx(scene,dragon,low){
    },
    tick(dt,t,f,p,velocity,reduced){
      group.visible=true
+     pressure(dt,t,f,p,velocity,reduced)
      scene.userData.flightHeight=f.alt
-     const intensity=smoothstep(f.speed,10,31)*f.air*(reduced?.26:1)
+     const intensity=Math.min(1,smoothstep(f.speed,10,31)*f.air+.42*f.flare+.36*Math.abs(f.roll))*(reduced?.26:1)
      const heat=max(f.dive,f.boost)
      for(const s of [1,-1]){
        dragon.tip(s,tip)
-       ;(s===1?left:right)(tip,dt,intensity*.91,heat)
+       const outer=Math.max(0,s*f.roll)
+       ;(s===1?left:right)(tip,dt,intensity*(.78+.42*outer),Math.min(1,heat+outer),1+.34*outer)
      }
      vapor(t,smoothstep(f.alt,6,29),scene.fog.color)
      streaks(p,velocity,f,reduced?0:heat*smoothstep(f.speed,17,35))

@@ -1,3 +1,4 @@
+import {trails} from './pilgrimage.js'
 import {layout,vaults,discovery} from './depths.js'
 import {sound} from './foley.js'
 
@@ -9,7 +10,7 @@ const trades=[
  ['herbs',3,'foraging','Three herbs might save the last of this month’s seedlings.','Herbs for the nursery'],
  ['meals',2,'cooking','The sentries have had nothing warm for a week. Could you spare two meals?','Meals for the watch']
 ]
-export function vaultStory({save,skills,hud,teleport,persist,talk,close,finish}){
+export function vaultStory({journeys,save,skills,hud,teleport,persist,talk,close,finish}){
  const s=save.story
  function trail(i){
    const state=discovery(save,i)
@@ -30,6 +31,9 @@ export function vaultStory({save,skills,hud,teleport,persist,talk,close,finish})
     },save[key]<n],['Back',()=>resident(actor)]])
    const choices=[['Ask about the old ruins',rumor]]
    if(!state.helped)choices.push(['Help the village',errand])
+   if(journeys&&actor.name===trails[i].voice){
+     choices.push([(state.witness?.done?'✓ ':state.witness?.solved?'Return · ':'◆ ')+trails[i].name,()=>journeys.offer(i)])
+   }
    choices.push(['Farewell',close])
    const lines=[...actor.lines]
    if(state.helped)lines.push('We still remember what you brought us. You have friends here.')
@@ -67,9 +71,10 @@ export function vaultStory({save,skills,hud,teleport,persist,talk,close,finish})
         ['Claim relic',()=>{
            if(state.taken)return
            state.taken=true;save.ward+=2
+           skills.equipment?.rewards.once('vault:'+i,'chest',a)
            skills.award('magic',125)
            if(s.track===7)s.track=null
-           finish(d.gift+' · 2 wards · 125 magic XP');hud.reveal(d.relic)
+           finish(d.gift+' · 2 wards · 125 magic XP · Shift U for chest');hud.reveal(d.relic)
         }],['Leave',close]])
    }
    return true

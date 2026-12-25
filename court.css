@@ -1,0 +1,39 @@
+#court{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;color:#ffeac1;--speaker:#a3ffdf;background:linear-gradient(#03090e 0 7%,#06121966 7%,transparent 22% 58%,#030911bc 78%,#03090efa 92%,#03090e 92%)}
+#court::backdrop{background:none;backdrop-filter:none}
+#court[data-speaker=razz]{--speaker:#ffa28b}
+#court[data-speaker=hero]{--speaker:#ffdc8b}
+#court header,#court .leave,#court nav,#court article,#court footer{position:absolute}
+#court header,#court .leave{top:3.5%;transform:translateY(-50%)}
+#court header{left:3vw;font:500 clamp(11px,1.16vw,21px) var(--serif);letter-spacing:.08em}
+#court header span{color:var(--gold);margin-right:8px}
+#court .leave{right:3vw}
+#court button{border:none;background:transparent;color:#f8e8cb;padding:6px}
+#court button:hover,#court button:focus-visible{color:white;outline:1px solid #fee5b7}
+#court article{left:50%;width:min(84%,55em);transform:translateX(-50%);bottom:9%;text-align:center;text-shadow:0 1px 4px #000,0 2px 12px #000;font-size:clamp(16px,1.63vw,34px)}
+#court h2{display:flex;gap:16px;align-items:center;justify-content:center;font:600 .95em var(--serif);letter-spacing:.08em;color:var(--speaker);margin:0}
+#court h2:before,#court h2:after{content:"";width:6vw;height:1px;background:linear-gradient(90deg,transparent,currentColor)}
+#court h2:after{transform:rotate(180deg)}
+#court p{font:500 1em/1.48 Inter;color:#fff6e8;min-height:3em;margin:.36em auto 0;text-wrap:balance}
+#court footer,#court nav{bottom:4%;transform:translateY(50%);display:flex;align-items:center}
+#court footer{right:3vw;gap:18px;color:#d6c29f;letter-spacing:.12em}
+#court .advance{padding:1vh 18px;border:1px solid #e8c18c;background:#112929d6;color:#ffebc6;font-weight:600}
+#court .advance:hover{background:#29505a}
+#court nav{left:3vw;gap:clamp(3px,.65vw,10px)}
+#court nav button{font:600 14px var(--serif);opacity:.6}
+#court nav [aria-current=true]{color:var(--speaker);opacity:1;border-bottom:2px solid}
+@media(max-width:680px){#court nav{gap:0}#court nav button{font-size:11px;padding:4px}#court footer span,#court kbd,#court header span{display:none}#court .advance{max-width:44vw;font-size:11px;padding:6px}#court header{letter-spacing:0}}
+@media(max-height:560px){#court article{font-size:13px;bottom:10%;width:90%}#court p{min-height:0}#court .advance{padding:4px 12px}}
+#bellCall{position:absolute;left:2.4%;top:43%;max-width:min(28vw,340px);border:none;border-left:2px solid var(--gold);background:linear-gradient(90deg,#051718f5,#07191ee6 84%,#041b2000);padding:10px 24px 10px 9px;text-align:left;line-height:1.45;font-size:clamp(11px,1vw,15px);text-shadow:0 2px 4px #000}
+#bellCall:not([hidden]){display:flex;align-items:center;gap:10px}
+#bellCall img{width:24%;border-radius:50%;border:1px solid #ffdca5;background:#23303d}
+#bellCall b,#bellCall small{display:block;color:var(--gold)}
+#bellCall b{font:700 1.1em var(--serif);margin-bottom:4px}
+#bellCall small{font-size:.94em;color:#97ffde;margin-top:4px}
+#bellCall:hover small{text-decoration:underline}
+
+#overlay:has(#bellCall:not([hidden])) #xpFeed{visibility:hidden}
+#overlay:has(#promotion:not([hidden])) #bellCall,#overlay.focusShot #bellCall{display:none}
+@media(max-height:650px){#bellCall{top:40%;font-size:11px;padding:6px}#bellCall img{display:none}}
+/* Clear the face of the upright bosses when the shoulder camera locks on. */
+#dangerArc.reveler span{transform:translate(-50%,min(-18vh,-105px))}
+@media(min-height:690px){#dangerArc.reveler span{transform:translate(-50%,-24vh)}}

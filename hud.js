@@ -1,3 +1,4 @@
+import {packPanel} from './pack.js'
 import {tiers,homeCost} from './homestead.js'
 import {roost} from './roost.js'
 import {elementOf} from './dragon-elements.js'
@@ -5,10 +6,12 @@ import {styles,schools} from './styles.js'
 import {growth} from './dragon-growth.js'
 import {bindGuide,guideContent,icon,bookNav} from './ui.js'
 import {spells,manaCost,spellNotes,cooldown,damageFor} from './magic.js'
+import {major} from './battlecraft.js'
 import {landmarks,beasts} from './realm.js'
 import {coastAt} from './shoals.js'
 import {objective,tracking,finished,pageNames,territories} from './frontier.js'
-import {vaults,villageAt,depthIndex,vaultGoal} from './depths.js'
+import {ports,portState} from './ports.js'
+import {interior,vaults,villageAt,depthIndex,vaultGoal} from './depths.js'
 import {drawAtlas} from './atlas.js'
 import {createMinimap} from './minimap.js'
 import {armory,gearHud} from './armory.js'
@@ -27,12 +30,15 @@ const supplies=[['logs','Cypress logs','Cut cypresses'],['herbs','Marsh herbs','
 const portrait=key=>key==='pearls'?icon('skills'):key==='kills'?icon('play'):'<img alt="" src="art/hud/'+key+'.png">'
 export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],persist){
  const dial=$('dial').getContext('2d')
- const map=createMinimap($('minimap'),p,enemies,sites.filter(s=>s.type==='merchant'))
+ const map=createMinimap($('minimap'),p,enemies,sites.filter(s=>s.type==='merchant'),sites,save)
  const gear=gearHud(save,equip,skills.equipment)
  let inspection
  const stock=supplies.filter(([key])=>key!=='kills'&&key!=='meals'&&key!=='pearls')
  $('provisions').innerHTML=stock.map(([key,name])=>'<span title="'+name+' · I">'+portrait(key)+'<span class="srOnly">'+name+'</span><b></b></span>').join('')
  const amounts=$('provisions').querySelectorAll('b')
+ $('provisions').insertAdjacentHTML('beforeend','<span id="hudMint" title="Mudmarks · I"><img src="art/hud/mudmark.webp" alt="Mudmarks"><b></b></span>')
+ const mint=$('hudMint').querySelector('b')
+ let lastCoins=-1
  let ceremony,current,pin
  function toast(msg,duration=2800){
   const log=$('toast'),row=document.createElement('div')
@@ -95,13 +101,14 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   guide.textContent=enabled&&!free?'Arrow on':'Arrow off'
   roam.textContent=free?'Resume quest':'Free roam'
   const [title,x,z,category,heading]=quest()
-  const inside=depthIndex(p.x),town=villageAt(p.x,p.z),chapter=inside>=0?7:tracking(save)
-  $('quest').querySelector('.eyebrow').textContent=free?'Exploration':category||['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults','Ferry route','Outer islands'][chapter]
+  const inside=depthIndex(p.x),town=villageAt(p.x,p.z),chapter=inside>=4?10:inside>=0?7:tracking(save)
+  $('quest').querySelector('.eyebrow').textContent=free?'Exploration':category||['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults','Ferry route','Outer islands','Island guilds'][chapter]
   $('quest').querySelector('strong').textContent=free?'Free roam':heading?heading:chapter===5?(save.story?.ending==='share'?'Keeper of the Dawn':save.story?.ending==='bind'?'Sovereign of the Sun':'King Ape of Mudtopia'):pageNames[chapter]
   $('objective').textContent=free?'Open journal · J':title+'  ·  '+Math.round(dist(p,x,z))+' m'
   arrow.hidden=free||!enabled||dist(p,x,z)<3
   if(!arrow.hidden)arrow.style.transform='rotate('+(Math.atan2(x-p.x,p.z-z)-yaw)+'rad)'
-  $('region').textContent=coastAt(p.x,p.z)?.name||(inside>=0?vaults[inside].name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0])
+  const shore=coastAt(p.x,p.z)
+  $('region').textContent=(shore&&dist(p,...shore.camp)<27?ports[shore.i].village:shore?.name)||(inside>=0?interior(inside).name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0])
   const g=dial.createLinearGradient(0,0,900,0)
   for(const [s,c] of [[0,'#fff1ce00'],[.2,'#ffeaca'],[.8,'#ffeaca'],[1,'#fff1ce00']])g.addColorStop(s,c)
   dial.clearRect(0,0,900,104);dial.fillStyle=g;dial.fillRect(0,66,900,2)
@@ -136,6 +143,9 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
    button.setAttribute('aria-label',s.name+' · '+(i+1))
    return button.appendChild(document.createElement('output'))
  })
+ const posture=document.createElement('b')
+ posture.id='bossPressure'
+ $('target').append(posture)
  function target(e,time){
   const chilled=e?.frozen>time
   ailment.textContent=chilled||e?.charged>time?
@@ -151,12 +161,26 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   if(e){a.firstChild.textContent=(e.locked?'◇  ':'')+e.name+(e.phase>1?'   ·   '+['','I','II','III'][e.phase]:'')
     const warning=a.querySelector('small')
     const cast=e.attack,open=e.openUntil>time
+    const cracked=e.brokenUntil>time
+    const big=major(e)
+    posture.hidden=!big
+    if(big){
+      const pct=cracked?100*(e.brokenUntil-time)/2.35:e.fracture||0
+      posture.style.setProperty('--fracture',pct+'%')
+      posture.classList.toggle('broken',cracked)
+      const rank=e.trial?e.trial.name+' · '+e.trialTime.toFixed(1)+'s   /   ':''
+      posture.textContent=rank+(cracked?'Broken':e.braceUntil>time?'Braced':'Break '+Math.floor(pct)+'%')
+    }
+    const incoming=e.wind/((e.trial?.tempo||1)*(e.frozen>time?.46:1))
+    if(e.linkUntil>time&&e.bondStep===2)ailment.textContent='Twin strike · Attack now  '+(e.linkUntil-time).toFixed(1)+'s'
+    else if(e.linkUntil>time&&!ailment.textContent&&e.bondStep===1)ailment.textContent='Call dragon · L'
+    else if(!ailment.textContent&&e.roam?.searching)ailment.textContent='Searching · Stay out of sight'
     a.dataset.phases=e.boss?3:e.seal?2:0
     warning.classList.toggle('exposed',open)
     const count=cast?.beat?'  '+cast.beat+'/'+cast.total:''
-    warning.textContent=e.wind>0?(e.telegraph||'Incoming strike')+count+(cast?.low?' · Jump':'')+'  ·  '+e.wind.toFixed(1)+'s':
-      open?'Exposed   ·   +25% damage':e.risingUntil>time?'◆  '+(e.phase===3?'Final phase':'Phase II')+'  ◆':''
-    warning.style.setProperty('--wind',100*(open?Math.min(1,(e.openUntil-time)/1.6):1-e.wind/(e.duration||1))+'%')
+    warning.textContent=e.rally?'Rally · Interrupt   '+e.rally.left.toFixed(1)+'s':e.wind>0?(e.telegraph||'Incoming strike')+count+(cast?.low?' · Jump':'')+'  ·  '+incoming.toFixed(1)+'s':
+      cracked?'Guard broken · +50% damage':open?'Exposed   ·   +25% damage':e.risingUntil>time?'◆  '+(e.phase===3?'Final phase':'Phase II')+'  ◆':''
+    warning.style.setProperty('--wind',100*(e.rally?1-e.rally.left/1.75:open?Math.min(1,(e.openUntil-time)/(cracked?2.35:1.6)):1-e.wind/(e.duration||1))+'%')
     a.querySelector('i').style.width=100*e.hp/e.max+'%'}
  }
  function stats(hp,mp,st,cd,combo=0,remaining=0,seconds=[],fighting){
@@ -171,6 +195,15 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
     const max=k==='health'?100*skills.power('vitality'):100
     const amount=String(Math.ceil(value*max/100-1e-6))
     if(meter.nextElementSibling.textContent!==amount)meter.nextElementSibling.textContent=amount
+  }
+  if(lastCoins!==save.gold){
+    const next=save.gold
+    mint.textContent=next>=10000?(next/1000).toFixed(1)+'k':next
+    mint.parentElement.title=next.toLocaleString('en-US')+' Mudmarks · I'
+    if(lastCoins>=0&&next>lastCoins&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      mint.parentElement.animate([{filter:'brightness(2.2)',transform:'scale(1.22)'},{filter:'none',transform:'scale(1)'}],500)
+    }
+    lastCoins=next
   }
   stock.forEach(([key],i)=>{
     if(amounts[i].textContent!==String(save[key]))amounts[i].textContent=save[key]
@@ -191,10 +224,12 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   })
  }
  function open(code,dragon){
+  const loot=code==='Loot'
+  if(loot)code='KeyI'
   const local=sites.find(s=>s.type==='merchant'&&s.region&&dist(p,s.x,s.z)<s.range)?.region||0
   const wasOpen=panel.open&&current===code
   if(panel.open)panel.close()
-  if(wasOpen)return
+  if(wasOpen&&!loot)return
   current=code
   if(code==='Market'){
     market(sheet,save,skills.equipment,id=>{inspection=id;open('KeyU')},dragon??local,inspection)
@@ -235,9 +270,9 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   const title={KeyM:'Atlas of Mudtopia',KeyI:'Travel pack',KeyH:'Field guide'}[code]
   sheet.innerHTML='<div class="eyebrow">Mudtopia &nbsp; ✧ &nbsp; '+(save.crowned?'King Ape':'Crown seeker')+'</div><h2 id="panelTitle">'+title+'</h2>'
   if(code==='KeyM'){
-   drawAtlas(sheet,p,save,quest(),pin,pos=>pin=pos)
+   drawAtlas(sheet,p,save,quest(),pin,pos=>pin=pos,sites)
   }else if(code==='KeyI'){
-   const stock=supplies.map(([key,name,tip])=>'<div>'+portrait(key)+'<span>'+name+'<small>'+tip+'</small></span><b>'+save[key]+'</b></div>').join('')
+   const stock=supplies.map(([key,name,tip])=>'<div>'+portrait(key)+'<span>'+name+'<small>'+tip+'</small></span><b data-supply="'+key+'">'+save[key]+'</b></div>').join('')
    const mounts=beasts.map((b,i)=>{
      const owned=save.tamed.includes(i),cost=Math.max(1,b.cost-Number(skills.has('taming'))-Number(skills.has('taming',8)))
      const label=owned?(save.selected===i?'Selected · R':'Summon'):Math.min(save[b.food],cost)+' / '+cost+' '+b.food
@@ -246,6 +281,8 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
    const cost=homeCost(save.house,skills.has('construction'))
    sheet.innerHTML+='<div class="supplies">'+stock+'</div><h3 class="eyebrow">Companions · '+save.tamed.length+' / 3</h3><div class="mountList">'+mounts+'</div>'+
    '<button class="homestead">'+icon('home')+'<span>Cypress Rise · '+tiers[save.house]+'<small>House plans & yard · Shift H</small></span><b>'+save.logs+' / '+cost+' logs ›</b></button>'
+   const relics=ports.filter(d=>portState(save,d.i).taken)
+   if(relics.length)sheet.insertAdjacentHTML('beforeend','<h3 class="eyebrow">Island relics · '+relics.length+' / 8 active</h3><div class="portCollection">'+relics.map(d=>'<div><img src="art/ports/relic'+d.i+'.webp" alt=""><span>'+d.relic+'<small>'+d.gift+' · '+d.village+'</small></span></div>').join('')+'</div>')
    sheet.querySelector('.homestead').onclick=()=>{panel.close();handle('Home')}
    const {weapon,outfit}=loadout(save.gear)
    sheet.querySelector('h2').insertAdjacentHTML('afterend',`<button class="openForge"><img src="art/armory/icon-${weapon.id}.webp" alt="">
@@ -266,8 +303,15 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
      <img src="art/armory/icon-tideglass.webp" alt=""><span>Gear workshop<small>Craft · Reinforce · Save loadouts</small></span><b>›</b></button>`)
    sheet.querySelector('.openWorkshop').onclick=()=>open('Workshop')
    sheet.querySelector('.openWorkshop').insertAdjacentHTML('afterend',`<button class="openForge openMarket">
-     <img src="art/armory/icon-reed-helmet.webp" alt=""><span>River Guild · ${save.gold} gold<small>Buy gear · Sell supplies · Buy back</small></span><b>›</b></button>`)
+     <img src="art/armory/icon-reed-helmet.webp" alt=""><span>River Guild · <span data-purse>${save.gold}</span> Mudmarks<small>Buy gear · Sell supplies · Buy back</small></span><b>›</b></button>`)
    sheet.querySelector('.openMarket').onclick=()=>open('Market')
+   sheet.querySelector('h2').insertAdjacentHTML('afterend','<section class="fieldPack"></section>')
+   const links=document.createElement('div')
+   links.className='packLinks'
+   links.append(...sheet.querySelectorAll('.openForge'))
+   sheet.querySelector('.fieldPack').after(links)
+   packPanel(sheet.querySelector('.fieldPack'),{equipment:skills.equipment,p,save,persist,loot,apply:gear.apply,
+     inspect:id=>{inspection=id;open('KeyU')},eat:()=>{panel.close();handle('KeyQ')}})
    for(const btn of sheet.querySelectorAll('[data-beast]'))btn.onclick=()=>{handle('mount'+btn.dataset.beast);panel.close()}
   }else{
    sheet.innerHTML+=guideContent()

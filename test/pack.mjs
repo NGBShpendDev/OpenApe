@@ -1,0 +1,127 @@
+// Run with serve.js and PUPPETEER_CORE set to the local puppeteer-core entry.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {join} from 'node:path'
+test('Pack controls, specialty storage, bank and nearby loot persist in the selected save',{
+ timeout:150000,skip:process.env.NODE_TEST_CONTEXT?'Run directly with node test/pack.mjs':false
+},async()=>{
+ const {default:puppeteer}=await import(process.env.PUPPETEER_CORE||'puppeteer-core')
+ const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+   args:['--no-first-run','--no-default-browser-check','--enable-unsafe-swiftshader']})
+ try{
+   const page=await browser.newPage(),errors=[]
+   page.on('pageerror',error=>errors.push(error.message))
+   page.setDefaultTimeout(15000)
+   await page.setViewport({width:1280,height:850})
+   const origin='http://127.0.0.1:'+(process.env.PORT||4173)+'/?low=1'
+   const click=async s=>{await page.waitForSelector(s,{visible:true});await page.click(s)}
+   const press=k=>page.keyboard.press(k)
+   const action=async label=>{
+     const found=await page.evaluate(text=>{
+       const b=[...document.querySelectorAll('.fieldPack button')].find(el=>el.textContent.trim()===text)
+       b?.click()
+       return !!b
+     },label)
+     assert(found,label)
+   }
+   const read=()=>page.evaluate(()=>JSON.parse(localStorage['openape.mudtopia.1']))
+   const play=async()=>{
+     await click('#play')
+     await page.waitForSelector('#titleScreen[hidden]',{timeout:60000})
+     await page.waitForFunction(()=>!document.querySelector('#hatching'))
+   }
+   await page.goto(origin+'&devInventory=1')
+   await play()
+   await press('i')
+   assert.equal(await page.$$eval('.emptySlot',a=>a.length),28)
+   await press('Escape')
+   await page.evaluate(()=>{window.grantItem('sack');window.grantItem('logs',55);window.grantItem('buckler')})
+   await press('i')
+   await click('[data-stack=sack]')
+   await action('Fit bag 1')
+   await press('Escape')
+   await page.evaluate(()=>window.grantItem('herbs',8))
+   await press('i')
+   await click('[data-grid=bag0] [data-stack=herbs]')
+   if(process.env.QA_SHOTS)await page.screenshot({path:join(process.env.QA_SHOTS,'pack.jpg')})
+   await action('Bank all materials')
+   assert.equal((await read()).logs,0)
+   await click('[data-storage=Bank]')
+   await click('[data-stack=herbs]')
+   await action('Withdraw')
+   assert.equal((await read()).herbs,8)
+   await click('[data-storage=Pack]')
+   await click('[data-stack=buckler]')
+   await action('Equip')
+   const save=await read()
+   assert(save.inventory.worn.off_hand.is_bound)
+   save.inventory.loot.push({id:save.inventory.next++,kind:'corpse',rows:[{id:'token',quantity:2}],x:0,z:12,owner:'hero',priority:0,expires:null})
+   await page.evaluate(s=>localStorage.setItem('openape.mudtopia.1',JSON.stringify(s)),save)
+   await page.goto(origin,{waitUntil:'domcontentloaded'})
+   await play()
+   assert(await page.evaluate(()=>!window.grantItem))
+   await page.keyboard.down('Shift');await press('u');await page.keyboard.up('Shift')
+   await click('[data-area-loot]')
+   assert.equal((await read()).inventory.loot.length,0)
+   await page.setViewport({width:390,height:800})
+   await click('[data-storage=Pack]')
+   await click('[data-stack=token]')
+   assert(await page.$eval('.fieldPack',el=>el.scrollWidth<=el.clientWidth+1))
+   if(process.env.QA_SHOTS)await page.screenshot({path:join(process.env.QA_SHOTS,'pack-mobile.jpg')})
+   await page.setViewport({width:1360,height:920})
+   await press('Escape')
+   const data=await read()
+   data.story.complete=1
+   data.inventory.loot.push({id:data.inventory.next++,kind:'chest',rows:[{id:'mudmarks',quantity:30}],x:0,z:12,owner:'hero',priority:0,expires:null})
+   await page.evaluate(s=>localStorage.setItem('openape.mudtopia.1',JSON.stringify(s)),data)
+   await page.goto(origin+'&devInventory=1')
+   await play()
+   assert.equal((await read()).gold,70)
+   await page.evaluate(()=>{
+     for(const [id,n] of Object.entries({scale:6,tonic:4,fish:14,ward:5,pearls:7,meals:9,logs:12,rucksack:1,'pyre-helmet':1,'moth':1,'bloom-ring':1,'rime-chest':1,'frost':1}))window.grantItem(id,n)
+   })
+   await press('i')
+   await click('[data-storage=Loot]')
+   await click('[data-area-loot]')
+   assert.equal((await read()).gold,100)
+   await click('[data-storage=Pack]')
+   await click('[data-sort]')
+   const shot=async name=>{
+     if(!process.env.QA_SHOTS)return
+     await page.evaluate(()=>Promise.all([...document.querySelectorAll('.fieldPack img')].map(img=>img.decode())))
+     await page.screenshot({path:join(process.env.QA_SHOTS,name+'.jpg'),quality:94})
+   }
+   await shot('guild-pack')
+   await click('[data-stack=logs]')
+   await click('[aria-label="Select one"]')
+   await click('[aria-label=Increase]')
+   await click('[data-deposit]')
+   assert.equal((await read()).logs,10)
+   await click('[data-stack=logs]')
+   await click('[aria-label="Select one"]')
+   await click('.stackActions .sell')
+   await action('Cancel')
+   assert.equal((await read()).gold,100)
+   await click('.stackActions .sell')
+   await click('[data-confirm]')
+   assert.equal((await read()).gold,103)
+   await click('.quickTrade .sell')
+   await click('[data-confirm]')
+   assert.equal((await read()).gold,127)
+   await click('[data-storage=Bags]')
+   await click('.packDetail .lootLine')
+   assert.equal((await read()).gold,102)
+   await click('.balance')
+   assert.equal(await page.$$eval('.ledgerRow:not(.headings)',rows=>rows.length),5)
+   await shot('mudmarks')
+   await page.setViewport({width:390,height:800})
+   assert(await page.$eval('.fieldPack',el=>el.scrollWidth<=el.clientWidth+1))
+   await click('[data-storage=Pack]')
+   await click('[data-stack=tonic]')
+   await shot('satchel-mobile')
+   await page.reload()
+   await play()
+   assert.equal((await read()).gold,102)
+   assert.deepEqual(errors,[])
+ }finally{await browser.close()}
+})

@@ -1,3 +1,4 @@
+import {schools} from '../mages.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -10,11 +11,11 @@ function setup(data={}){
  const bag=createEquipment(save,progression(save,()=>{}))
  return {save,bag}
 }
-test('Regional armor, weapon and jewelry models and portraits ship together',()=>{
- const glb=readFileSync(new URL('../art/armory/tide.glb',import.meta.url))
+for(const [bundle,sets] of [['tide',orders],['mages',schools]])test(bundle+' armor, weapon and jewelry models and portraits ship together',()=>{
+ const glb=readFileSync(new URL('../art/armory/'+bundle+'.glb',import.meta.url))
  const data=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)))
  assert.ok(glb.length<600*1024)
- for(const s of orders){
+ for(const s of sets){
    for(const k of [...parts,'weapon','hand','shoulder','tasset']){
      const id=s.key+'-'+k
      const mesh=data.nodes.find(m=>m.name===id)
@@ -24,7 +25,7 @@ test('Regional armor, weapon and jewelry models and portraits ship together',()=
      assert.equal(icon.toString('ascii',8,12),'WEBP')
    }
  }
- assert.equal(Object.values(gearCatalog).filter(it=>it.set).length,35)
+ assert.equal(Object.values(gearCatalog).filter(it=>it.set).length,(orders.length+schools.length)*7)
 })
 test('Independent slots, two unique rings, set thresholds and full preset restore',()=>{
  const {save,bag}=setup()
@@ -100,4 +101,48 @@ test('Selling the introductory drop does not reset the first kill reward',()=>{
  assert(bag.trade('sell','lotus'))
  const again=setup(JSON.parse(JSON.stringify(save)))
  assert.equal(again.bag.roll({max:80},()=>.99),null)
+})
+
+test('Magic gates, seven-piece mage loadouts and bound gear survive a save cycle',()=>{
+ for(const set of schools){
+   const {save,bag}=setup({skills:{vitality:{xp:2000,learned:[]}}})
+   const weapon=set.key+'-weapon'
+   assert.equal(bag.canWear(weapon),false)
+   assert(bag.trade('buy',weapon))
+   assert.deepEqual(bag.check(weapon).reasons,[{code:'skill',id:'magic',need:set.magic}])
+   assert.equal(bag.equip('weapon',weapon),false)
+   const skills=progression(save,()=>{})
+   skills.award('magic',2000)
+   assert(bag.equip('weapon',weapon))
+   assert.equal(bag.inventory.state.worn.main_hand.is_bound,set.tier>=3)
+   for(const k of parts){
+     const id=set.key+'-'+k
+     assert(bag.trade('buy',id))
+     assert(bag.equip(k,id))
+   }
+   const next=setup(JSON.parse(JSON.stringify(save)))
+   assert.deepEqual(next.save.gear,save.gear)
+   assert.equal(next.bag.active[0].count,7)
+   assert.equal(next.bag.active[0].power,set.power)
+   assert.deepEqual(next.bag.stats,bag.stats)
+ }
+})
+test('Mage drops follow their hunting grounds and never displace the first guaranteed drop',()=>{
+ const {bag}=setup()
+ assert.equal(bag.roll({id:'spider'}),'lotus')
+ for(const [foe,key] of [['spider','vesper'],['thorncaller','briar'],['shadeguard','meridian'],['ashknight','pyre']]){
+   for(const slot of ['helmet','chest']){
+     const rolls=[.1,.62,0]
+     assert.equal(bag.roll({id:foe},()=>rolls.shift()),key+'-'+slot)
+   }
+ }
+})
+test('Mage powers cap healing, grant mana separately from stamina and require a hit',()=>{
+ const [watch,remedy,star]=schools.map(s=>trigger(s,24,91,100))
+ assert.equal(watch.mana,20)
+ assert.equal(watch.restore,0)
+ assert.equal(remedy.heal,9)
+ assert.equal(remedy.mana,10)
+ assert.equal(star.bonus,32)
+ assert.equal(trigger(schools[2],0,24,100),undefined)
 })

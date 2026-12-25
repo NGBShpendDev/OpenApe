@@ -184,3 +184,38 @@ test('Animated boot contacts leave bounded fading tracks only on exposed terrain
  step(1000,20)
  assert.equal(tracks().length,0)
 })
+
+test('Rootbound claw reaches the floor at telegraph expiry without offsetting the boss',async()=>{
+ const {prepareRootbound,bindRootbound}=await import('../rootbound-motion.js')
+ const {fit}=await import('../scene.js')
+ const shared=(await load('colossus')).animations.find(a=>a.name==='attack').tracks.find(t=>t.name==='Hips.position')
+ const source=shared.values.slice()
+ for(const fps of [24,60,120]){
+   const o=fit(prepareRootbound(await load('colossus')),5.2)
+   const e={o,wind:1.25,duration:1.25},dt=1/fps
+   bindRootbound(e)
+   o.animate('idle',dt)
+   const hips=o.getObjectByName('Hips'),v=new T.Vector3()
+   assert.ok(Math.abs(hips.getWorldPosition(v).x)<.1)
+   e.attack={special:true}
+   while(e.wind>0){
+     o.animate('special',dt)
+     e.wind=Math.max(0,e.wind-dt)
+   }
+   e.attack=null
+   o.animate('special',dt)
+   o.updateMatrixWorld(true)
+   const skin=o.getObjectByProperty('isSkinnedMesh',true)
+   const joint=skin.skeleton.bones.findIndex(b=>b.name==='RightHand')
+   let lowest=Infinity
+   const indices=skin.geometry.attributes.skinIndex
+   for(let i=0;i<indices.count;i++){
+     if(indices.getX(i)!==joint&&indices.getY(i)!==joint)continue
+     skin.getVertexPosition(i,v)
+     lowest=Math.min(lowest,v.applyMatrix4(skin.matrixWorld).y)
+   }
+   assert.ok(Math.abs(lowest)<.035)
+   assert.ok(o.position.length()===0)
+ }
+ assert.deepEqual(shared.values,source)
+})

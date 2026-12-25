@@ -1,6 +1,7 @@
 """The Rootbound. Authored at the colossus 5.2 metre bind height.
 +Y in game is Blender Z, forward +Z in game is Blender -Y.
-The optional neutral reference in /private/tmp is for preview only.
+To preview the bind pose, set ROOTBOUND_REFERENCE to a temp JSON path
+and run node --test test/rootbound-kit.test.js before running Blender.
 """
 from math import pi,tau,sin,cos
 from mathutils import Vector as V
@@ -163,9 +164,9 @@ for m in materials:
     nt=m.node_tree
     n=nt.nodes.new('ShaderNodeVertexColor');n.layer_name='Tint'
     nt.links.new(n.outputs['Color'],nt.nodes['Principled BSDF'].inputs['Base Color'])
-import json
-ref=Path('/private/tmp/colossus-mesh.json')
-if ref.exists():
+import json,os
+ref=Path(os.environ.get('ROOTBOUND_REFERENCE',''))
+if ref.is_file():
     vs,indices=json.loads(ref.read_text())
     me=bpy.data.meshes.new('Rest skin')
     me.from_pydata([(x,-z,y) for x,y,z in vs],[],[indices[i:i+3] for i in range(0,len(indices),3)])

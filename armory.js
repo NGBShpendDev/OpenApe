@@ -1,3 +1,4 @@
+import {explain} from './items.js'
 import {slotNames,baseSlot,sockets,targetSlot,orderByKey,setsFor} from './tide.js'
 import {setPanel} from './market.js'
 import {loadout} from './art/armory/catalog.js'
@@ -93,7 +94,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
       <div class="commit">${apply?'<button data-equip></button><small></small>':'<small>Preview only · Saves stay unchanged</small>'}</div>
     </div>
     </section>
-    <div class="gearKeys">${shop?'<button data-market>River Guild &nbsp; <span class="crowns">'+equipment.gold+' gold</span></button>':''}<span><kbd>←</kbd><kbd>→</kbd> Browse</span><span><kbd>↑</kbd><kbd>↓</kbd> Switch slot</span>
+    <div class="gearKeys">${shop?'<button data-market>River Guild &nbsp; <span class="crowns">'+equipment.gold+' Mudmarks</span></button>':''}<span><kbd>←</kbd><kbd>→</kbd> Browse</span><span><kbd>↑</kbd><kbd>↓</kbd> Switch slot</span>
       ${apply?'<span><kbd>Enter</kbd> Equip</span><span><kbd>Esc</kbd> Close</span>':''}</div>`
   const find=sel=>root.querySelector(sel)
   const stage=find('.model')
@@ -151,7 +152,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
     const clash=item.slot==='ring'&&equipped[slot==='ring'?'ring2':'ring']===item.id
     if(apply)find('.wearing').innerHTML=!worn?'<div class="bare">Empty slot &nbsp; · &nbsp; Hero level '+equipment.level()+'</div>':`<button data-worn="${slot}" style="--worn:${worn.rarity.color}">
         ${portrait(worn)}<span><small>Equipped · ${worn.rarity.name}</small>${worn.name}${suffix(worn.id)}</span></button>`
-    find('.description').innerHTML=`<div class="provenance"><b>${item.rarity.name}</b><span class="${locked?'need':''}">Lv. ${required}</span></div>
+    find('.description').innerHTML=`<div class="provenance"><b>${item.rarity.name}</b><span class="${locked?'need':''}">Lv. ${required}${item.magic?' · Magic '+item.magic:''}</span></div>
       <h3>${fullSet?orderByKey[item.set].name:item.name+suffix(item.id)}</h3><div class="origin">${fullSet?'Full set preview':item.kind} · ${item.land}</div>
       ${apply?compareStats(equipment.stats,equipment.totals(data),slot,baseHealth,manaRate):''}
       ${item.set?setPanel(item,data):'<p>'+item.lore+'</p>'}
@@ -171,11 +172,15 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
       info.textContent=!owned?source:locked?'Collected · Hero level '+equipment.level():
         required!==item.level?'Legacy gear · Level requirement waived':item.tier===0?item.source:
         rank===maxForge?'Fully reinforced · Extras grant a ward':'Reinforcement '+rank+' / '+maxForge+' · Upgrade in the workshop'
+      if(owned&&!equipment.canWear(item.id)){
+        info.textContent=explain(equipment.check(item.id))
+        if(!locked)equip.textContent='Requirements unmet'
+      }
       if(fullSet)info.textContent='Return to a single item to equip or buy it.'
       if(!fullSet&&!owned&&shop&&item.price){
         const buy=document.createElement('button')
         buy.dataset.purchase=item.id
-        buy.textContent='Visit merchant · '+equipment.price(item.id,region)+' gold'
+        buy.textContent='Visit merchant · '+equipment.price(item.id,region)+' Mudmarks'
         info.append(buy)
       }
     }
@@ -224,7 +229,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
     if(!apply||find('[data-equip]').disabled)return
     const next=selection()
     if(equipped[slot]===selected[slot])delete next[slot]
-    if(!apply(next,slot))return
+    if(!apply(next,slot)){find('.commit small').textContent='Free a pack slot before swapping gear.';return}
     if(next[slot])equipped[slot]=next[slot]
     else delete equipped[slot]
     sound('take')

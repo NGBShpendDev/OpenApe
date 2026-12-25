@@ -101,16 +101,14 @@ export function strikeFx(shapes,p,batch,low,reduced){
        q.rotation.set(PI,b,0,'YXZ')
        q.scale.set(1.45,2.8,.84)
      })
-   }else if(f==='wave'||f==='flame'||f==='volcano'&&(variant||beat===1)){
-     const water=f==='wave'||first,huge=f==='volcano'
-     formation(water?'Breaker':'Flare',huge?14:10,water?.54:.67,(q,u,i,b,n)=>{
+   }else if(f==='wave'){
+     formation('Breaker',8,.48,(q,u,i,b)=>{
        const v=max(0,min(1,(u-.04*(i%3))*1.1))
-       const radius=r*(.16+(water?.62:.57)*ease(v))*(huge&&variant?.56+.22*beat:1)
-       const angle=yaw+b
+       const radius=r*(.16+.62*ease(v)),angle=yaw+b
        q.position.set(at.x+sin(angle)*radius,at.y-.04,at.z+cos(angle)*radius)
-       q.rotation.set(water?v*.28:.31-.53*v,angle,.13*sin(b*4+v*7),'YXZ')
-       const h=peak(v)*(huge?water?2.82:5.2:water?1.37:2.72)*(.91+.19*sin(b*4))
-       q.scale.set((water?1.45:huge?2.8:1.93)*peak(v),h,h)
+       q.rotation.set(v*.28,angle,.13*sin(b*4+v*7),'YXZ')
+       const h=peak(v)*(.91+.19*sin(b*4))
+       q.scale.set(1.45*peak(v),h,h)
      })
    }else if(f==='toll'||f==='dome'||f==='bash'){
      shield(at,dir,r,f==='bash')

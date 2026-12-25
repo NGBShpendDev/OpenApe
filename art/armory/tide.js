@@ -1,6 +1,11 @@
 import * as T from 'three'
 import {orderByKey,setsFor} from '../../tide.js'
 
+export async function loadKit(load){
+ const [regional,mages]=await Promise.all([load('armory/tide'),load('armory/mages')])
+ return {getObjectByName:name=>regional.getObjectByName(name)??mages.getObjectByName(name)}
+}
+
 // Cache immutable geometry by style and mirror instances across paired bones.
 const library=new Map()
 const surface=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,metalness:.48,roughness:.34,side:T.DoubleSide})

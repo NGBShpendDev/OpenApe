@@ -15,7 +15,7 @@ export const coasts=[
  const at=(r,u=0)=>[r*sin(a)+u*cos(a),-r*cos(a)+u*sin(a)]
  const side=i%2?1:-1
  return {i,name,beast,form,element,task,letter,clue,answer,at,side,
-   camp:at(464),trial:at(582,side*83),spire:at(696),den:at(640,-side*69)}
+   camp:at(464),portal:at(634,side*84),survey:at(535,side*65),post:at(581,-side*77),trial:at(582,side*83),spire:at(696),den:at(640,-side*69)}
 })
 export const bearing=(x,z)=>(round(atan2(x,-z)*4/PI)+8)%8
 export const coastAt=(x,z)=>x<=800&&x*x+z*z>412**2?coasts[bearing(x,z)]:null
@@ -48,7 +48,8 @@ function node(x,z,road=false){
  if(r<346||r>772)return road?0:-4
  const i=bearing(x,z),a=i*PI/4,u=x*cos(a)+z*sin(a),v=x*sin(a)-z*cos(a)
  const cross=abs(r-585-4*sin(abs(u)*.038)),spine=abs(u-4*sin(v*.04))
- const route=min(spine,cross)
+ const village=hypot(v-464,u),gate=hypot(v-634,u-84*coasts[i].side)
+ const route=min(spine,cross,village<22?abs(village-6)+.52:99)
  if(road)return fade((4-route)/3)
  const ripple=sin(x*.081+z*.044)+cos(z*.098-x*.032)+.44*sin(.21*x+.17*z)
  const beach=1-hypot((v-583)/172,u/(179+22*cos(i*7)))+.046*ripple
@@ -61,6 +62,10 @@ function node(x,z,road=false){
    const side=site===582?83:site===640?-69:0
    h+=(2.5-h)*fade((29-hypot(v-site,u-side*coasts[i].side))/15)
  }
+ // Terrace the waterfront and cut a level apron into the cliff at the gate.
+ h+=(2.5-h)*fade((36-village)/12)
+ h+=(3-h)*fade((26-gate)/12)
+ for(const dist of [hypot(v-535,u-65*coasts[i].side),hypot(v-581,u+77*coasts[i].side)])h+=(3-h)*fade((16-dist)/9)
  h=-4+fade((r-346)/21)*(4+h+.15*ripple)
  return row[k]=h
 }

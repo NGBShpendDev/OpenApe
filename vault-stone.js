@@ -104,5 +104,5 @@ export function vaultStone(i,hue){
     }
     return m
   }
-  return {coat,occlude,light,tick:t=>{clock.value=t}}
+  return {coat,occlude,light,dispose:()=>mask.dispose(),tick:t=>{clock.value=t}}
 }

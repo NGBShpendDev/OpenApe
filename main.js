@@ -1,3 +1,9 @@
+import {createRunners} from './reed-runners.js'
+import {createTrials} from './boss-trials.js'
+import {major,breakGuard,pressure,dragonLink,canAmbush,forgetBattle,rally} from './battlecraft.js'
+import {fieldSound} from './foley.js'
+import {createDesigner} from './castle-editor.js'
+import {regions as rewardRegions} from './rewards.js'
 import {workRewards} from './field-talents.js'
 import {footfalls} from './footfalls.js'
 import {tiers,homeCost as buildCost,complete,quote} from './homestead.js'
@@ -41,6 +47,7 @@ import {timingBand,timedTap} from './crossing.js'
 import {radius as mapRadius} from './biomes.js'
 import {createLens} from './lens.js'
 import {createChronicle} from './chronicle.js'
+import {createCourt} from './court.js'
 import {createSaga} from './saga.js'
 import {changePhase,recover,interrupt,resetEncounter,createCrowd} from './encounters.js'
 import {createCombat,phaseOf,ranged} from './combat.js'
@@ -52,7 +59,7 @@ const $=id=>document.getElementById(id)
 const v=(...a)=>new T.Vector3(...a)
 export async function start(slot,stage,autoplay=false,element,trial=false){
  const key=autoplay||trial?null:saveKey(slot)
- const save={seals:0,house:0,tamed:[],logs:0,pearls:0,herbs:0,meals:2,fish:0,kills:0,crowned:false,ward:0,ridden:0,hunt:0,bosses:0}
+ const save={seals:0,house:0,tamed:[],logs:0,pearls:0,herbs:0,meals:0,fish:0,kills:0,crowned:false,ward:0,ridden:0,hunt:0,bosses:0}
  const bounties=crownHunts.map(row=>row[0])
  let first=true,storage=true
  try{
@@ -65,7 +72,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    try{localStorage.setItem(key+'.previous',previous)}catch{/* Keep the live slot writable even if storage is full. */}
   }
  }catch{storage=false}
+ let rewards
  function persist(){
+  rewards?.progress()
   if(autoplay||trial)return true
   if(!storage)return false
   try{save.savedAt=Date.now();localStorage.setItem(key,JSON.stringify(save));return true}
@@ -79,12 +88,23 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  const starter=elementOf(save.dragon)
  const skills=createSkills(save,persist)
  const {equipment}=skills
+ rewards=equipment.rewards
+ if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('devInventory')==='1'){
+   window.grantItem=(id,n=1)=>{
+     if(!Object.hasOwn(equipment.inventory.items,id)||!Number.isSafeInteger(n)||n<1||n>999)return false
+     if(gearCatalog[id]){
+       for(let j=0;j<n;j++){equipment.pending.push(id);equipment.collect(id)}
+     }else equipment.inventory.reserve(id,equipment.inventory.add(id,n))
+     persist()
+     return true
+   }
+ }
  await stage('Lighting the mire',20)
  const {scene,camera,renderer,draw,lightHatch,weather}=atmosphere($('view'),height)
  save.worldTime=readTime(save.worldTime)
  const almanac=$('almanac')
  await stage('Shaping the landscape',38)
- const [hero,world,forms,drake,breath,crests,kit,ornaments,shapes,dialModel,echo]=await Promise.all([createHero(load,save.gear),createWorld(scene,load),load('combat-forms'),load(starter.model),load('dragon/starters/breath'),load('boss-forms'),load('crossing'),load('finishers'),load('strike-shapes'),load('chronicle/dial'),load('dragon/echo')])
+ const [hero,world,forms,drake,breath,crests,kit,ornaments,shapes,dialModel,echo,concordModel,runnerModel]=await Promise.all([createHero(load,save.gear),createWorld(scene,load),load('combat-forms'),load(starter.model),load('dragon/starters/breath'),load('boss-forms'),load('crossing'),load('finishers'),load('strike-shapes'),load('chronicle/dial'),load('dragon/echo'),load('dragon/concord'),load('fieldcraft/runner')])
  await stage('Gathering the realm',65)
  const realm=await furnish(scene,world,save),fx=effects(scene)
  const combat=createCombat(scene,fx,crests,()=>preferences.motion)
@@ -114,7 +134,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    }
  },book,enemies,sites,persist)
  const growth=createGrowth(save,skills,book,scene,hero.root,handle)
- const drops=createLoot(scene,p,equipment,fx,hud,persist,handle)
+ const drops=createLoot(scene,p,equipment,fx,hud,persist,handle,floor)
  const {min,max,abs,cos,sin,atan2,hypot,PI}=Math
  const clamp=T.MathUtils.clamp,damp=T.MathUtils.damp
  const dist=a=>hypot(p.x-a.x,p.z-a.z)
@@ -127,7 +147,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  let hudDue=0,step=0,falling=false,wardReady=0,boundary=0,stagger=0,ceremony=0
  let locked=null,parry=0,parryReady=0,lastSpell=0,spellTicket=null,combo=0,comboEnd=0,frostUntil=0,queued=null
  let failedAt=0,lockWeight=0,iframe=0
- const traversal=createTraversal(floor)
+ const traversal=createTraversal((x,z)=>realm.estate.keep.above?realm.estate.keep.height():floor(x,z))
  const scatterStep=footfalls(scene)
  const footprints=groundContact(scene,hero,traversal.surface,sites,enemies)
  let jumpPressed=false
@@ -139,7 +159,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  const visual=createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,()=>preferences.motion,spellFx.impacts)
  const fighting=createFighting({
    save,book,p,aim,enemies,combat,spellFx,hit,fail,persist,blocked,target:enemyTarget,
-   visual,onFinisher:()=>dragon.link(),
+   visual,onFinisher:id=>dragon.link(id),
    read:()=>({casting:!!queued,busy:!!work||!!traversal.active,ride:ride>=0,air:falling,
      full:hp>=maxHp(),recovery:max(0,dodge*.46,(parry-.36)*.55,(cast-.56)*castDuration),mana,stamina}),
    spend:(k,n)=>{if(k==='mana')mana-=n;else stamina-=n},
@@ -169,7 +189,12 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      fighting.press(i,manual)
    }
  }
- const dragon=createDragon({echo,impacts:spellFx.impacts,onRelease(variant,kind){
+ const dragon=createDragon({echo,concordModel,concordReward(type,n){
+   if(type==='mana')mana=min(100,mana+n)
+   if(type==='stamina')stamina=min(100,stamina+n)
+   if(type==='guard')iceShell=max(iceShell,t+n)
+   if(type==='dragon')dragon.life.heal(n)
+ },impacts:spellFx.impacts,onRelease(variant,kind){
    if(variant===19&&kind==='ice')iceShell=max(iceShell,t+6)
    if(variant===19&&kind==='dark')mana=stamina=100
  },enemies,handle,model:drake,breath,scene,p,save,skills,heal:n=>{hp=min(maxHp(),hp+n)},hud,fx,persist,floor,aim,blocked,damage,reduced:()=>preferences.motion})
@@ -177,6 +202,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  const sky=flight.state
  const follow=chase(),convergence=v()
  function teleport(x,z){
+   court.reset()
+   duels.stop()
+   realm.estate.keep.reset()
    chronicle.reset()
    follow.reset();convergence.set(0,0,0)
    flight.setMounted(false,t)
@@ -190,24 +218,36 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    missiles.length=0
    crowd.reset()
    for(const e of enemies){
-     resetEncounter(e)
+     resetEncounter(e);forgetBattle(e)
      e.burn=null
      if(e.attack)combat.cancel(e)
    }
    if(locked)locked.locked=false
    locked=null;yaw=x>800||(x===0&&z===12)?0:atan2(x,-z);hero.root.rotation.y=PI-yaw
  }
- const canTravel=()=>quiet<=0&&ride<0&&!work&&alt<1&&!falling&&!enemies.some(e=>!e.dead&&dist(e.pos)<18&&e.chasing)
+ const canTravel=()=>!duels.active&&quiet<=0&&ride<0&&!work&&alt<1&&!falling&&!enemies.some(e=>!e.dead&&dist(e.pos)<18&&e.chasing)
+ if(save.story?.heardLyra)save.story.heardSage=true
  const chronicle=createChronicle({save,fresh:first&&!trial&&!autoplay,model:dialModel,world,scene,realm,p,persist,hud,fx,floor,combat})
+ const duels=createTrials({save,p,hud,ready:()=>canTravel()&&!keep.above&&!keep.moving&&p.x<800&&!director&&!trial&&save.chronicle.focus!=='race',
+   travel:teleport,reset:resetEnemy,persist,prepare:e=>{
+    hp=maxHp();mana=stamina=100;iframe=1;quiet=hurt=0
+    if(e){yaw=0;lock(e)}
+   }})
+ const runners=createRunners({model:runnerModel,scene,ecology,p,floor,sites,save,hud,fx,persist})
+ chronicle.trials=duels
  hud.route(chronicle.objective)
+ for(const e of enemies)if(e.seal===4||e.boss===4)e.o.reduced=()=>preferences.motion
+ const court=await createCourt({scene,combat,camera,hero,world,realm,dragon,draw,clock:()=>t,save,sites,p,floor,persist,clear(){
+   keys.clear();drag=buffered=null;jumpPressed=false;fighting.clearBuffer()
+ }})
  if(save.spawn)teleport(sx,sz)
- const saga=createSaga({chronicle,kit,fx,scene,save,p,world,realm,skills,persist,hud,hero,camera,canTravel,teleport})
+ const saga=createSaga({bearing:()=>yaw,renderer,court,chronicle,kit,fx,scene,save,p,world,realm,skills,persist,hud,hero,camera,canTravel,teleport})
  const lens=createLens(camera,$('view'),drawPhoto,floor)
  function photo(){
    if(muted()||director)return
    keys.clear();drag=null;lens.open(look)
  }
- const muted=()=>lens.active||$('system').open||$('panel').open||skills.open||saga.open
+ const muted=()=>court.active||lens.active||$('system').open||$('panel').open||skills.open||saga.open
  // Keep impact labels anchored in the world while the player turns.
  const hits=[],screen=v()
  function hit(at,text,color='#ffeac0',height=1.6){
@@ -247,9 +287,17 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(save.skills[skill].xp===before)persist()
  }
  const home=sites.find(s=>s.type==='construction'),estate=realm.estate
+ const keep=estate.keep
  const homeCost=()=>buildCost(save.house,skills.has('construction'))
  const local=()=>ride<0&&!work&&!falling&&!dodge&&dist(home)<5&&p.z<34
- const life=homeLife({save,p,hud,skills,estate,dragon,rest,rideOn,persist,gain,homeCost,local,
+ const designer=createDesigner({scene,camera,estate,save,p,hud,persist,hero,dragon,clear(){keys.clear();drag=buffered=null;jumpPressed=false}})
+ const canDecorate=()=>save.house>0&&!work&&!falling&&!dodge&&ride<0&&!director&&!keep.tower&&!keep.moving&&!estate.busy&&abs(p.x)<20&&p.z>=27&&p.z<56
+ function decorate(){
+   if(canDecorate())designer.open()
+   else if(keep.tower)hud.toast('Ride down to the yard to decorate')
+   else hud.toast('Stand on your plot on foot after building a cottage')
+ }
+ const life=homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,rest,rideOn,persist,gain,homeCost,local,
     clear(){keys.clear();drag=buffered=null},begin(item){if(local())action(home,item)},sound,fx})
  const tameCost=b=>max(1,b.cost-Number(skills.has('taming'))-Number(skills.has('taming',8)))
  function siteLabel(s){
@@ -335,20 +383,23 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    }
  }
  function action(s,project=null){
-   if(s.type==='estate'){if(!s.disabled)life.interact(s.key);return}
+   if(s===keep.near(p)&&s.key==='Lift')return keep.travel(()=>{keys.clear();drag=buffered=null},()=>{velocity.set(0,0,0);traversal.reset();jumpPressed=false},sound)
+   if(s.type==='estate'){if(!s.disabled&&s.key!=='Lift')life.interact(s.key);return}
    if(project&&quote(save,project,skills.has('construction')).reason)return
    const k=s.type,bag=save
    if(k==='merchant'){keys.clear();drag=null;return hud.open('Market',s.region)}
+   if(k==='runner')return runners.catchRunner(s)
    if(k==='dial'){keys.clear();drag=null;return chronicle.align(s.i)}
+   if(k==='court')return court.open()
    if(k==='story'){
      keys.clear();drag=null
      if(s.kind==='guide')chronicle.credit(1)
-     if(s.kind==='keeper'&&!(save.story.met&1<<s.number))chronicle.clear()
+     if(s.kind==='keeper'&&!(save.story.met&1<<s.number)&&!save.chronicle.focus?.startsWith('trail:'))chronicle.clear()
      return saga.interact(s)
    }
    if(k==='throne'){
     if(save.crowned)return rest()
-    if(save.seals!==7)return hud.toast('Defeat both guardians and Gravemaw first')
+    if(save.seals!==7)return hud.toast('Defeat both guardians and Razz first')
     save.crowned=true;ceremony=t+3.8;persist();fx.emit(p,0xffdf63,7,72);hud.reveal('King Ape of Mudtopia')
     hud.toast('The Mudwater Crown is yours · Royal regalia unlocked at Cypress Rise')
     return
@@ -378,7 +429,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
       const res={woodcutting:'logs',foraging:'herbs',fishing:'fish',cooking:'meals'}[k]
       const count=(k==='cooking'?1:skills.power(k)*(k==='fishing'?1:2))+specialty+Number(skills.has(k,8))
       const amount=Math.floor(count+Math.random())
-      bag[res]+=amount;msg='+'+amount+' '+res
+      const left=equipment.inventory.add(res,amount)
+      if(left)rewards.spawn('ground',[{id:res,quantity:left}],p)
+      msg='+'+(amount-left)+' '+res+(left?' · '+left+' on ground · Shift U':'')
       if(s.bush||s.tree)s.ready=t+14
     }
     const base=k==='construction'?80:k==='taming'?75:30
@@ -394,13 +447,15 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    }}
  }
  function findSite(){
+   if(keep.moving)return null
+   if(keep.near(p))return keep.near(p)
    let best=null,d=Infinity
    for(const s of sites){
-     if(s.disabled||s.ready>t||s.beast&&save.tamed.includes(beasts.indexOf(s.beast)))continue
+     if((s.storey||0)!==keep.level||s.disabled||s.ready>t||s.beast&&save.tamed.includes(beasts.indexOf(s.beast)))continue
      const gap=dist(s)
      if(gap<d&&gap<(s.range??(s.beast?4:s.type==='construction'?5:s.type==='story'?3.6:2.75))){d=gap;best=s}
    }
-   if(!best&&height(p.x,p.z)<.12)best={type:'fishing',x:p.x,z:p.z,label:'Fish the shallows'}
+   if(!keep.above&&!best&&height(p.x,p.z)<.12)best={type:'fishing',x:p.x,z:p.z,label:'Fish the shallows'}
    return best
  }
  function enemyTarget(forHud=false){
@@ -423,9 +478,10 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  }
  function blocked(e){
    if(e.dungeon&&!visibleInVault(e,p))return 'The stone wall blocks your aim'
-   if(e.dungeon&&e.guard===2&&save.depths[e.vault].lit!==3)return 'Awaken both shrines to unseal the vault'
-   if(e.seal===4&&(save.seals&3)!==3)return 'Break both guardian seals to wound Gravemaw'
-   if(e.boss===4&&(!save.crowned||(save.bosses&7)!==7))return 'Mordane is sealed · Claim the crown and three embers'
+   if(e.hall!=null&&e.guard===2&&save.ports[e.hall]?.lit!==3)return 'Awaken both seals to challenge the warden'
+   if(e.hall==null&&e.dungeon&&e.guard===2&&save.depths[e.vault].lit!==3)return 'Awaken both shrines to unseal the vault'
+   if(e.seal===4&&(save.seals&3)!==3)return 'Break both guardian seals to wound Razz'
+   if(e.boss===4&&(!save.crowned||(save.bosses&7)!==7))return 'Razz is sealed · Claim the crown and three embers'
    return ''
  }
  function fail(msg){
@@ -471,7 +527,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  let iceShell=0
  function empower(raw,i){
    if(i!==8&&raw>0&&chronicle.counter(t)){
-     raw*=1.5;hit(p,'Counter · +50%','#ffde82',2.6)
+     raw=Math.round(raw*1.5);hit(p,'Counter · +50%','#ffde82',2.6)
      if(!preferences.motion)fx.emit(p,0xfacd68,1,12)
    }
    if(i===8||!equipment.active.length||raw<=0)return raw
@@ -482,7 +538,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      hp+=proc.heal
      raw+=proc.bonus
      stamina=min(100,stamina+proc.restore)
-     mana=min(100,mana+proc.restore)
+     mana=min(100,mana+proc.restore+(proc.mana||0))
      if(proc.shield)iceShell=t+proc.shield
      hit(p,set.power,'#'+set.color.toString(16).padStart(6,'0'),2.45)
      if(!preferences.motion){
@@ -496,8 +552,21 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(e.dead)return
    if(blocked(e)){fail(blocked(e));return}
    const multiplier=reaction(e,i,t),shatter=multiplier===2,burst=multiplier>1
-   const raw=i===8&&!styleHit.burn?dragon.empower(e,styleHit.amount,styleHit.variant):empower(styleHit?.amount??damageFor(skills,i,scale*multiplier),i)
-   const amount=e.openUntil>t&&i!==8?Math.round(raw*1.25):raw
+   const raw=styleHit?.concord?styleHit.amount:i===8&&!styleHit.burn?dragon.empower(e,styleHit.amount,styleHit.variant):empower(styleHit?.amount??damageFor(skills,i,scale*multiplier),i)
+   const ambush=i!==8&&canAmbush(e,p)&&ecology.sight(e.pos,p)
+   const link=dragonLink(e,t,i===8,styleHit?.burn)
+   const bonus=i===8?1:e.brokenUntil>t?1.5:e.openUntil>t?1.25:ambush?1.4:1
+   const amount=Math.round(raw*bonus*(link?1.35:1))
+   if(ambush)hit(e.pos,'Ambush · +40%','#ffe499',e.h+.32)
+   if(link){
+     stamina=min(100,stamina+16);mana=min(100,mana+16)
+     hit(p,'Twin strike · +35%','#99ffed',2.4);fieldSound('link')
+     if(!preferences.motion)combat.lightning(dragon.root.position.clone().add(v(0,1.1,0)),e.pos.clone().add(v(0,e.h*.58,0)),0x68ffe1)
+   }
+   if(e.rally&&!styleHit?.burn){
+     e.rally=null;e.stunned=t+.85;e.openUntil=t+1.1
+     hit(e.pos,'Rally interrupted','#9cffe2',e.h+.8)
+   }
    if(i!==8){
      if(t>streak.until||!streak.hits){streak.hits=0;streak.total=0}
      streak.hits++;streak.total+=min(amount,e.hp);streak.until=t+2.2
@@ -507,11 +576,12 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    const form=['bolt','fire','drain','hail','storm','parry','starfall','reversal','companion'][i]
    const profile=styleHit?.profile??strikeProfile(shatter?'shatter':form,burst||i===4&&scale>1)
    const color=styleHit?.color??spells[i]?.color??0xffe7b0
+   if(i!==8)pressure(e,t,profile,i===5||link)
    const broken=!styleHit?.burn&&reactions.strike(e,profile,t,color)
    if(broken)hit(e.pos,'Stagger','#ffdc91',e.h+.32)
    if(i!==8&&e.hp>0)dragon.support(e)
-   if(!styleHit?.burn)ecology.signal(e,t)
-   if(i===8&&!styleHit.burn){
+   if(!styleHit?.burn)ecology.signal(e,t,p)
+   if(i===8&&!styleHit.burn&&!styleHit.concord){
      const frozen=e.frozen
      const drain=dragonImpact(starter.id,e,t,dealt,dragon.knows,styleHit.variant)
      if(dragon.knows(14)){
@@ -547,13 +617,18 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     combat.cancel(e);resetEncounter(e)
     if(locked===e)lock(null)
     e.hp=0;e.dead=e.seal||e.boss?Infinity:28;e.deathAge=0;e.ring.visible=false;e.soaked=e.charged=e.frozen=0;e.burn=null
+    if(duels.victory(e)){
+      iframe=2;fx.emit(e.pos,0xffdf9f,e.h,25)
+      return true
+    }
     const gold=drops.spawn(e)
-    hit(e.pos,'+'+gold+' gold','#ffdb75',e.h+.73)
+    hit(e.pos,'+'+gold+' Mudmarks','#ffdb75',e.h+.73)
     save.seals|=e.seal;save.kills++;if(vital(16))hp=min(maxHp(),hp+8)
     dragon.earn(8);dragon.train(20)
     if(e.boss)save.bosses|=1<<(e.boss-1)
     const hadPin=save.story?.pin,hadSpark=save.story?.oracle
     saga.kill(e)
+    if(!trial&&!director&&!autoplay&&(e.seal===4||e.boss===4))court.victory(e)
     chronicle.kill(e)
     if(!hadPin&&save.story?.pin)hit(p,'Foundry pin recovered','#ffde85',2.4)
     if(!hadSpark&&save.story?.oracle)hit(p,'Lantern spark recovered','#97ffd4',2.4)
@@ -567,7 +642,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
       persist()
       return true
     }else if(e.seal){
-      hud.reveal(e.seal===4?'The throne awaits':save.seals===3?'The gate to Gravemaw opens':'One guardian seal remains')
+      hud.reveal(e.seal===4?'Sage is free · Meet her at the throne':save.seals===3?'The gate to Razz opens':'One guardian seal remains')
       if(e.seal===4||e.seal===1||save.seals===3)hud.toast('Cypress Rise · New legacy plans available with Shift H')
       mana=100;hp=min(maxHp(),hp+25);save.meals++;loot=' · +1 meal'
     }else if(save.crowned&&e.name===bounties[save.hunt%bounties.length]){
@@ -645,7 +720,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      if(landed||!e||radius){
        sound('impact',i)
        spellFx.impact(q,i,detonated,e)
-       if(i!==4)fx.emit(q,color,i===1?3.8:1.55,i===1?20:9)
+       if(i===1||i===3)fx.flash(q,color,i===1?3.8:1.55)
+       else if(i!==4)fx.emit(q,color,1.55,9)
      }
      if(landed){
        visual.spellHit(i,q,detonated||empowered)
@@ -678,6 +754,11 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    combat.cancel(e)
    e.cd=e.boss?1.25-.22*(e.phase-1):e.seal?1.35-.19*(e.phase-1):1.8
    recover(e,a,t)
+   if(e.boss===4&&a.beat===3&&!e.trial&&ride<0&&(!threatened||dodge>0||parry>.39)){
+     e.cd=3.1;e.openUntil=t+e.cd
+     court.assist(e,true)
+     hit(e.pos,"Sage holds the core · Strike!", "#92ffdf",e.h*.6)
+   }
    if(a.rush)e.rush={left:min(a.d+1,12),x:sin(a.yaw),z:cos(a.yaw)}
    if(dist(e.pos)<22)sound('impact')
    if(a.low&&alt>.88)return
@@ -694,7 +775,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      mana=min(100,mana+20)
      hit(p,perfect?'Perfect dodge · Counter ready':'Evaded · +20 mana',perfect?'#ffe095':'#acf1ff')
      if(perfect){
-       chronicle.prime(t);impactTime=max(impactTime,.105)
+       pressure(e,t,{form:'roll'},true);chronicle.prime(t);impactTime=max(impactTime,.105)
        if(!preferences.motion)fx.seal(p,new T.Color(0xfce6aa),2.2)
      }
      gain('vitality',16,'',true)
@@ -720,10 +801,11 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      if(ride===3&&dragonHit)dragon.hurt(harm)
      if(a.element===2)frostUntil=t+1.45
      if(a.name==='Sapping roots')e.hp=min(e.max,e.hp+harm)
-     chronicle.hit();fighting.hurt();streak.hits=0;buffered=null;hp-=harm;hit(p,'−'+harm+(a.element===2?' · Chilled':''),'#ff9685')
+     duels.hurt();chronicle.hit();fighting.hurt();streak.hits=0;buffered=null;hp-=harm;hit(p,'−'+harm+(a.element===2?' · Chilled':''),'#ff9685')
      stagger=.17;hurt=.46;quiet=5;work=null;combo=0
      gain('vitality',9,'',true)
      if(hp<=0){
+       if(duels.active){duels.defeat();return}
        chronicle.death(e)
        teleport(...spawn())
        iframe=2;cool.fill(0)
@@ -733,6 +815,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    }
  }
  function resetEnemy(e){
+   forgetBattle(e)
    e.burn=null
    reactions.clear(e)
    combat.cancel(e);resetEncounter(e);e.chasing=false;e.angry=0;e.soaked=e.frozen=e.stunned=e.charged=0
@@ -741,10 +824,10 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    else e.pos.set(e.x,floor(e.x,e.z),e.z)
    e.cd=1.25
  }
- function monsters(dt){
+ function monsters(dt,front){
    const speed=velocity.length()
    wildlife.tick(t,dt,p,enemies,alt>4?0:cast>0?12:speed>6?8:4)
-   ecology.update(t,dt,p,alt,speed,cast,wildlife.animals)
+   ecology.update(t,dt,p,alt,speed,cast,wildlife.animals,front)
    crowd.update(enemies,t)
    for(const e of enemies){
     if(e.dead){
@@ -772,7 +855,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     if(e.burn){
       const amount=burnTick(e,t)
       if(amount&&!blocked(e)){
-        fx.emit(e.pos,0xff782a,e.h*.55,5)
+        spellFx.impacts.burst('burn',e.pos,e.h)
         damage(e,8,1,{burn:true,amount,label:'Burn',color:'#ff953d'})
         if(e.dead)continue
       }
@@ -788,14 +871,28 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     if(!e.phase)e.phase=1
     if(next>e.phase){
       combat.cancel(e)
+      const firstShift=e.phase===1
       changePhase(e,next,t)
+      if(firstShift&&(e.seal===4||e.boss===4)&&!e.trial){
+       const healed=min(maxHp()-hp,Math.ceil(maxHp()*.25))
+       hp+=healed;mana=min(100,mana+30)
+       court.assist(e,false)
+       hit(p,'Sage’s bell · '+(healed?'+'+Math.round(healed)+' HP':'Mana restored'),'#92ffdf',2.5)
+       fx.emit(p,0x7fffd8,2,18);sound('take')
+      }
+      e.brokenUntil=0
       combat.awaken(e)
       hit(e.pos,next===2?'Phase II':'Phase III','#ffdb86',e.h*.57)
+    }
+    if(major(e)&&breakGuard(e,t,dt)){
+      hit(e.pos,'Guard broken · +50%','#ffde8b',e.h*.53)
+      fieldSound('fracture')
+      if(!preferences.motion){impactTime=max(impactTime,.09);fx.emit(e.pos,0xffce81,e.h*.85,22)}
     }
     const frozen=e.frozen>t
     const stunned=e.stunned>t||frozen&&!e.seal&&!e.boss
     if(stunned){e.flash=0;e.o.animate('hit',dt,frozen?.06:.64);continue}
-    const tick=dt*(frozen?.46:1)
+    const tick=dt*(frozen?.46:1)*(e.trial?.tempo||1)
     e.cd-=tick;e.angry=max(0,(e.angry||0)-dt)
     const leash=e.boss?48:38
     const homeDist=hypot(p.x-e.x,p.z-e.z)
@@ -803,6 +900,33 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     const airborneFoe=ride===3&&alt>=2&&alt<=44&&ranged(e)&&e.angry>0&&homeDist<leash
     const chase=e.chasing=!blocked(e)&&(airborneFoe||alt<2.5&&(inside?d<14&&homeDist<17:ai?ai.chase:
       homeDist<leash&&(d<sight+(e.chasing?5:0)||e.angry>0)))
+    if(major(e)&&chase&&!e.intro){
+      e.intro=true
+      const side=((e.pos.x-p.x)*cos(yaw)+(e.pos.z-p.z)*sin(yaw))/max(1,d)
+      fieldSound('roar',side,[1,.8,1.24,.97,.74][e.boss]||1)
+      if(!preferences.motion)fx.emit(e.pos,0xffc277,e.h*.71,14)
+    }
+    if(ai?.searching&&!ai.noticed){
+      if(d<17)hit(e.pos,'Searching','#ffde95',e.h+.22)
+      ai.noticed=true
+    }else if(ai&&!ai.searching)ai.noticed=false
+    if(ai?.pack.members.length>1&&!e.attack){
+      const ally=e.rally?.target,result=rally(e,dt,t,ecology.sight)
+      if(result==='start'){hit(e.pos,'Rally · Strike to interrupt','#89ffbd',e.h+.3);fieldSound('alarm')}
+      if(result==='healed'){
+        hit(ally.pos,'Rallied · +22%','#85ffe3',ally.h)
+        fx.emit(ally.pos,0x65ffad,1.4,12)
+      }
+      if(e.rally){
+        const a=e.rally.target
+        e.o.rotation.y=atan2(a.pos.x-e.pos.x,a.pos.z-e.pos.z)
+        if(!preferences.motion&&!(e.rally.pulse>t)){
+          e.rally.pulse=t+.35
+          combat.lightning(e.pos.clone().add(v(0,e.h*.6,0)),a.pos.clone().add(v(0,a.h*.5,0)),0x66ffad)
+        }
+        e.o.animate('special',dt,.8);continue
+      }
+    }
     if(ai&&!chase&&!e.attack&&!e.rush){
       e.flash=0
       ecology.patrol(e,t,tick)
@@ -816,7 +940,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     const attackRange=e.boss?32:e.seal?26:ranged(e)?20:lunges&&!(e.turn%3)?9:reach
     let anim='idle',rate=1
     if(e.risingUntil>t){
-      anim='special';rate=.85
+      if(e.seal===4||e.boss===4){anim='taunt';rate=2}
+      else{anim='special';rate=.85}
     }else if(e.openUntil>t){
       anim='idle';rate=.65
     }else if(e.attack){
@@ -886,6 +1011,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    }
  }
  function handle(code){
+   if(keep.moving)return
    estate.stopSurvey()
    dragon.skip()
    if(['Escape','KeyF','KeyX','KeyE','KeyM','KeyK','KeyI','KeyH','KeyJ','KeyU','KeyO'].includes(code)){buffered=null;fighting.clearBuffer()}
@@ -904,7 +1030,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      pause(save,slot,persist,trial,p,trial?null:startAutoplay,photo)
      return
    }
-   if(['KeyM','KeyH','KeyK','KeyI','KeyJ','KeyU','KeyO'].includes(code)){
+   if(['KeyM','KeyH','KeyK','KeyI','KeyJ','KeyU','KeyO','Loot'].includes(code)){
      keys.clear();drag=null
      if(code==='KeyJ'){skills.close();$('panel').close();saga.toggle()}
      else {
@@ -962,9 +1088,10 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(code==='KeyQ'){
      if(!save.meals)return hud.toast('Cook fresh fish at camp first')
      if(hp>=maxHp())return hud.toast('Already at full health')
-     const heal=min(maxHp()-hp,(skills.has('vitality',19)?88:44)*skills.power('cooking'))
+     const heal=min(maxHp()-hp,(skills.has('vitality',19)?88:44)*skills.power('cooking')+(save.legacy==='table'?15:0))
      if(skills.has('cooking',19)){mana=min(100,mana+40);stamina=min(100,stamina+40)}
-     hp+=heal;save.meals--;persist();fx.emit(p,0x8aff89,1.75);hit(p,'+'+Math.round(heal),'#a1ffd5')
+     if(!equipment.use('meals'))return
+     hp+=heal;persist();fx.emit(p,0x8aff89,1.75);hit(p,'+'+Math.round(heal),'#a1ffd5')
    }
    if(code==='Space'&&ride>=0&&ride<2&&!falling&&!work){dy=7.3;falling=true}
    if(code==='KeyF'&&stamina>=(vital(12)?17:22)&&dodge<=0&&!work){
@@ -978,9 +1105,12 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  }
  addEventListener('keydown',e=>{
    if(e.metaKey||e.ctrlKey||e.altKey||$('system').open||$('overlay').hidden)return
+   if(designer.active||court.active)return
    if(lens.active)return lens.key(e)
    if(director)return director.keydown(e)
+   if(e.shiftKey&&e.code==='KeyU'){if(!e.repeat)handle('Loot');return}
    if(e.code==='F2'){e.preventDefault();if(!e.repeat)photo();return}
+   if(e.shiftKey&&e.code==='KeyI'&&!muted()){e.preventDefault();if(!e.repeat)decorate();return}
    if(e.code==='Home'||e.shiftKey&&e.code==='KeyH'){
      e.preventDefault();if(!e.repeat)handle('Home');return
    }
@@ -1063,7 +1193,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    }else{
      const response=ride<0?steeringRate(velocity.x,velocity.z,dir.x,dir.z):12
      if(!traversal.coast)velocity.lerp(dir.multiplyScalar(rate*(sprint?1.55:1)),1-Math.exp(-dt*response))
-     stamina=clamp(stamina+dt*(sprint?(save.coast?.ending==='open'?-9:-13):18+equipment.stats.stamina+(ride<0&&vital(15)?4:0)+(ride<0&&save.chronicle.gift==='road'?4:0)),0,100)
+     stamina=clamp(stamina+dt*(sprint?(save.coast?.ending==='open'?-9:-13)*(save.legacy==='roads'?.75:1):18+equipment.stats.stamina+(save.ports?.[7]?.taken?2:0)+(ride<0&&vital(15)?4:0)+(ride<0&&save.chronicle.gift==='road'?4:0)),0,100)
    }
    if(tech){
      velocity.copy(tech.dir).multiplyScalar(tech.stride||0)
@@ -1086,7 +1216,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    let ground,parkour
    if(ride<0){
      const was=traversal.active?.kind
-     const result=traversal.advance(dt,p,velocity,closeSolids,input)
+     const result=keep.advance(dt,p,velocity,traversal,closeSolids,input,fx,sound,hud)
      parkour=result.pose;ground=result.ground;falling=result.airborne;dy=result.dy
      if(parkour&&was!==parkour.kind&&parkour.kind!=='climb')sound('step')
    }else{
@@ -1152,7 +1282,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    const cameraMotion=follow.tick(dt,{dx,dz,y:p.y,vertical:dy,air:falling,active:ride<0&&ceremony<=t&&!director,
      aim:tracking,range:e?dist(e.pos):30,sprint,roll:dodge,reduced:preferences.motion})
    const tight=cameraMotion.aim
-   const contact=hero.update(dt,t,{aimWeight:tight,technique:tech,guarded:fighting.guarded,style:save.style,speed:tech&&!tech.freedom?0:min(speed,travel/dt),ride:ride>=0,airborne:falling,cast,dodge,crowned:save.crowned,work:work?work.age/work.duration:dragon.carePhase,
+   const contact=hero.update(dt,t,{aimWeight:tight,technique:tech,concord:dragon.concordCast,guarded:fighting.guarded,style:save.style,speed:tech&&!tech.freedom?0:min(speed,travel/dt),ride:ride>=0,airborne:falling,cast,dodge,crowned:save.crowned,work:work?work.age/work.duration:dragon.carePhase,
      vertical:dy,clearance:p.y-ground,turnRate:turn/dt,dragonFlight:ride===3?sky:null,petting:!!dragon.carePhase,workType:work?.s.type??'taming',floor:traversal.surface,parkour,
      moveX:(dx*cos(a)-dz*sin(a))/max(.001,travel),moveZ:(dx*sin(a)+dz*cos(a))/max(.001,travel),
      dodgeYaw:atan2(dash.x,dash.z)-f.rotation.y,hit:hurt/.46,parry,spell:lastSpell,spellBranch:spellTicket?.branch,locked:!!locked||tight>.35,
@@ -1292,12 +1422,14 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    $('overlay').classList.toggle('focusShot',tight>.2)
    lightHatch(dragon.camera(camera,look))
    const buildJob=work?.s===home&&(work.project||save.house<3)?work:null
-   estate.tick(dt,t,p,camera,look,aim,buildJob,preferences.motion,fx)
+   estate.tick(dt,t,p,camera,look,aim,buildJob,preferences.motion,fx,pitch,zoom)
    realm.training.cutaway(p,camera.position)
  }
  let director=null,course=null,handoff=null
  function startAutoplay(){
+   if(duels.active)return hud.toast('Finish or retire from your trial first')
    if(director||trial)return
+   if(keep.above)return hud.toast('Take the sun lift down before starting Autoplay')
    if(!autoplay&&p.x>800)return hud.toast('Leave the vault to travel above ground')
    handoff?.remove()
    keys.clear();drag=buffered=null
@@ -1331,7 +1463,11 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    const elapsed=min(director ? .2 : .06,(now-last)*.001||.016);last=now
    requestAnimationFrame(frame)
    // Render frame zero for loading, then wait for the player to enter.
+   // Capture and QA scripts instrument the first literal gameplay draw below.
+   if(court.active){if(!document.hidden)court.draw(elapsed);return}
+   if(designer.active){designer.frame();draw(t, p);return}
    if(muted()||document.hidden||(now && $('overlay').hidden)||director?.paused)return
+   if(!director&&!trial&&!autoplay&&court.begin())return
    const duration=elapsed*(director?.speed??1)
    const steps=director?max(1,Math.ceil(duration/.05)):1
    const running=director
@@ -1352,15 +1488,17 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    parry=max(0,parry-dt/.55);iframe=max(0,iframe-dt)
    if(t>comboEnd)combo=0
    if(quiet<0)hp=min(maxHp(),hp+dt*((save.coast?.ending==='veil'?2.4:1.4)*skills.speed('vitality')+(vital(11)?1:0)+(save.chronicle.gift==='kin'?1:0)))
-   mana=min(100,mana+dt*((save.story.moth?12:9)+equipment.stats.mana+(vital(13)?3:0)))
+   mana=min(100,mana+dt*((save.story.moth?12:9)+(scene.userData.haven?5:0)+equipment.stats.mana+(vital(13)?3:0)))
    cool.forEach((n,i)=>cool[i]=max(0,n-dt))
    fighting.advance(dt,t)
    motion(dt,rollSpeed)
-   if(chronicle.tick(dt,t))iframe=max(iframe,3)
+   duels.tick(dt)
+   if(chronicle.tick(dt))iframe=max(iframe,3)
    save.worldTime+=dt
    save.played=(save.played||0)+dt
    const front=forecast(save.worldTime,p.x,p.z)
    weather(p,t,front,preferences.motion)
+   runners.tick(t,dt,front,!!director||trial||duels.active||alt>5)
    if(t>hudDue){
      weatherSound(front)
      const status=clockLabel(save.worldTime)+'  ·  '+front.label
@@ -1370,11 +1508,16 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(buffered)spell(buffered.i,false)
    else if(keys.has('Digit1')&&!fighting.pending)attack(0,false)
    reactions.beforeAnimation()
-   projectiles(dt);fighting.resolve(dt);monsters(dt);reactions.tick(dt)
+   projectiles(dt);fighting.resolve(dt);monsters(dt,front);reactions.tick(dt)
    combat.tick(dt,t,$('spellSight').hidden?locked:null,camera);floatHits(dt);fx.tick(dt);realm.tick(t,p)
+   court.tick(t,!trial&&!director&&!duels.active&&!work&&ride<0&&!enemies.some(e=>e.chasing&&!e.dead),t<ceremony)
    saga.update(dt,t)
    world.update(dt,t,p)
    growth.tick(dt)
+   if(Math.hypot(p.x,p.z)>152&&equipment.inventory.state.regions.length<4){
+     const id=rewardRegions[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)]
+     if(rewards.discover(id)){persist();hud.toast('New region · Trail supplies · I to inspect')}
+   }
    drops.tick(dt)
    if(t>hudDue){
     growth.check()
@@ -1396,6 +1539,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     }
     else if(ride===3)hud.prompt('')
     else if(ride>=0)hud.prompt(ride>=2?'Dismount  ·  Space rise  ·  C descend':'Dismount '+beasts[ride].name,0,'R')
+    else if(keep.level&&!near)hud.prompt(keep.location(p)+(keep.tower?' · Return to the disk':' · Decorate'),0,keep.tower?'E':'⇧ I')
     else hud.prompt(t<ceremony||dodge>0||parry>0||cast>0||fighting.action?'':siteLabel(near))
     hud.target(ride===3?flight.stats(hp/maxHp(),stamina):t<ceremony?null:enemyTarget(true),t);$('hit').style.opacity=hurt*1.5
    }

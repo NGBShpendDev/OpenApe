@@ -31,17 +31,26 @@ function beacon(model,item){
   return object
 }
 
-export function createLoot(scene,p,equipment,fx,hud,persist,handle){
+export function createLoot(scene,p,equipment,fx,hud,persist,handle,floor){
   const active=[],queue=[],models=new Map()
   const notice=document.createElement('button')
   notice.id='spoils'
   notice.hidden=true
   notice.setAttribute('aria-live','polite')
   document.getElementById('overlay').append(notice)
+  const nearby=document.createElement('button')
+  nearby.id='nearLoot'
+  nearby.hidden=true
+  nearby.onclick=()=>handle('Loot')
+  document.getElementById('overlay').append(nearby)
+  const markers=new Map()
+  const marker=glow(0xffce79,.85,.85)
+  let scan=0
   let model,shown=0
   load('armory/loot').then(root=>model=root).catch(()=>{model=new T.Group()})
   function spawn(e){
     const {coins,drops}=equipment.spoils(e)
+    equipment.rewards.kill(e,drops.length>1)
     // Resolve simultaneous pickups in signature-first order.
     for(let i=drops.length-1;i>=0;i--){
       const origin=e.pos.clone()
@@ -51,8 +60,9 @@ export function createLoot(scene,p,equipment,fx,hud,persist,handle){
     return coins
   }
   function receive(id){
+    if(!equipment.pending.includes(id))return
     const reward=equipment.collect(id)
-    if(!reward)return
+    if(!reward){hud.toast('Pack full · Collect later with Shift U');return}
     persist()
     queue.push(reward)
     const {item}=reward
@@ -85,6 +95,24 @@ export function createLoot(scene,p,equipment,fx,hud,persist,handle){
   // delivers the item on reload, even when its boss can no longer respawn.
   const recovered=[...equipment.pending]
   function tick(dt){
+    scan-=dt
+    if(scan<=0){
+      scan=.4
+      const piles=equipment.rewards.nearby(p,'hero',40)
+      for(const [pile,o] of markers)if(!piles.includes(pile)){
+        scene.remove(o)
+        markers.delete(pile)
+      }
+      for(const pile of piles)if(!markers.has(pile)){
+        const o=marker.clone()
+        o.position.set(pile.x,floor(pile.x,pile.z)+.45,pile.z)
+        markers.set(pile,o)
+        scene.add(o)
+      }
+      const n=piles.filter(x=>Math.hypot(p.x-x.x,p.z-x.z)<=12).length
+      nearby.hidden=!n
+      if(n)nearby.textContent='Loot nearby · '+n+'  ·  Shift U'
+    }
     if(recovered.length)for(const id of recovered.splice(0))receive(id)
     if(shown>0){
       shown-=dt

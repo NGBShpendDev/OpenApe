@@ -12,6 +12,7 @@ export function dragonMotion(kind='cinder'){
  const cadence=ice?1.09:dark?.88:1
  let phase=.36,stride=0,lift=0,pace=0,power=0,bank=0,pitch=0,coil=0,tuck=0,fold=1,jaw=0,look=0
  let strideRate=0,landing=0,attention=0,droop=0,thrust=0,gaze=0
+ let brake=0,peek=0,flutter=0,stretch=0
  const angles={},scale={},tail=new Float32Array(7)
  const set=(name,x,y=0,z=0)=>{
    const v=angles[name]??=[0,0,0]
@@ -23,12 +24,21 @@ export function dragonMotion(kind='cinder'){
    lift=follow(lift,air,air>lift?8:5)
    pace=follow(pace,min(1,speed*.45),9)
    const climb=flight?.climb||0,boost=flight?.boost||0,dive=flight?.dive||0
-   const glide=ease(speed,6,17)*(1-climb)*(1-boost)
-   power=follow(power,lift*(1-.94*glide)*(1-.94*dive),5.4)
+   const companion=flight?.companion
+   const flare=flight?.flare||0
+   const launch=flight?.launchAge??1
+   const spring=sin(PI*ease(launch,0,.39))
+   const plant=sin(PI*ease(flight?.landAge??1,0,.42))*(flight?.landingForce||0)
+   const glide=companion?flight.glide:ease(speed,6,17)*(1-climb)*(1-boost)
+   brake=follow(brake,companion?max(flight.brake,.74*flight.sink)*air:0,9)
+   peek=follow(peek,companion&&!cast?flight.glance*lift*(1-fire)*(1-abs(roll)):0,6)
+   flutter=follow(flutter,companion?flinch:0,16)
+   stretch=follow(stretch,glide*lift,6)
+   power=follow(power,lift*(1-(companion?.96:.94)*glide)*(1-.94*dive),companion?8:5.4)
    bank=follow(bank,roll*lift,6.7)
-   pitch=follow(pitch,(.34*climb-.53*dive-.083*boost+.048*glide*(1-dive))*lift,6)
+   pitch=follow(pitch,((companion?.21:.34)*climb-.53*dive-.083*boost+.048*glide*(1-dive))*lift+.24*brake-.12*flutter+.37*flare+.094*spring,6)
    const old=phase
-   phase+=dt*cadence*(3.4+power*2.22+young*4.1+1.42*boost+climb*1.6)
+   phase+=dt*cadence*(3.4+power*2.22+young*4.1+1.42*boost+climb*1.6)*(companion?1-.65*stretch:1)
    strideRate=follow(strideRate,min(13,speed*(dark?2.7:ice?3.35:3.1)),12)
    stride+=dt*strideRate
    const clock=t*cadence*(1+.18*young)
@@ -37,9 +47,9 @@ export function dragonMotion(kind='cinder'){
    const stroke=phase+.28*(1-cos(phase)),beat=cos(stroke)
    const ground=flight?.touch||0
    // Absorb a touchdown over several frames, even for the unmounted companion.
-   landing=follow(landing,max(ground,max(0,lift-air)*pace),ground>landing?24:8)
+   landing=companion&&ground?.65:follow(landing,max(ground,max(0,lift-air)*pace),ground>landing?24:8)
    coil=follow(coil,max(ground,landing),15)
-   tuck=follow(tuck,lift*(.28+.72*ease(speed,1,13)),6)
+   tuck=follow(tuck,lift*(.28+.72*ease(speed,1,13))*(1-.85*brake)*(1-.89*flare),6)
    fold=follow(fold,1-lift,air>.5?12:5)
    jaw=follow(jaw,fire,fire>jaw?24:10)
    // Track the turn with the head first, then let the chest and tail catch up.
@@ -57,18 +67,39 @@ export function dragonMotion(kind='cinder'){
    const recoil=.083*(jaw-thrust)+.074*flinch
    out.thump=power>.33&&Math.floor((old-1.1)/(2*PI))!==Math.floor((phase-1.1)/(2*PI))
    out.bank=bank;out.pitch=pitch;out.lift=lift
+   out.power=power;out.glide=stretch
    out.bob=.13*lift+power*(.081*sin(phase-1.4))+.036*walk*(1-cos(2*stride))-.147*coil
+   out.bob+=.084*spring-.055*plant
    set('Withers',.023*breath-.085*lift-.07*power*beat-.12*coil-.047*droop,.031*walk*sin(stride)+.021*shift,.015*shift)
    set('Neck',.035*sin(clock*2.14-.53)-(legacy?.27:.055)*lift-.22*nuzzle-.07*thrust+.09*tuck+recoil-.095*droop,0,.29*bank+.08*gaze*watch)
    set('Nape',.06*beat*power+.08*coil+.022*walk*sin(2*stride-.55)-.10*sniff-.11*droop,.038*shift,.091*gaze*watch+.23*nuzzle+.31*look)
    set('Skull',(legacy?.19:.058)*lift+.026*breath+.22*nuzzle+.05*jaw-.45*pitch-.23*(flight?.aimDown||0)+.038*sniff*sin(clock*9)+recoil,.085*shift+.23*nuzzle-.46*bank,.17*glance*watch+.25*(look-bank))
    const rest=legacy?0:(ice?.30:dark?.035:.39)+.019*breath
    set('Mandible',mix(rest,legacy?-.55:dark?-.30:-.15,jaw)-.09*nuzzle*(1+sin(14*t))-.04*sniff)
+   angles.Withers[0]+=.115*spring-.098*plant+.067*flare
+   angles.Neck[0]+=.124*plant-.055*spring
+   if(companion){
+     // Stabilize the muzzle as the ribcage pumps. Let the eyes lead the
+     // turn toward the player, then follow through with the whole neck.
+     out.bob+=.044*power*sin(stroke-1.65)+.025*stretch*breath
+     angles.Withers[0]+=.084*brake-.064*flutter
+     angles.Neck[2]+=.136*peek
+     angles.Nape[2]+=.133*peek
+     angles.Skull[2]+=.19*peek
+     angles.Skull[1]+=.106*peek+.15*flutter
+     angles.Skull[0]+=.046*power*cos(stroke-.81)-.084*brake+.058*abs(peek)
+     angles.Mandible[0]-=.084*flutter+.04*abs(peek)
+   }
    const blink=(.055+.945*ease(abs((clock+.63*sin(.38*clock)+1.2)%4.7-2.7),0,.145))*(1-.79*droop)
    for(let i=0;i<7;i++){
      tail[i]=follow(tail[i],i?tail[i-1]:bank,10)
      set('Tail'+i,-.014-.016*sin(2*t-i*.6)+lift*.034*cos(phase*.6-i*.4)-.056*pitch,0,
        wag*(.09-.058*lift-.034*attention)*sin(2.24*clock-i*.56)+tail[i]*.205+.039*watch*sin(clock*1.18-i*.47))
+     if(companion){
+       angles['Tail'+i][0]+=.031*power*sin(stroke-.58*i)+.048*brake-.024*stretch
+       angles['Tail'+i][2]+=.026*lift*sin(clock*3.1-i*.68)+.052*flutter*sin(i*.7)
+     }
+     if(!companion)angles['Tail'+i][0]+=.049*flare-.038*spring+.055*plant*cos(.52*i)
    }
    for(const s of [1,-1]){
      scale['Lid'+s]=[1,1,blink]
@@ -84,6 +115,27 @@ export function dragonMotion(kind='cinder'){
      set('Wing'+side,.087*power*sin(stroke),-s*(reach+.108*bank*s),-s*((legacy?.29:dark?.32:.49)*fold+(dark?.43:.54)*sweep+trail))
      set('Carpus'+side,0,-s*(.035+.13*fold+.147*power*cos(stroke-.7)+.075*sweep+.11*shuffle),-s*(legacy?0:(dark?.24:.18)*fold+.09*sweep))
      set('Fan'+side,0,s*(.05+(legacy?.64:.38)*fold-.172*power*cos(stroke-1.28)+.146*sweep),-s*(.12*sweep+(legacy?0:.16*fold)))
+     if(flight&&!companion){
+       // Open the membrane before touchdown. Let the outer fingers fall
+       // behind the shoulder when the dragon drives away from the ground.
+       angles['Wing'+side][0]+=.21*flare-.097*spring
+       angles['Wing'+side][1]-=s*(.17*flare+.105*plant+.25*spring*cos(launch*10))
+       angles['Carpus'+side][2]+=s*(.22*flare-.126*power*max(0,-sin(stroke)))
+       angles['Fan'+side][1]-=s*(.105*spring+.089*flare+.038*glide*sin(4.8*t+s*.6))
+     }
+     if(companion){
+       // Feather the wrists on recovery. Unfurl the fingers just after
+       // the shoulder starts its downstroke, then flare both wings to stop.
+       const recovery=power*max(0,-sin(stroke-.3))
+       angles['Wing'+side][0]+=.12*brake+.063*power*sin(stroke-.65)
+       // The shadow drake has short, broad shoulder membranes. Move
+       // the wrists through more of its arc and spare the wing root.
+       angles['Wing'+side][1]-=s*((dark?-.064:.073)*power*beat+.066*brake+.071*flutter)
+       angles['Carpus'+side][2]-=s*(.23*recovery+.071*stretch)
+       angles['Carpus'+side][1]-=s*(dark?.157:.103)*power*cos(stroke-.94)
+       angles['Fan'+side][2]-=s*(.18*recovery+.067*power*sin(stroke-1.48))
+       angles['Fan'+side][1]+=s*(.14*recovery+.036*stretch*sin(4.8*t+.44*s))
+     }
      for(const front of [true,false]){
        const leg=(front?'Fore':'Hind')+side
        const step=s*(front?1:-1),foot=stride+(front?0:.82*(1-ease(speed,1.5,4.5)))
@@ -91,6 +143,14 @@ export function dragonMotion(kind='cinder'){
        set(leg,(legacy?1:.69)*(.38*swing+(front?-.48:-.29)*lift-(front?.57:.47)*tuck)+(front?-.34:.34)*coil)
        set(leg+'Shin',(front?1:-1)*(.46*flexion+.43*lift+.12*tuck+.56*coil))
        set(leg+'Paw',-.3*swing-.72*lift+.25*tuck)
+       angles[leg][0]+=(front?.39:.26)*flare-.21*spring
+       angles[leg+'Paw'][0]+=.45*flare+.18*plant
+       if(companion){
+         const drift=power*sin(stroke-(front?.64:1.41)+s*.33)
+         angles[leg][0]+=.063*drift+(front?.28:.15)*brake-.082*flutter
+         angles[leg+'Shin'][0]+=(front?1:-1)*.065*drift-(front?.126:.045)*stretch
+         angles[leg+'Paw'][0]+=.094*drift+.22*brake+.11*flutter
+       }
      }
    }
    if(cast)castPose(angles,kind,t,cast)

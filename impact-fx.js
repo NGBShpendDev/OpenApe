@@ -39,9 +39,13 @@ void main(){
     if(kind<.5){
       // Upward convection and erosion. Advance the fine eddies separately
       // from the larger flame column so the hot core stays near its source.
-      float swirl=texture2D(atlas,vec2(.04,.055)+.38*vec2(st.x,fract(st.y*.71-age*.54))).r;
-      st.x+=st.y*(.108*(swirl-.2)+.031*sin(14.*st.y-10.*age));
-      st.y-=.053*age*st.y;
+      float seed=life.w*19.;
+      if(life.w<0.)st.x=1.-st.x;
+      vec2 flow=vec2(st.x*.72+.12*sin(seed),st.y*.64-age*.52+.16);
+      float swirl=texture2D(atlas,.052+.39*clamp(flow,.0,1.)).r;
+      st.x+=st.y*(.19*(swirl-.21)+.046*sin(16.*st.y-12.*age+seed));
+      st.y+=.075*swirl-.071*age*st.y;
+      st.x=.5+(st.x-.5)*(1.+.18*sin(seed+st.y*4.));
     }
     vec2 safe=clamp(st,.008,.992);
     rgb=texture2D(atlas,.5*(safe+offset)).rgb;
@@ -49,10 +53,10 @@ void main(){
     float edge=1.-smoothstep(.43,.495,max(abs(st.x-.5),abs(st.y-.5)));
     // Recover unassociated colour from the black-backed source. Use
     // partial transmission instead of adding white over the whole target.
-    alpha=edge*smoothstep(.05,.66,lum);
+    alpha=edge*smoothstep(.034,.72,lum);
     rgb=rgb*tint/max(.24,lum);
     if(kind<.5){
-      rgb*=vec3(1.21,1.03,.86);
+      rgb*=vec3(1.22,1.08-.38*age,.83-.4*age);
       alpha*=smoothstep(.0,.29,lum-.44*age*age);
     }
     if(kind==2.)alpha=edge*min(1.,lum*1.45);
@@ -137,28 +141,40 @@ export function createImpacts(scene,low,reduced){
  }
  function burst(kind,at,radius,boost=false){
    if(!atlas.image)return
-   const calm=reduced(),count=calm?1:low?4:7
+   const calm=reduced(),count=calm?1:low?5:8
    const size=min(5.6,max(1.6,radius*.81))*(calm?.75:1)
    const strength=calm?.56:1
+   if(kind==='burn'){
+     // A small lick of residual fire on each damage tick, even on a flying foe.
+     const h=min(2.1,radius*.56)
+     const lick=puff(fire,at,h*1.25,h,.46,0xffdbad,.82*strength,
+       h*.23*sin(clock*7),h*.5,h*.23*cos(clock*7),.31*sin(clock*5))
+     lick.vy=h*.47
+     return
+   }
    const base=max(.06,height(at.x,at.z))
    if(kind==='fire'){
+     if(!calm){
+       const core=puff(fire,at,size*.82,size*.62,.31,0xfff4c1,.89,0,0,0,.39*sin(clock*4))
+       core.vy=.84
+     }
      for(let i=0;i<count;i++){
-       const a=i*2.4+clock,r=i?size*(.36+.11*(i%3)):0
-       const x=r*cos(a),z=r*sin(a),h=size*(i?.54+.42*sin(i*7)**2:1.14)
+       const a=i*2.4+clock*3.2,r=i?size*(.24+.098*(i%3)):0
+       const x=r*cos(a),z=r*sin(a),h=size*(i?.38+.44*sin(a*5)**2:1.04)
        const ground=max(.06,height(at.x+x,at.z+z))
-       const flame=puff(fire,at,h*1.08,h,boost?.89:.71,0xffffff,.98*strength,
-         x,ground-at.y+.32*h,z,.22*sin(a),.024*i)
-       flame.vy=h*.29
-       flame.vx=.33*x;flame.vz=.33*z
+       const flame=puff(fire,at,h*(i%2?1.38:1.06),h,(boost?.83:.68)+.072*cos(a),0xffffff,.94*strength,
+         x,ground-at.y+.30*h,z,.34*sin(a),.018*i)
+       flame.vy=h*.33
+       flame.vx=.38*x;flame.vz=.38*z
        if(!calm&&i%2===1){
          const smoke=puff(mist,at,h*1.23,h,1.13,0x694239,.64,x,ground-at.y+.51*h,z,a,.16)
          smoke.vy=h*.76;smoke.vx=x*.26
        }
      }
      if(!calm)for(let i=0;i<(low?9:22);i++){
-       const a=i*2.4,r=size*(.31+.65*sin(i*8)**2)
-       const ember=puff(spark,at,.048+.033*(i%3),.19+.09*(i%4),.6+.12*(i%4),0xff6921,1,0,base-at.y+.45,0,.49*sin(a),i%4*.025)
-       ember.vx=r*cos(a);ember.vz=r*sin(a);ember.vy=3.1+1.15*(i%5)
+       const a=i*2.4,r=size*(.47+.81*sin(i*8)**2)
+       const ember=puff(spark,at,.067+.042*(i%3),.22+.105*(i%4),.6+.12*(i%4),0xff6921,1,.17*r*cos(a),base-at.y+.48,.17*r*sin(a),.63*sin(a),i%4*.025)
+       ember.vx=r*cos(a);ember.vz=r*sin(a);ember.vy=4.2+1.41*(i%5)
      }
    }else if(kind==='ice'||kind==='shatter'||kind==='water'){
      const wet=kind==='water'
@@ -179,6 +195,7 @@ export function createImpacts(scene,low,reduced){
    }
  }
  function tick(dt){
+   if(!Number.isFinite(dt))return clear()
    clock+=dt
    let count=0
    for(const p of pool){
@@ -188,7 +205,7 @@ export function createImpacts(scene,low,reduced){
      const y=p.y+t*p.vy-(p.kind===spark?5.9*t*t:0)
      matrix.makeScale(scale*p.width,scale*p.h,1).setPosition(p.x+t*p.vx,y,p.z+t*p.vz)
      mesh.setMatrixAt(count,matrix)
-     mesh.setColorAt(count,color.setHex(p.hex,T.SRGBColorSpace).convertLinearToSRGB())
+     mesh.setColorAt(count,color.setHex(p.hex,T.LinearSRGBColorSpace))
      phase.setXYZW(count,p.kind,u,p.opacity*(1-T.MathUtils.smoothstep(u,.39,1)),p.angle)
      count++
    }

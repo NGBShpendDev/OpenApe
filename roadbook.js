@@ -27,6 +27,7 @@ export const notes={
  shore7:'Fernwatch · Dodge the first rush. The hart can reach behind itself with its antlers, so keep a roll in reserve.',
  colossus:'Move across the fan of roots. At close range, save a roll for the sweep.',
  witch:'Wait for the hex to mark your feet, then move into a gap between the outer circles.',
+ razz:'Roll across Rocket rush. Jump the shockwave, then step diagonally between the two lanes. Sage restores health at half power.',
  gatorking:'Strafe the length of the charge. Step away from its jaws before striking again.',
  spider:'Draw one into open ground. Parry with X just before the sweep connects.',
  serpent:'Bait the bite, then step sideways. Use T to keep it in view as you circle.',
@@ -41,7 +42,7 @@ export const notes={
  pyreking:'Run sideways from Furnace rush. During Pyre eruption, check for a hollow centre before moving in.',
  rimewing:'Slip between the lanes of Splinter gale. In Winter’s eye, keep close but clear of the central ice.',
  sporeheart:'Escape Sapping roots to deny its healing. Watch for a second lash across the first.',
- eclipse:'Stand between the rifts. In the last phase, Black sun leaves a narrow safe ring around its core.'
+ eclipse:'Slip between the rifts. Evade Last Eclipse on foot and Sage holds Razz’s core open for three seconds.'
 }
 export function initRoad(save,fresh){
  const c=save.chronicle??={}
@@ -49,17 +50,19 @@ export function initRoad(save,fresh){
  c.dials??=0
  c.defeats??={}
  c.times??={}
+ c.clean??=0
  if(fresh)c.focus='first'
  return c
 }
 export function recordHunt(c,run,name){
  const [,limit,gold,list]=routes[run.index]
- if(run.elapsed>=limit||list[run.step]!==name)return
+ if(run.elapsed>=limit||run.step>=list.length||list[run.step]!==name)return
  if(++run.step!==list.length)return
  const seconds=Math.max(1,Math.ceil(run.elapsed))
  const best=c.times[run.index]
  const record=!best||seconds<best
  if(record)c.times[run.index]=seconds
+ if(run.clean)c.clean|=1<<run.index
  return {record,seconds,gold:gold+(run.clean?Math.ceil(gold/2):0)}
 }
 export const minutes=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
@@ -67,7 +70,7 @@ export function recap(save){
  const s=save.story,c=save.chronicle
  const rows=[]
  if(c.first===7)rows.push(['Ivo’s apprentice','Ivo left a second pair of oars by the jetty. This time, you knew they were for you.'])
- if(save.crowned)rows.push(['The crown','Three seals lie broken. Children cross the old throne room on their way to the river.'])
+ if(save.crowned)rows.push(['The crown','Sage hangs a lantern outside the belfry. For the first time in years the door stands open.'])
  if(s.kiln)rows.push(['Rook',s.kiln==='iron'?'The old iron pin still sings against the wheel. Rook knows its note from three streets away.':'Rook carved the names of the night shift into the wooden wheel you made.'])
  if(s.chimes===3)rows.push(['Siv','Three voices beneath the ice. Siv teaches the children the tune in the order you played it.'])
  if(s.light)rows.push(['Pip',s.light==='home'?'Two small coats hang by the door. Pip still checks the path each evening, out of habit.':'The glade blooms every spring. At its heart stands a tree named for the boy who never came home.'])

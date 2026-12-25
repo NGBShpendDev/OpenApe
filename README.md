@@ -1,6 +1,6 @@
 # Mudtopia · The Mudwater Crown
 
-A single-player, desktop Three.js action RPG. The five regions cover a continuous island 760 m across. The original abbey and home plot are in the central mire. Progress is stored in this browser at this origin. The game works offline once served locally.
+A single-player, desktop Three.js action RPG. Five mainland regions and eight outlying islands span a world 1,560 m across. The original abbey and home plot are in the central mire. Progress is stored in this browser at this origin. The game works offline once served locally.
 
 ![Vulkran in the Ashen Caldera](previews/borrowed-sun-west.jpg)
 
@@ -53,7 +53,9 @@ The [Blender armor](previews/heron-armor.png) follows six sockets on the existin
 
 Open **U** for the [nine-slot armory](previews/guild-armor.jpg). Keep a weapon and outfit, then add a helmet, cuirass, gloves, boots, two different rings and an amulet. **Detail** lets you rotate an [individual piece](previews/guild-detail.jpg). The [full set preview](previews/guild-ice.jpg) shows the combined stat changes and any power you would lose. Return to a single piece to equip it. Select a worn armor piece or jewel to remove it. A helmet takes priority over the wizard hat or royal crown until removed.
 
-Visit **Maela** west of the Lantern Mire starting point, or use **I → River Guild**. You start with 65 gold. Ordinary enemies award 6 gold, elites and dungeon enemies award 14, and guardians, bosses and vault wardens award 60. A village market discounts its local set by 15%, rounded up to whole gold. The [merchant](previews/guild-shop.jpg) buys unequipped gear and supplies. Worn pieces, bound items and saved loadouts are protected. Buy back recent gear at its sale price with reinforcement intact. The ledger holds eight sales.
+Visit **Maela** west of the Lantern Mire starting point, or use **I → River Guild**. New heroes start with an empty purse. Ordinary enemies award 6 Mudmarks, elites and dungeon enemies award 14, and guardians, bosses and vault wardens award 60. A village market discounts its local set by 15%, rounded up to whole Mudmarks. The [merchant](previews/guild-shop.jpg) buys unequipped gear and supplies. Worn pieces, bound items and saved loadouts are protected. Buy back recent gear at its sale price with reinforcement intact. Buyback holds eight sales.
+
+Open **I → Wallet** for your [Mudmark balance and transaction history](previews/mudmarks.jpg). Press **Shift U** near a defeated boss or vault chest to collect extra coins. The [travel pack](previews/guild-pack.jpg) supports sorting, filtered views, partial transfers and bulk junk sales. See [inventory and quest payouts](INVENTORY.md) for the complete rules.
 
 Each regional set contains a weapon, four armor pieces, a ring and a pendant. The two-piece and six-piece bonuses stack. The four-piece power triggers on a hero hit with an independent eight-second cooldown. Watch the indicator above the gear shortcut. The Nightfall cuirass, pendant and Void crescent are exclusive to drops.
 
@@ -128,6 +130,37 @@ The table links to Chrome gameplay captures. More views include [Tarn at the for
 
 Underground, use **M** to find the two shrine wings. Defeat each sentinel and press **E** at its shrine. When both are lit, follow the central hall through the raised gate, defeat the warden and claim the relic. Shrine progress and collected relics persist across visits.
 
+## Keepers of the Coast
+
+Open **J → Keepers of the Coast** to [choose a village](previews/island-journal.jpg). Follow an errand or mark its dungeon directly. Each island's coastal log unlocks a return trip. Villagers offer discounts after an errand. The halls remain open during free roam and seals stay lit if you leave.
+
+| Island | Village and contact | Dungeon | Permanent relic |
+| --- | --- | --- | --- |
+| Starfall | [Aster Quay](previews/island-aster-quay.jpg) · Nell | [Sidereal Well](previews/island-sidereal-well.jpg) | Northstar Eye · +8% magic power |
+| Glasswing | Lacewick · Obi | Silken Crypt | Snowspindle · +15% fishing yield |
+| Saltspire | Brinevault · Mina | Chamber of Soundings | Nautilus Heart · +10% maximum health |
+| Saffron Cay | Marigold · Kes | Kiln of Noon | Dawnseed · +20% meal healing |
+| Mossbell | Bellbrier · Yara | Undergarden | Green Chalice · +20% herb yield |
+| Copperwake | [Keelworks](previews/island-keelworks.jpg) · Bram | The Drydock | Copper Fang · +18% timber yield |
+| Gloam Reef | Dusklight · Rin | Halls of Echo | Veiled Compass · +12% mount speed |
+| Fernwatch | Frondrest · Teo | Watchers’ Stair | Fern Diadem · +2 stamina per second |
+
+Use **M** inside a hall for its floor plan. Read the clue at the gate, defeat both sentries, wake the seals in order and challenge the warden. Interact with the relic to claim it. Active bonuses appear in the [travel pack](previews/island-collection.jpg) under **I**.
+
+The [landmarks](previews/island-landmarks.jpg) use Higgsfield concepts and Meshy models archived in `blender/island_sources`. Rebuild their near and distant meshes with `blender -b --factory-startup -P blender/island_landmarks.py`. Rebuild the modular buildings, chambers and relic portraits with `blender -b --factory-startup -P blender/island_ports.py -- --icons`. The game streams only the exports under `art/ports`.
+
+With the local server and Puppeteer configured, run `node test/ports.mjs` for low graphics and `FULL=1 node test/ports.mjs` for full graphics. The test uses travel and damage shortcuts, exercises the locks with normal movement and checks save persistence after a reload.
+
+## Princess Sage and the Iron Reveler
+
+After your dragon hatches, press **E** beside [Princess Sage’s projection](previews/court-mire.jpg) in Lantern Mire. She can also reach you at each fallen guardian’s bell. Defeat [Razz](previews/court-fight.jpg) to free her. Meet her by the northern throne for the coronation, then follow the village bells to his core in Eclipse Reach. When Razz enters phase II in either story battle, Sage restores up to a quarter of your health and 30 mana. Echo trials exclude this aid.
+
+In [the rescue](previews/court-rescue.jpg), answer Sage’s ferry signal and take her hand. With three embers, approach [Razz in Eclipse Reach](previews/court-parade.jpg) on foot. Avoid or parry the third strike of his Last Eclipse sequence on foot and Sage will [hold his core open](previews/court-counter.jpg) for just over three seconds. Once he falls, [catch the clockwork heart](previews/court-heart.jpg) and pass it to Sage. These scenes pause combat. Closing them early keeps your progress.
+
+**J → The Mudwater Crown → Sage’s memories** opens the [animated scenes](previews/court-sage.jpg). Use **E** or **→** to advance, **←** to go back, the numbered buttons to revisit a scene and **Esc** to return to play. Eight scenes unlock through the campaign. The last reflects your choice at the altar. Existing slots unlock memories based on the same seals, crown, embers and ending.
+
+See the [Blender preview](previews/court-blender.png) and [rebuild instructions](blender/court/README.md).
+
 ## The Borrowed Sun
 
 [Watch the arena preview](previews/borrowed-sun.mp4) · 18 seconds of silent in-engine footage with staged travel between encounters.
@@ -139,9 +172,9 @@ Press **J** to choose a chapter. **M** opens the terrain atlas. Click to set a c
 | [Ashen Caldera](previews/borrowed-sun-west.jpg) · west | Help Rook rebuild the foundry wheel using timber or a recovered pin. | Vulkran |
 | [Frostveil](previews/borrowed-sun-east.jpg) · east | Listen to Siv’s account of the flooded village to solve the bell sequence. | Veyra |
 | [Lumenwild](previews/borrowed-sun-south.jpg) · south | Hunt an Oracle and decide where Pip’s lantern shines. | Orrus |
-| [Eclipse Reach](previews/borrowed-sun-north.jpg) · north | Seek Sir Fen and confront the first king. | Mordane |
+| [Eclipse Reach](previews/court-eclipse.jpg) · north | Seek Sir Fen and break the core powered by Mordane’s stolen sun. | Razz, the Hollow Sun |
 
-The first three keepers can be helped in any order, even before the coronation. Return after each victory and local task for a blessing. The three boss embers and the Mudwater Crown break Mordane’s shield. His defeat and all three blessings open the northern altar. Its final choice is permanent within the save. Both outcomes allow continued free play.
+The first three keepers can be helped in any order, even before the coronation. Return after each victory and local task for a blessing. The three boss embers and the Mudwater Crown break Razz’s second shield. His defeat and all three blessings open the northern altar. Its final choice is permanent within the save. Both outcomes allow continued free play.
 
 **The Missing Fleet** is an optional expedition. Search four [outlying camps](previews/borrowed-sun-camp.jpg) for logbooks, then visit Ivo just southeast of the Lantern Mire return point. The sun moth restores three extra mana per second.
 
@@ -191,6 +224,8 @@ The two small bars beside your health show dragon health in red and XP toward th
 
 Train and equip a dragon ultimate in **K**. Dragon hits fill the meter beside your health. Landing a fighting style ultimate (**Z**) adds 25 charge and starts a five-second Concord window. Cast **6** at full charge during that window to summon a spectral dragon and deal 20% more damage. Each cast follows the target until shortly before impact. A dragon forced to rest during the windup keeps its charge.
 
+Open **O → Concord** to preview the five style pairings for each dragon. Changing the preview leaves your loadout alone. Both dragon ultimate paths keep their unique primary effects. The style that lands **Z** determines the follow-up even if you change styles before pressing **6**. Follow-up strikes do not build charge or repeat the dragon’s primary status effect.
+
 ## Dragon flight
 
 Try [Cinder](http://127.0.0.1:4173/?flight=fire), [Rime](http://127.0.0.1:4173/?flight=ice) or [Umbra](http://127.0.0.1:4173/?flight=dark) with the local server running. Free flight starts above Lantern Mire with a grown dragon and leaves your journey slots untouched. Use **Esc** to return to the title.
@@ -208,9 +243,41 @@ The [Blender flight study](blender/flight/Flight.blend) uses the same [pose samp
 
 1. Gather the blue mushrooms beside the path. Approach the antlered Mosshorn, press **E** to feed it two herbs, then **R** to ride.
 2. Cast **1** to mark an enemy. Follow within three seconds with **2** for a bonus fireburst. **3** drains health, **F** dodges, and **Q** eats a cooked meal.
-3. Hunt the Rootbound and Mother Silt in either order. The two seals remove Gravemaw’s protection. Defeat him at the abbey, then approach the throne and press **E** to claim the crown. Five repeatable royal hunts open after the coronation.
+3. Hunt the Rootbound and Mother Silt in either order. The two seals remove Razz’s protection. Free Sage at the abbey, then approach the throne and press **E** to claim the crown. Five repeatable royal hunts open after the coronation.
 4. Fish at the skiff east of camp. Feed two fish to the Tideback or cook them at the campfire. The Lantern Owl at Owlwatch eats three cooked meals. Use **I** to switch companions.
-5. Cut the cypresses near camp and follow the southern road to Cypress Rise. Build a shack, upgrade to a lodge and add a lookout. The three tiers cost 3, 5 and 8 logs before talent discounts. At the lookout, make wards from spare logs.
+5. Cut the cypresses near camp and follow the southern road to Cypress Rise. Build a timber cottage, raise a stone hall and finish the Crown keep. The stages cost 3, 5 and 8 logs respectively before talent discounts. At the keep, use spare logs for wards.
+
+### Living at Cypress Rise
+
+Open **House plans** with **Shift H** or **Home**, or choose Cypress Rise in the travel pack. Track the plot south of Lantern Mire. Walk or fly there, dismount by the board and talk to Nell. The board’s **E** action still builds the next main stage. **Survey grounds** shows the entire estate. Move to resume the normal camera.
+
+- The cottage includes a bed and hearth. Press **E** at the hearth to rest or make the courtyard your return point after loading or defeat. Binding another shrine changes that point.
+- Use **Rooms**, **Yard**, **Decor** and **Legacy** for 23 additions. Materials are spent on completion. Move or press Escape to cancel. Store or restore a whole project for free. The original hall, story wings, fence and pergola have fixed sites. The estate studio adds movable rooms, towers, walls and gates.
+- Walk through the open front arch. The roof and near walls move out of view. Use **E** by the stove, library, supper table or bed. The stone hall adds space for a dragon den and a game lounge through its side arches. Play fetch, train against targets or repeat the lights in Lantern Echo to earn a pearl.
+- The yard can supply herbs, food, honey wards and pearls. Build a smithy to work on equipment or call a grown dragon from the beacon. Recovery timers use in-game time and persist with the save.
+- The Crown keep includes the Sun gallery, Sky terrace and two front towers. Stand on the round sun disk inside and press **E** to ride between floors. Walk from either upper floor onto the circular tower decks. Build **Watch spires** after both guardians for the rear pair. The Rootbound, all three seals and the coronation unlock the standards, seal gallery and royal regalia.
+
+#### Building and decorating the castle
+
+On foot at your plot, press **Shift I** or choose **Decorate** in House plans. The cottage unlocks 16 reusable catalog designs. Choose one to place it, or select an existing furnishing in the scene or under **My items**. You can add 145 copies across the estate. Unlocking new rooms and their original furniture leaves that allowance intact. Workstations move with their interactions and can only be placed once.
+
+- **Finishes** changes walls, roof shape and tiles, window shape and glass, flooring and metalwork across the estate. Choose **Original finishes** to restore the old look without changing placements. **Exterior** previews the roofline. **Plan** exposes rooms and outlines the 38 × 26 m plot.
+- **Build** adds a garden room, orangery, lantern tower or high spire. Drag anywhere clear on the plot, or use **West wing** or **East wing** to line up the arches. If the lounge or dragon den occupies that side, store it in House plans first. If a later project needs the same ground, check **Stored** for displaced pieces. Furniture keeps its own position when a room moves.
+- Walk inside a custom tower and press **E** at the sun disk to visit its lookout. Ride down before editing. Use **Furnish** for the ground rooms. The new tower tops are observation decks.
+- Shape the yard with wall sections, a moon gate, paving, sun medallions, rose hedges, blossom trees and lily pools. Each new piece shares the 145-copy allowance. Keep the main approach clear.
+- Drag to move, use arrow keys to nudge, and press **R** to turn by 15°. Use the sliders for single degrees and height. **Snap** switches to a half-metre grid. Drag empty space to pan, scroll to zoom and use **Plan** for a view from above.
+- **Move floor** carries a selected piece between levels. Store a built item and restore it under **Stored**, or remove an extra copy. Red marks show a blocked position. Keep doors and the sun disk clear.
+- Undo with **Ctrl/Cmd Z** and redo with **Ctrl/Cmd Shift Z**. **Save layout** commits all floors together. **Cancel** or Escape discards the session.
+
+[Finishes](previews/cypress-finishes.jpg) · [Moving a spire](previews/cypress-plan.jpg) · [Basalt keep](previews/cypress-basalt.jpg) · [Lookout](previews/cypress-spire.jpg) · [Dragon flyover](previews/cypress-flyover.jpg) · [Blender kit](previews/cypress-masonry.png)
+
+[Furnishings](previews/cypress-editor.jpg) · [Sun gallery](previews/cypress-gallery.jpg) · [Sky terrace](previews/cypress-terrace.jpg) · [East watchtower](previews/cypress-watchtower.jpg) · [Guardian and brocade](previews/cypress-heirlooms.png)
+
+The editable Blender scenes and generators live in `blender/cypress/`. Run `build.py`, `atelier.py`, `heirlooms.py` and `masonry.py` separately in Blender background mode to export construction meshes, furnishings, two textured pieces and the modular architecture to `art/home/`. The original construction mesh UVs encode per-piece build order. The source files in `blender/cypress/heirlooms/` allow offline rebuilds. The guardian uses Meshy preview `01a2ae95-84b0-7040-8ec2-ae644b9ab73a` and textured model `01a2ae97-5879-7676-b8fb-a25ff0fc55bd`. The brocade uses Higgsfield artwork `df8c7fa2-8d0d-41c1-abdc-c1e51a9449ac` mapped onto draped cloth.
+
+Run `node --test test/homestead.test.js test/castle-layout.test.js test/architecture.test.js` for save migration, purchases, placement, deck boundaries and asset coverage. With the server and Puppeteer configured, run `node test/cypress.mjs` to build all 23 projects in a disposable save, play fetch, ride the lifts, move furniture, attach a room, change finishes and reload the estate.
+
+[Timber cottage](previews/cypress-Timber-cottage.jpg) · [Stone hall](previews/cypress-Stone-hall.jpg) · [Crown keep](previews/cypress-Crown-keep.jpg) · [Full grounds](previews/cypress-rise.jpg) · [Hall](previews/cypress-hall.jpg) · [Dragon den](previews/cypress-den.jpg) · [Catalog](previews/cypress-catalog.jpg)
 
 | Action | Controls |
 | --- | --- |
@@ -224,6 +291,9 @@ The [Blender flight study](blender/flight/Flight.blend) uses the same [pose samp
 | Dodge, parry and eat | F, X, Q |
 | Quest journal and fast travel | J |
 | Interact or cancel work | E, Escape or move |
+| House plans and yard | Shift H or Home |
+| Decorate on your plot | Shift I |
+| Ride the Crown keep lift | E on the sun disk |
 | Rest at home | G |
 | Summon or dismount | R |
 | Pet your dragon or share a meal | P, N |
@@ -263,7 +333,22 @@ Land the two opening hits in order, then pick one of the highlighted keys. Each 
 
 Run `node test/links.mjs` and `FULL=1 node test/links.mjs` with the local server and Puppeteer configuration below. Rebuild the five instanced ornaments with Blender in background mode using `-P blender/finishers.py`. To inspect the ten contact poses, run `node blender/exchange-sample.mjs --links` and then Blender with `-P blender/exchange-audit.py -- --links`.
 
-All five kits are immediately playable. Arcane uses your existing Magic XP and talents. The other four [skill trees](previews/fighting-styles-tree.jpg) each have six talents. Earn one point at 45, 110, 200, 320, 470 and 660 XP. Each connected technique grants 15 XP or 24 for a combo bonus or counter. Complete both branches to unlock the sixth talent.
+All five kits are immediately playable. Each [fighting style](previews/nocturne-staff.jpg) has 20 talents. Arcane shares Magic XP and talents. Staff, Elements, Warden and Sky award one point per rank, up to 20 at 7,600 XP. A connected technique earns 15 XP, or 24 for a combo bonus or counter. Your first six rank thresholds and existing purchases are unchanged.
+
+The two diamonds at the top of each combat tree are alternate ultimates. Learning one equips it. You can learn both, then select one or restore your original style ultimate for free. Each dragon keeps its choice when you switch companions. Direct dragon hits build 25% charge per target, with bonuses from advanced talents. Use **6** or click the button beside the dragon bars at full charge. Use **Z** for the active fighting style.
+
+| Tree | Left path | Right path |
+| --- | --- | --- |
+| Arcane | Sun Burial punishes marked foes | Moon Prison freezes and restores mana |
+| Staff | Reed Cyclone sweeps and restores stamina | Quake Bell ends with a crushing slam |
+| Elements | White Squall soaks and freezes | Caldera burns survivors |
+| Warden | Last Judgment rewards a primed counter | Mercy Gate heals and guards |
+| Sky | Raptor Dive spends air hits | Storm Choir refreshes your techniques |
+| Fire | Ashen Sun extends burn | Phoenix Song heals both companions |
+| Ice | Glass Avalanche shatters frozen enemies | Winter Palace shields the rider |
+| Dark | Devour Light deals extra damage to wounded targets | Midnight Pact refills mana and stamina |
+
+Run `node test/ultimates.mjs` with the browser test setup below to check all 16 alternate ultimates.
 
 The [gameplay reel](previews/fighting-styles.mp4) shows trained characters with full meters against an isolated high-health guardian. The captions replace the HUD for this recording. To regenerate the spell meshes, run Blender in background mode from the project root with `--factory-startup --python blender/combat_forms.py`. The script exports `art/combat-forms.glb`. Run `node test/styles.mjs` with the same setup as the playthrough test for combat, menu and save checks.
 
@@ -274,13 +359,13 @@ The [combat exchange reel](previews/combat-exchanges.mp4) shows all five trained
 - Press the next move up to 260 ms early. The outlined slot shows what is queued. Landing a blow lets you chain during follow-through. Missing requires full recovery. **F** and **X** cancel ordinary techniques and clear the queue.
 - A streak starts displaying at two hits. It counts damage actually taken by enemies and ends after 2.2 seconds without a hit, on taking damage, or on travel or respawn. The Arcane Stormcall meter has its own timer.
 - Repeated blows can stagger ordinary foes. Bell Breaker, Toll and Fault Line force a stagger when the enemy is susceptible. Enemies resist another stagger for 1.6 seconds after recovering. Guardians and bosses retain their attack warnings.
-- Basic attacks earn less ultimate charge than other techniques. Combos and timed defenses earn extra. Ultimate protection ends 100 ms after the last strike. Beyond the first talent, each additional Staff, Elements, Warden or Sky talent adds 10% of base technique damage and 4% of base ultimate damage.
+- Basic attacks earn less ultimate charge than other techniques. Combos and timed defenses earn extra. Ultimate protection ends 100 ms after the last strike. From the second through sixth talent, each additional Staff, Elements, Warden or Sky talent adds 10% of base technique damage and 4% of base ultimate damage.
 
 Run `node test/exchanges.mjs` using the browser test setup below to compare 12-second rotations and check input timing at 30 and 60 simulated fps. The damage comparison uses one stationary target with no misses and a successful block for each Stillwater. Run `node blender/exchange-sample.mjs`, then Blender with `--background --factory-startup --python blender/exchange-audit.py` to inspect seven runtime Staff poses on the original rig.
 
 ## Spell combat
 
-Open **K → Magic** to see current damage, costs and cooldowns. The [combat preview](previews/magic-combat.mp4) demonstrates the five moves with all six Magic talents, a hidden HUD and extra health on the practice target.
+Open **K → Magic** to see current damage, costs and cooldowns. The [combat preview](previews/magic-combat.mp4) demonstrates the five moves with the six original Magic talents, a hidden HUD and extra health on the practice target.
 
 - **1 → 2** marks and detonates for 50% extra Fireburst damage. Spark extends the mark from three to five seconds.
 - **4 → 2** breaks Glacial Lock for double Fireburst damage. A shatter takes priority over a mark and consumes both. Guardians and bosses slow instead of freezing.
@@ -293,7 +378,7 @@ With the server and browser test dependencies below, run `node test/magic.mjs` t
 
 ### Skill atlas and Dragon Roost
 
-Press **K** for the [skill atlas](previews/skill-atlas.jpg). Nine skills have ten talents each. Follow either branch into the central mastery, then invest in the two advanced paths. Solid green lines connect trained talents. Red marks the choices you can afford. Select a talent to see its effect and prerequisites. The original six talent IDs stay intact.
+Press **Esc** for the [journey menu](previews/nocturne-pause.jpg) and **K** for the [skill atlas](previews/nocturne-dragon.jpg). The atlas tracks 300 talents across 15 trees. These cover five fighting styles, three dragon bloodlines, Vitality and six trades. Select a node to trace its prerequisites. Gold indicates an available point and the tree’s accent color marks learned nodes. Use the arrow keys from a selected node and press Enter to learn or equip it. Preview other dragons in the Dragon tab, then switch at the title screen to train them.
 
 Press **O** or open **Dragon** in any journal tab to visit the [Dragon Roost](previews/dragon-roost.jpg). Bond unlocks automatic combat assistance at 30 and riding at 100. Switch combat assist off to keep manual control of breath with **L**. Your companion earns Dragon XP for hatching, care, travel, breath hits and victories. Older saves get a one-time Dragon XP credit based on bond. Choose **Train talents** to improve breath damage, accelerate bonding, heal when petting or shorten the breath cooldown.
 

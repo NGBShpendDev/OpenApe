@@ -1,9 +1,11 @@
+import {actor} from './court-cast.js'
 import {thornCrown} from './art/monsters/rootbound.js'
 import {procession} from './art/world/procession.js'
 import {createEstate} from './cypress.js'
 import {buildVillages} from './villages.js'
 import {dressProp,finish} from './art/world/detail.js'
 import {buildVillagers} from './villagers.js'
+import {trailStones} from './trail-stones.js'
 import {buildVaults} from './vault-scenes.js'
 import {vaults,discovery,dungeonFoes} from './depths.js'
 import * as T from 'three'
@@ -27,7 +29,7 @@ export const landmarks=[
 export const enemyDefs=[
  ['colossus','The Rootbound',-40,-18,5.2,250,1],
  ['witch','Mother Silt',43,-25,3.7,225,2],
- ['gatorking','Gravemaw, Keeper of the Crown',0,-57,4.8,520,4],
+ ['razz','Razz, the Iron Reveler',0,-57,4.8,520,4],
  ['spider','Mire Widow',3,-9,1.5,75],['serpent','Fen Viper',-20,-7,2.4,105],
  ['spider','Mire Widow',25,-12,1.6,78],['serpent','Fen Viper',0,-36,2.7,114],
  ['serpent','Fellwater Hydra',-75,60,5,260],['spider','Mire Widow',-38,46,2,100],
@@ -39,7 +41,7 @@ export const floor=(x,z)=>Math.max(-.52,height(x,z))
 export async function furnish(scene,world,save){
  const low=new URLSearchParams(location.search).get('low')==='1'
  const props=[],sites=[],enemies=[],lights=[],mounts=[]
- const assets=['monsters/rootbound','world/procession','home/cypress','story/t_granny','b_shrooms','b_skiff','b_camp','p_lantern','p_brazier','ruins/Abbey','kings-throne',...beasts.map(b=>b.id),...enemyDefs.map(e=>e[0])]
+ const assets=['sage','monsters/rootbound','world/procession','home/cypress','home/atelier','home/Guardian','home/Silk','story/t_granny','b_shrooms','b_skiff','b_camp','p_lantern','p_brazier','ruins/Abbey','kings-throne',...beasts.map(b=>b.id),...enemyDefs.map(e=>e[0])]
  await Promise.all([...new Set(assets)].map(load))
  async function prop(id,x,z,h,yaw=0,r=0,y=height(x,z)-.07,prepare=null){
    const model=await load(id)
@@ -147,6 +149,7 @@ export async function furnish(scene,world,save){
  const villageTick=await buildVillages(context)
  const villagersTick=await buildVillagers(context)
  const vaultTick=await buildVaults(context)
+ const stonesTick=await trailStones(context,sites)
  const {createMonster}=await import('./monsters.js')
  const extraDefs=[...invaders,...dungeonFoes]
  const added=await Promise.all(extraDefs.map(([id,name,x,z,h])=>createMonster(id,h,load)))
@@ -154,10 +157,10 @@ export async function furnish(scene,world,save){
  let index=0
  for(const [id,name,x,z,h,hp,seal=0,boss=0,vault,guard] of [...enemyDefs,...extraDefs]){
    const extra=index>=enemyDefs.length
-   const o=extra?added[index-enemyDefs.length]:await prop(id,x,z,h,0,0,floor(x,z),seal===1?prepareRootbound:null)
+   const o=extra?added[index-enemyDefs.length]:seal===4?actor(await load(id),h,id):await prop(id,x,z,h,0,0,floor(x,z),seal===1?prepareRootbound:null)
    if(id==='colossus')thorns.push(thornCrown(o,await load('monsters/rootbound'),h,seal,low))
    index++
-   if(extra){o.position.set(x,floor(x,z),z);scene.add(o)}
+   if(extra||seal===4){o.position.set(x,floor(x,z),z);scene.add(o)}
    const ring=new T.Mesh(new T.RingGeometry(.93,1,64),new T.MeshBasicMaterial({color:0xff582e,side:T.DoubleSide,transparent:true,depthWrite:false}))
    ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring)
    o.visible=!(seal&save.seals)&&!(boss&&((save.bosses||0)&(1<<(boss-1))))
@@ -169,7 +172,7 @@ export async function furnish(scene,world,save){
  let lastX=Infinity,lastZ=Infinity
  return {estate,sites,enemies,mounts,build,training,tick(t,p){
   for(const pulse of thorns)pulse(t)
-  processionTick(t,p);scenery(t,p);villageTick(t,p);villagersTick(t,p);vaultTick(t,p)
+  processionTick(t,p);scenery(t,p);villageTick(t,p);villagersTick(t,p);vaultTick(t,p);stonesTick(t,p)
   if(p&&Math.hypot(p.x-lastX,p.z-lastZ)>4){
     lastX=p.x;lastZ=p.z
     for(const {batch,items} of nearby){

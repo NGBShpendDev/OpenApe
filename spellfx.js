@@ -101,7 +101,7 @@ export function createSpellFx(scene,camera,hero,fx,forms,reduced=()=>false){
     root.traverse(o=>{
       if(o.isInstancedMesh)o.dispose()
       if(shared.has(o.geometry))return
-      if(o.isMesh)o.geometry.dispose()
+      if(o.isMesh&&o.geometry!==glacier)o.geometry.dispose()
       o.material?.dispose()
     })
   }
@@ -111,7 +111,6 @@ export function createSpellFx(scene,camera,hero,fx,forms,reduced=()=>false){
     run(0)
   }
   function tick(dt){
-    impacts.tick(dt)
     elapsed+=dt
     if(cores[1]?.material.uniforms)cores[1].material.uniforms.time.value=elapsed
     for(const a of active){
@@ -239,11 +238,11 @@ export function createSpellFx(scene,camera,hero,fx,forms,reduced=()=>false){
 
   // A single draw for an entire ice crown. Tint the facets from deep blue
   // at the base to a bright edge so they stay legible against a bright sky.
+  const glacier=forms?forms.getObjectByName('glacier').geometry:new T.OctahedronGeometry(.5)
   function ice(enemy,duration,broken=false){
-    const geo=forms?forms.getObjectByName('glacier').geometry.clone():new T.OctahedronGeometry(.5)
     // Leave the broad base of each cluster just above the terrain.
     const count=broken?(low?10:18):(low?8:13)
-    const mesh=new T.InstancedMesh(geo,elementalSurface(impacts.atlas,true),count)
+    const mesh=new T.InstancedMesh(glacier,elementalSurface(impacts.atlas,true),count)
     mesh.frustumCulled=false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     const transform=new T.Object3D(),center=enemy.pos.clone()

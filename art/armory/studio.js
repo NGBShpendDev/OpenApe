@@ -2,14 +2,14 @@ import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {createHero} from '../../hero.js'
 import {load} from '../../scene.js'
-import {displayPart} from './tide.js'
+import {loadKit,displayPart} from './tide.js'
 import {loadout} from './catalog.js'
 import {relief} from '../world/detail.js'
 
 // One isolated rig per viewer. Keep it across pack visits, render only when
 // the user moves the camera, changes equipment, or a new texture arrives.
 export async function studio(){
-  const [hero,kit]=await Promise.all([createHero(load),load('armory/tide')])
+  const [hero,kit]=await Promise.all([createHero(load),loadKit(load)])
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
   const canvas=renderer.domElement
   canvas.setAttribute('aria-label','Equipment preview. Drag to rotate and scroll to zoom.')

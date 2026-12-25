@@ -194,3 +194,34 @@ test('A sideways dodge absorbs momentum on the lead leg and settles back into gu
     assert.ok(p.at('pelvis').distanceTo(guard)<.002)
   }
 })
+
+test('Mounted hands stay on the two grips through a bank reversal, dive and hard landing',async()=>{
+  const {flightState,steer,plunge}=await import('../flight.js')
+  for(const hz of [24,60,120]){
+    const ape=player(),f=flightState(),p={x:0,z:0},v={x:0,z:0}
+    const root=ape.body.parent,dt=1/hz
+    let yaw=0,landed=false,crouched=false,turned=false
+    for(let i=0;i<6*hz;i++){
+      if(i===4*hz)assert.ok(plunge(f,p,{x:Math.sin(yaw),z:-Math.cos(yaw)}))
+      const turn=i<2*hz?0:i<3*hz?1:i<4*hz?-1:0
+      yaw=steer(f,dt,p,v,{rate:14,yaw,turn,forward:1,rise:i<hz?1:0,sprint:i>hz&&i<4*hz,stamina:100}).yaw
+      p.x+=v.x*dt;p.z+=v.z*dt
+      f.bank=.54*turn
+      root.position.set(p.x,f.alt,p.z)
+      root.rotation.set(-.32*f.climb+.55*f.dive,yaw,f.bank,'YXZ')
+      ape.step({speed:f.speed,ride:true,dragonFlight:f},dt)
+      if(i<hz/3)continue
+      for(const s of ['l','r']){
+        const center=ape.at('middle_01_'+s).lerp(ape.at('middle_03_'+s),.5).lerp(ape.at('thumb_03_'+s),.47)
+        const target=root.localToWorld(new T.Vector3(s==='l'?.29:-.29,.265,.415))
+        assert.ok(center.distanceTo(target)<.001,hz+' Hz, '+s+' grip')
+      }
+      const head=root.worldToLocal(ape.at('head'))
+      if(f.impact)landed=true
+      if(f.plunge&&head.z>.24)crouched=true
+      if(turn===1&&head.x<-.1)turned=true
+    }
+    assert.ok(landed&&crouched&&turned)
+    ape.step({ride:false,speed:0},dt)
+  }
+})

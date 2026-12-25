@@ -1,3 +1,4 @@
+import {dragonAccent} from './concord-motion.js'
 // All timings use the game clock, including pause and combat slow motion.
 const {min,max,sin,PI}=Math
 const beats={fire:[.76,.93],ice:[.67,.88],dark:[.82,.72]}
@@ -11,19 +12,20 @@ export function breathFrame(age,contact){
 // A dragon can only hold one empowered cast. Repeated hits within a
 // multi-hit finisher never reach this function (see fighting.contact).
 export function resonance(){
- let until=0,charge=0
+ let until=0,charge=0,school=null
  return {
    get charge(){return charge},
    add(n){charge=min(100,charge+n)},
-   link(t){charge=min(100,charge+25);until=t+5},
+   link(t,id){charge=min(100,charge+25);until=t+5;school=id},
+   style(t){return t<until?school:null},
    remaining(t){return max(0,until-t)},
    release(t){
      if(charge<100)return null
      const linked=t<until
-     until=charge=0
+     school=null;until=charge=0
      return linked
    },
-   reset(){until=charge=0}
+   reset(){school=null;until=charge=0}
  }
 }
 
@@ -62,6 +64,7 @@ export function castPose(angles,kind,t,cast){
    Nape[0]+=(second?.05:-.16)*lift
    Skull[0]+=(second?.18:-.08)*lift-.09*fall
  }
+ if(cast.combo)dragonAccent(angles,t,cast)
  Mandible[0]-=.085*flex
  for(const side of ['L','R']){
    const s=side==='L'?1:-1

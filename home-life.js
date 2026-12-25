@@ -7,7 +7,7 @@ const chores={
  Garden:['herbs',4,90,'foraging'],Apiary:['ward',1,180,'construction'],Orchard:['meals',2,120,'foraging'],
  Fountain:['pearls',1,240,'construction'],Kitchen:['meals',4,0,'cooking'],Library:[null,0,120,'construction']
 }
-export function homeLife({save,p,hud,skills,estate,dragon,rest,rideOn,persist,gain,begin,homeCost,local,clear,sound,fx}){
+export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,rest,rideOn,persist,gain,begin,homeCost,local,clear,sound,fx}){
  const data=save.homestead
  let tab='Rooms'
  function open(){
@@ -17,7 +17,7 @@ export function homeLife({save,p,hud,skills,estate,dragon,rest,rideOn,persist,ga
      'Start with the cypresses near the fire. I’ll put in a hearth and a bed with the first walls.',
      'Stone walls can carry two wings. Leave the center aisle clear for your dragon.',
      'Through the side arches you can add a nest and a games room. A keep will give us a lookout.',
-     save.crowned?'We kept the light on for you. The royal colors are yours to hang.':'Bring the seals home. I’ve saved the rear wall for your trophies.'
+     save.crowned?'Stand on the sun disk inside and press E for the lift. The royal colors are yours to hang.':'Press E on the sun disk in the hall to reach the gallery and the towers.'
    ][n]
    const cards=plans.filter(item=>item.tab===tab).map(item=>{
      const {name,id,description}=item,{price,reason}=quote(save,item,discount)
@@ -36,8 +36,9 @@ export function homeLife({save,p,hud,skills,estate,dragon,rest,rideOn,persist,ga
     <div class="materials"><span>${tiers[n]} · ${data.built.length} / ${plans.length} projects</span>${inventory({logs:save.logs,herbs:save.herbs,fish:save.fish,meals:save.meals,pearls:save.pearls})}</div>
     <nav>${['Rooms','Yard','Decor','Legacy'].map(key=>'<button data-room="'+key+'" aria-pressed="'+(key===tab)+'">'+key+'</button>').join('')}</nav>
     <div class="blueprints">${cards}</div>
-    <footer>${here&&n?'<button data-survey>Survey grounds</button>':''}<span>${here?'Use E beside furnishings. Store and place projects again for free.':'Walk or fly to the plot south of Lantern Mire. Dismount by the board to build.'}</span></footer>
+    <footer>${canDecorate()?'<button data-decorate>Decorate · Shift I</button>':''}${here&&n?'<button data-survey>Survey grounds</button>':''}<span>${here?'Use E beside furnishings. Store and place projects again for free.':'Walk or fly to the plot south of Lantern Mire. Dismount by the board to build.'}</span></footer>
    </section>`,null,'Nell · Master carpenter')
+   box.querySelector('[data-decorate]')?.addEventListener('click',()=>{box.close();decorate()})
    box.querySelector('[data-mark]')?.addEventListener('click',()=>{box.close();hud.pinHome();hud.toast('Cypress Rise marked · Follow the teal compass marker')})
    box.querySelector('[data-survey]')?.addEventListener('click',()=>{box.close();estate.survey();hud.toast('Surveying Cypress Rise · Move to return')})
    box.querySelector('[data-start]')?.addEventListener('click',()=>{box.close();begin()})

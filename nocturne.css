@@ -37,7 +37,7 @@
 #artBook .treeHead button:last-child{border:0;padding:6px}
 #artBook .treeHead button:hover{background:#c7a66426}
 #artBook .treeHead button svg{width:18px;height:18px}
-#artBook .treeLayout{display:grid;grid-template-columns:clamp(184px,16vw,240px) minmax(0,1fr) clamp(275px,23vw,355px);flex:1;min-height:504px}
+#artBook .treeLayout{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:clamp(184px,16vw,240px) minmax(0,1fr) clamp(275px,23vw,355px);flex:1;min-height:504px}
 #artBook .treeRail,#artBook .treeLore{background:linear-gradient(130deg,#162333,#0a111d 75%);min-width:0}
 #artBook .treeRail{border-right:1px solid var(--edge);display:flex;flex-direction:column;padding-top:23px}
 #artBook .treeRail .treeLabel{padding:0 18px 18px}
@@ -156,14 +156,12 @@
  #artBook .treeLayout{min-height:470px}
  #artBook .treeHead{height:48px}
  #artBook .treeRail{padding-top:0}
- #artBook .treeLayout{grid-template-rows:44px 450px}
+ @media(max-width:1120px){#artBook .treeLayout{grid-template-rows:44px 450px}}
 }
 #artBook .loreScroll>[data-equip]{width:calc(100% - 40px);margin:14px 20px 0;border-block:1px solid var(--edge);font:600 15px var(--serif);color:var(--accent);padding:9px;background:#ffffff0a}
 #artBook .loreScroll>[data-equip]:enabled:hover{background:#ffffff20}
 #artBook .loreScroll>[data-equip]:disabled{opacity:.8;cursor:default}
-#artBook .treeLayout{grid-template-rows:minmax(0,1fr)}
-@media(max-width:1120px){#artBook .treeLayout{grid-template-rows:52px minmax(450px,1fr)}}
-@media(max-width:760px){#artBook .treeLayout{grid-template-rows:44px clamp(415px,56dvh,555px) auto}}
+
 /* Keep the live world framed between the journey and party lists. */
 body:has(#system[open] #resume) #overlay{visibility:hidden}
 #system[open]:has(#resume){
@@ -208,4 +206,22 @@ body:has(#system[open] #resume) #overlay{visibility:hidden}
  #system[open]:has(#resume){grid-template-columns:100%;padding:4dvh 6vw;background:linear-gradient(90deg,#070c17fa,#050b17b3)}
  #system .pauseParty{grid-column:1;grid-row:5;margin-top:50px}
  #system:has(#resume) .pauseList button{font-size:16px;height:clamp(41px,6.3dvh,60px)}
+}
+
+/* Concord field guide shares the Roost's portrait and command column. */
+#sheet .roostPage[hidden]{display:none}
+#sheet .concordOpen{margin-top:14px;padding:9px 13px;color:#ffedcd;cursor:pointer;border:1px solid #dbb47496;background:linear-gradient(105deg,#6a502e,#191919bd);font:600 14px var(--serif)}
+#sheet .concordOpen:hover,#sheet .concordOpen:focus-visible{border-color:var(--hue);color:white}
+#concordBook .concordTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#sheet #concordBook button{justify-content:center}
+#sheet #concordBook button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);background:#1e3045}
+#concordBook ol{list-style:none;margin:12px 0;padding:0}
+#concordBook li{padding:10px 12px;border-bottom:1px solid var(--edge)}
+#concordBook li.selected{box-shadow:inset 2px 0 var(--ink);background:#ffffff08}
+#concordBook li b{display:block;font:600 10px Inter,sans-serif;text-transform:uppercase;letter-spacing:.15em;color:var(--gold)}
+#concordBook li strong{text-align:left;display:block;font:600 19px var(--serif);margin-top:3px;color:var(--ink)}
+#concordBook .concordBack{width:100%}
+@media(max-width:760px){
+ #sheet .concordOpen{padding:6px 8px;margin-top:6px;font-size:12px}
+ #sheet .roostPlate:has(.concordOpen){height:235px}
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {glow} from './scene.js'
 import {vaults,depthIndex,layout,discovery} from './depths.js'
+import {trails,witness} from './pilgrimage.js'
 import {wall} from './parkour.js'
 import {vaultStone} from './vault-stone.js'
 
@@ -92,7 +93,7 @@ export async function buildVaults({scene,world,load,site,save}){
  const accent=add(scene,new T.PointLight(0xfbb95a,40,18))
  const keyLight=add(scene,new T.PointLight(0xf8b05f,48,16))
  for(const [i,d] of vaults.entries()){
-   const state=discovery(save,i),{cx,cells,shrines}=layout(i)
+   const state=discovery(save,i),{cx,cells,shrines,wing}=layout(i)
    const modules=under.clone(),tint=simple(d.hue,d.hue,1.95)
    const stone=vaultStone(i,d.hue)
    const icon=votives.getObjectByName(['Tocsin','Canticle','Canopy','Orrery'][i])
@@ -209,6 +210,50 @@ export async function buildVaults({scene,world,load,site,save}){
      }
      for(const k of [-1,1])solid(side*17.8,z+k*5,.95,.96)
    }
+   // The optional gallery opens south from one outer font, clear of the central gate.
+   const x=wing.x-cx,archive=witness(save,i)
+   const door=add(root,asset('Sungrate').clone(),x,archive.open?10:0,wing.door)
+   const latch=wall(wing.x,wing.door,6,.32,16)
+   if(!archive.open)world.solids.push(latch)
+   place(kit['High Arch'],x,-.07,wing.door,0,1.13,.9,.89)
+   for(const k of [-1,1]){
+     solid(x+k*4.95,wing.door,.9,.92)
+     place(asset('Thurible'),x+k*3.83,2.85,wing.z+.9,0,1.2)
+     stone.light(x+k*3.83,wing.z+.9,6.5)
+     hang(x+k*4.1,5.5,wing.z+2.6,Math.PI,.8)
+   }
+   const sigil=beacon(root,tint,x,3.15,wing.door-.54,1.46)
+   const lock=site('story',wing.x,wing.door-1,'Unseal '+trails[i].hall,{kind:'archive',district:i,range:3})
+   const guardian=site('story',wing.x,wing.z+1,'Read the guardian',{kind:'guardian',district:i,range:3.4})
+   const shrine=add(root,new T.Group(),x,.06,wing.z+2.3)
+   const halo=beacon(shrine,tint,0,2.36,2.09,2.8)
+   solid(x,wing.z+2.3,1.61,1.58,5.4)
+   stone.light(x,wing.z,6.4)
+   for(const r of [2.3,2.45,3])torus(shrine,r===2.45?tint:bronze,r,.042,0,.04,0).rotation.x=half
+   let requested=false,retryAt=0
+   function showArchive(t,dt,p){
+     const dist=Math.hypot(p.x-wing.x,p.z-wing.z)
+     if(!requested&&t>=retryAt&&dist<30){
+       requested=true
+       load('pilgrimage/dragon').then(model=>{
+         model.name='Gallery guardian '+i;model.rotation.y=Math.PI;shrine.add(model)
+       }).catch(()=>{requested=false;retryAt=t+15})
+     }
+     lock.disabled=archive.open
+     guardian.disabled=!archive.open
+     guardian.label=archive.solved?'Follow the dragon passage':'Read the guardian'
+     if(archive.open&&door.position.y<10){
+       door.position.y=Math.min(10,door.position.y+dt*4.4)
+       if(door.position.y>2.55){
+         const j=world.solids.indexOf(latch)
+         if(j>=0)world.solids.splice(j,1)
+       }
+     }
+     door.visible=door.position.y<10
+     sigil.visible=!archive.open&&dist<20
+     shrine.visible=archive.open&&dist<27
+     halo.rotation.z=t*.12
+   }
    const grille=add(root,asset('Sungrate').clone(),0,.06,-42)
    const barrier=wall(cx,-42,6,.28,16)
    if(state.lit===3)grille.position.y=10
@@ -260,6 +305,7 @@ export async function buildVaults({scene,world,load,site,save}){
        entrance.label=state.taken?'Revisit '+d.name:'Descend into '+d.name
      }
      if(!root.visible)return
+     showArchive(t,dt,p)
      cull(p.x-cx,p.z)
      stone.tick(t)
      if(state.lit===3&&grille.position.y<10){
@@ -280,14 +326,16 @@ export async function buildVaults({scene,world,load,site,save}){
      for(const [j,l] of lamps.entries())l.material.opacity=.62+.13*sin(4.8*t+j)
      tracker.position.copy(p);tracker.position.y+=2.9
      const focus=Math.abs(p.x-cx)>10?shrines[p.x<cx?0:1]:[cx,Math.round((p.z+6)/12)*12-6]
-     accent.position.set(focus[0],6.6,focus[1]);accent.color.setHex(d.hue)
+     if(archive.open&&Math.hypot(p.x-wing.x,p.z-wing.z)<9)accent.position.set(wing.x,5.5,wing.z-1.5)
+     else accent.position.set(focus[0],6.6,focus[1])
+     accent.color.setHex(d.hue)
      keyLight.color.setHex(d.hue);keyLight.position.set(cx,5.8,p.z<-43?-72:-40)
    })
  }
  let prev=0
  return(t,p)=>{
     const active=depthIndex(p.x)
-    tracker.visible=accent.visible=keyLight.visible=active>=0
+    tracker.visible=accent.visible=keyLight.visible=active>=0&&active<4
     for(const fn of ticks)fn(t,p,active,Math.min(.1,t-prev))
     prev=t
  }

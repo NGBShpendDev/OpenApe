@@ -429,6 +429,8 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    burst(up(p,1.4),0x90ffda,2)
  }
  function tick(dt,a){
+   // Both projectile and technique contacts have resolved for this frame.
+   impacts.tick(dt)
    updateDust(dt);trace(dt,a)
    for(let i=active.length-1;i>=0;i--){
      const x=active[i],o=x.o

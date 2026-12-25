@@ -146,7 +146,7 @@ for(let j=0; j<n; ++j) for(let i=0; i<n; ++i) {
     y+=shelf*(level-y)
   }
   // Grade the courtyard before baking the terrain and its collision heights.
-  const rise=smooth((19-abs(x))/5)*smooth((16-abs(z-40))/5)
+  const rise=smooth((25-abs(x))/5)*smooth((19-abs(z-42))/5)
   y+=rise*(1.25-y)
   paths[k]=max(paths[k],rise*smooth((3-abs(x))/2)*smooth((39-z)/2))
   field[k]=y-(3+max(0,y))*smooth((radius-374)/28)
@@ -592,7 +592,7 @@ function landscape(scene,models,tex,clock,player,low,flower) {
     add('e_boulders',x,z,.72+rng()*.63,{y:height(x,z)-.31})
     add('e_palmetto',x-.58,z+.81,.54+rng()*.57)
   }
-  const inner=o=>!(abs(o.x)<14&&o.z>30&&o.z<51)&&!(abs(o.x)<11&&o.z>19&&o.z<=30&&((trunks.get(o)||o).size>7))&&o.x*o.x+o.z*o.z<175**2 && clearPass(o.x,o.z,max(.75,(o.r||.55)))
+  const inner=o=>!(abs(o.x)<20&&o.z>28&&o.z<56)&&!(abs(o.x)<11&&o.z>19&&o.z<=30&&((trunks.get(o)||o).size>7))&&o.x*o.x+o.z*o.z<175**2 && clearPass(o.x,o.z,max(.75,(o.r||.55)))
   for(const k of Object.keys(items))items[k]=items[k].filter(inner)
   for(let i=solids.length-1;i>=0;i--)if(!inner(solids[i]))solids.splice(i,1)
   const trunksToDraw=['e_cypress','e_willow','e_mangrove'].flatMap(k=>items[k])
@@ -705,7 +705,7 @@ function landscape(scene,models,tex,clock,player,low,flower) {
     }
   }
   for(const k of ['reed','fern','grass','panicles','bloom','grit','lily'])
-    items[k]=items[k].filter(o=>!(abs(o.x)<12.6&&o.z>37&&o.z<48))
+    items[k]=items[k].filter(o=>!(abs(o.x)<19.3&&o.z>28.7&&o.z<55.3))
   const plume=breeze(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x211a0f}),clock,player)
   grove(scene,updates,panicles(rng),plume,items.panicles,0,low?13:26)
   const bladeMat=breeze(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),clock,player)

@@ -1,6 +1,7 @@
+import {moonwood} from './art/hero/moonwood.js'
 import {kingfisher,fur} from './art/hero/kingfisher.js'
 import {orderByKey} from './tide.js'
-import {dressKit,kitPart} from './art/armory/tide.js'
+import {loadKit,dressKit,kitPart} from './art/armory/tide.js'
 import * as T from 'three'
 import { Rig } from './art/hero/rig.js'
 import { heroMotion } from './hero-motion.js'
@@ -107,8 +108,16 @@ function millinery(head,weave,plume) {
   return {tailor,trim:trimmings(hat),dress(crowned,helmet){hat.visible=!helmet&&!crowned;crown.visible=!helmet&&!!crowned}}
 }
 
-function embroidery() {
-  if(fabrics.has('wanderer'))return fabrics.get('wanderer')
+// The school crest replaces the moon on the starter mantle only.
+function embroidery(school) {
+  const key=school?.key??'wanderer'
+  if(fabrics.has(key))return fabrics.get(key)
+  const rgbOf=hex=>[hex>>16,(hex>>8)&255,hex&255]
+  const metal=school?rgbOf(school.metal):[218,177,103]
+  const stone=school?rgbOf(school.color):[107,214,198]
+  const wingColor=school?rgbOf(school.cloth):[33,102,102]
+  const bright=school?wingColor.map(c=>c*.78+10):[35,73,76]
+  const dark=school?wingColor.map(c=>c*.57+8):[28,57,62]
   const n=512
   const data=new Uint8Array(n*n*4)
   for(let i=0;i<n*n;i++){
@@ -116,8 +125,25 @@ function embroidery() {
     const border=min(1-u,(1-v)*3), diamond=u+abs(v-.37)*3
     const moon=Math.hypot(u,(v-.34)*3)
     const crescent=moon<.23 && Math.hypot(u,(v-.307)*3)>.206
+    let crest=crescent,inset=false
+    if(school){
+      const y=(v-.37)*3,r=Math.hypot(u,y),a=Math.atan2(y,u)
+      if(key==='vesper'){
+        const eye=Math.hypot(u-.118,y+.016)
+        crest=abs(eye-.093)<.02||abs(y+.046+.57*u)<.022&&u<.26||u*1.6+abs(y-.11)<.084
+        inset=eye<.048
+      }else if(key==='briar'){
+        const petal=.171+.061*cos(a*6)
+        crest=abs(r-petal)<.022||abs(r-.087)<.013
+        inset=r<petal-.03
+      }else{
+        const ray=.18+.077*cos(a*4)+.052*cos(a*8)
+        crest=r<ray&&r>.08||abs(r-.254)<.01
+        inset=r<.066
+      }
+    }
     const thread=border<.032 || abs(border-.092)<.009 || abs(border-.144)<.022&&sin(u*74+v*224)>.14 ||
-      abs(diamond-.44)<.019 || abs(diamond-.52)<.009 || crescent ||
+      abs(diamond-.44)<.019 || abs(diamond-.52)<.009 || crest ||
       u<.019 && v>.51 && v<.72 || u+3*abs(v-.74)<.066 ||
       abs(moon-.296)<.008 && sin(Math.atan2((v-.34)*3,u)*32)>0
     // Graduated feathers flank the crescent, echoed by dark jacquard.
@@ -128,17 +154,17 @@ function embroidery() {
     const star=abs(u-.69)+abs(v-.787)*2
     const damask=cos(u*29)*cos(v*46)
     const fade=.93+.08*sin(2*i)+.06*sin(i*17.41)+.095*cos(v*PI)
-    const rgb=thread||stitch||abs(star-.073)<.014?[218,177,103]:
-      border<.16?[24,26,27]:star<.039?[107,214,198]:wing?[33,102,102]:
-      damask>.3?[35,73,76]:[28,57,62]
+    const rgb=thread||stitch||abs(star-.073)<.014?metal:
+      border<.16?[24,26,27]:inset||star<.039?stone:wing?wingColor:
+      damask>.3?bright:dark
     data[i*4]=min(255,rgb[0]*fade)
     data[i*4+1]=min(255,rgb[1]*fade)
-    data[i*4+2]=rgb[2]*fade
+    data[i*4+2]=min(255,rgb[2]*fade)
     data[i*4+3]=255
   }
   const map=new T.DataTexture(data,n,n)
   map.anisotropy=4
-  fabrics.set('wanderer',map)
+  fabrics.set(key,map)
   map.generateMipmaps=true
   map.minFilter=T.LinearMipmapLinearFilter
   map.magFilter=T.LinearFilter
@@ -212,10 +238,9 @@ function mantle(chest,weave,clasps,pins) {
       chain.setMatrixAt(6+j*side,link.matrix)
     }
   }
-  const original=cloth.map
   let trail=0,style='wanderer'
   function tailor(item){
-    style=item.id
+    style=item.key??item.id
     pins.visible=style==='wanderer'
     chain.visible=!pins.visible
     clasps.visible=!pins.visible
@@ -229,13 +254,13 @@ function mantle(chest,weave,clasps,pins) {
       }
       dye.needsUpdate=true
     }
-    if(style!=='wanderer'&&!fabrics.has(style)){
+    if(!item.key&&!fabrics.has(style)){
       const map=texture(new URL('./art/armory/'+style+'.webp',import.meta.url))
       map.colorSpace=T.SRGBColorSpace
       map.anisotropy=8
       fabrics.set(style,map)
     }
-    cloth.map=fabrics.get(style)??original
+    cloth.map=item.key?embroidery(item):fabrics.get(style)
     felt.color.setHex(item.cloth)
     gold.color.setHex(style==='wanderer'?0xc5995b:item.metal)
   }
@@ -354,9 +379,10 @@ function ward(body) {
 
 const weapons=new Map()
 export async function createHero(load,gear) {
-  const [model,stave,clasps,armor,kit,plumes] = await Promise.all([load('hero/ape'),load('hero/staff'),load('armory/clasps'),load('hero/heron'),load('armory/tide'),load('hero/kingfisher')])
+  const [model,stave,clasps,armor,kit,plumes,fittings,saddle] = await Promise.all([load('hero/ape'),load('hero/staff'),load('armory/clasps'),load('hero/heron'),loadKit(load),load('hero/kingfisher'),load('hero/moonwood'),load('hero/reedbound')])
   const root=new T.Group(), body=new T.Group(), staff=new T.Group()
-  root.add(body)
+  root.add(body,saddle)
+  saddle.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
   body.add(model,staff)
   staff.add(stave)
   stave.position.x-=.026
@@ -388,7 +414,8 @@ export async function createHero(load,gear) {
     if(!o.isMesh)return
     o.castShadow=true
     o.material=o.material.clone()
-    o.material.emissiveIntensity=.86
+    o.material.color.multiply(new T.Color(0xbfa68f))
+    o.material.emissiveIntensity=.68
     o.material.map.anisotropy=4
     finish(o.material,3.2,1.18,.58)
     if(new URLSearchParams(globalThis.location?.search).get('low')!=='1')o.geometry=refine(o.geometry)
@@ -400,6 +427,7 @@ export async function createHero(load,gear) {
     mount.quaternion.copy(rig.restWorld.get(rig.bones[name])).invert()
     return mount
   }
+  const earring=moonwood(fittings,model,socket('head'),stave)
   const armorKit=dressKit(kit,socket)
   let helmet,lastChest
   const weave=fabric()
@@ -411,6 +439,7 @@ export async function createHero(load,gear) {
   const leather=new T.MeshStandardMaterial({color:0x4f362b,map:weave,roughness:.66})
   const brass=new T.MeshStandardMaterial({color:0xb88d53,metalness:.53,roughness:.46})
   model.getObjectByName('BAYC_FlipFlop_Gray_GEO').visible=false
+  const footwear=[],bracers=[]
   for(const side of ['l','r']){
     const s=side==='l'?1:-1
     const wrist=socket('lowerarm_'+side)
@@ -422,7 +451,9 @@ export async function createHero(load,gear) {
       const edge=mesh(cuff,new T.CylinderGeometry(.069-y*.067,.069-y*.067,.017,16),brass)
       edge.position.y=y
     }
+    bracers.push(wrist)
     const ankle=socket('foot_'+side)
+    footwear.push(ankle)
     const last=new T.SphereGeometry(1,24,16)
     const verts=last.attributes.position
     for(let i=0;i<verts.count;i++){
@@ -465,23 +496,27 @@ export async function createHero(load,gear) {
     if(previous?.outfit!==outfit){
       hat.tailor(outfit)
       hat.trim.dress(outfit)
-      cloak.tailor(outfit)
-      // The outfit still determines the cloak and hat.
       brass.color.setHex(outfit.metal)
       leather.color.setHex(outfit.id==='wanderer'?0x4f362b:outfit.cloth)
       if(outfit.id!=='wanderer')leather.color.multiplyScalar(.34)
     }
     if(previous?.outfit!==outfit||lastChest!==data?.chest){
       lastChest=data?.chest
-      enamel(lastChest?orderByKey[lastChest.split('-')[0]]:outfit)
+      const armor=lastChest&&orderByKey[lastChest.split('-')[0]]
+      enamel(armor||outfit)
+      cloak.tailor(outfit.id==='wanderer'&&armor?.magic?armor:outfit)
     }
+    for(const foot of footwear)foot.visible=!data?.boots
+    for(const arm of bracers)arm.visible=!data?.gloves
     previous=next
   }
   function update(dt,t,state) {
+    saddle.visible=!!state.dragonFlight
     hat.dress(state.crowned,helmet)
     const reduced=globalThis.document?.body?.classList.contains('reduced')
     armorKit.animate(reduced?0:t)
     decorations.update(dt,t,state,reduced)
+    earring(dt,t,state,helmet,reduced)
     for(const pivot of orbits)pivot.rotation.z=t*pivot.userData.orbit
     return animate(dt,t,state)
   }

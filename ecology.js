@@ -136,19 +136,21 @@ export function createEcology(enemies,world,ground){
     }
     return true
   }
-  function signal(e,t){
+  function signal(e,t,source){
     if(!e.roam)return
     const g=e.roam.pack
     if(g.alert<t)g.start=t
     g.alert=t+4.3
+    if(source){g.lastX=source.x;g.lastZ=source.z;g.seen=t}
     g.prey=null
     if(e.hp<=0&&g.members.length>1)g.scatter=t+1.6
   }
-  function update(t,dt,player,alt,speed,casting,prey=[]){
+  function update(t,dt,player,alt,speed,casting,prey=[],weather={}){
     const inRefuge=refuge(player),sanctuary=inRefuge||arenas.some(a=>within(player,a,a.r))
-    const noisy=casting>0?19:speed>6?14:speed>2?9:4.5
+    const noisy=(casting>0?19:speed>6?14:speed>2?7:2.6)*(1-.32*(weather.rain||0))
+    const vision=1-.23*(weather.night||0)-.19*(weather.mist||0)
     for(const pack of groups){
-      if(sanctuary||alt>3.5)pack.alert=0
+      if(sanctuary||alt>3.5){pack.alert=pack.investigate=0;pack.seen=-10}
       if(pack.alert<=t){
         if(pack.pause<=t){
           pack.travel+=dt*pack.pace
@@ -179,14 +181,29 @@ export function createEcology(enemies,world,ground){
         const canSee=!sanctuary&&alt<2.5&&d<22&&sight(e.pos,player)
         const dot=((player.x-e.pos.x)*sin(e.o.rotation.y)+(player.z-e.pos.z)*cos(e.o.rotation.y))/max(.001,d)
         const watch=e.chasing?19:ai.scout?14:e.h>3?13:11
-        if(canSee&&(d<noisy||d<watch&&dot>-.33||d<7||e.angry>0))signal(e,t)
+        const recognized=canSee&&(d<3||d<watch*vision&&dot>-.27||pack.alert>t||e.angry>0)
+        if(recognized)signal(e,t,player)
+        else if(!sanctuary&&alt<2.5&&pack.alert<=t&&d<noisy&&!(pack.investigate>t)){
+          // A footstep points to where it happened, not a live target.
+          pack.investigate=t+2.8
+          pack.lastX=player.x;pack.lastZ=player.z
+        }
       }
       for(const e of pack.members){
         const ai=e.roam
         ai.safe=sanctuary
         ai.chase=!sanctuary&&alt<2.5&&within(player,ai.goal,pack.local?26:34)&&
           (pack.alert>t&&t-pack.start>=ai.slot*.16||e.angry>0)
-        if(pack.scatter>t&&!ai.safe)ai.mode='retreat'
+        ai.searching=!sanctuary&&alt<2.5&&pack.seen!==t&&pack.lastX!=null&&
+          (ai.chase||pack.investigate>t&&pack.alert<=t&&within(e.pos,player,25))
+        if(ai.searching){
+          ai.mode='search';ai.chase=false
+          ai.search??={}
+          ai.search.x=pack.lastX+ai.side*ai.slot*1.9
+          ai.search.z=pack.lastZ+ai.slot*.9
+          ai.search.yaw=ai.goal.yaw+1.3*sin(t*3)
+        }
+        else if(pack.scatter>t&&!ai.safe)ai.mode='retreat'
         else if(ai.chase)ai.mode=ai.slot?'flank':'pursue'
         else if(pack.prey?.active&&ai.scout)ai.mode='hunt'
         else ai.mode=pack.pause>t?'rest':'patrol'
@@ -221,11 +238,11 @@ export function createEcology(enemies,world,ground){
   }
   function patrol(e,t,dt){
     const {pack,goal,slot,mode}=e.roam
-    const aim=mode==='hunt'?pack.prey:goal
+    const aim=mode==='search'?e.roam.search:mode==='hunt'?pack.prey:goal
     const x=e.pos.x,z=e.pos.z,d=hypot(aim.x-x,aim.z-z)
-    const speed=mode==='hunt'?4.2:min(3.8,pack.pace+max(0,d-.5)*.45)
+    const speed=mode==='search'?2.65:mode==='hunt'?4.2:min(3.8,pack.pace+max(0,d-.5)*.45)
     const walked=d>.42&&steer(e,aim.x,aim.z,dt*speed)
-    const angle=walked?Math.atan2(e.pos.x-x,e.pos.z-z):goal.yaw+.64*sin(t*1.7+slot)
+    const angle=walked?Math.atan2(e.pos.x-x,e.pos.z-z):aim.yaw+.64*sin(t*1.7+slot)
     const gap=angle-e.o.rotation.y
     e.o.rotation.y+=Math.atan2(sin(gap),cos(gap))*(1-Math.exp(-dt*8))
     const pace=walked?min(2,.24+speed*.47):.7

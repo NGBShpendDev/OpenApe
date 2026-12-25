@@ -37,9 +37,9 @@ export function signature(e,p,{disc,lane,petals,yaw,d}){
    if(beat===1)disc(p,6,2)
    else disc(p,2.65)
  }else{
-   name=beat===1?'Undertow':'Snapping jaws';element=2
+   name=beat===1?'Shockwave':'Double downbeat';element=4
    if(beat===1){disc(e.pos,max(8,d+1.5),4);low=true}
-   else lane(yaw,1.87)
+   else{cross(yaw,1.38);cross(yaw+PI/2,1.38)}
  }
  return {name,beat,total,element,duration,low,special:true}
 }

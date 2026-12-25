@@ -1,3 +1,5 @@
+import {finishState} from './architecture.js'
+import {maxLayoutRows} from './castle-layout.js'
 // Cypress Rise shares the old 0–3 construction milestones with both directors.
 export const tiers=['Open plot','Timber cottage','Stone hall','Crown keep']
 export const shells=['Cabin','Hall','Keep']
@@ -36,7 +38,9 @@ export function initHome(save){
  const hidden=built.filter(id=>Array.isArray(data.hidden)&&data.hidden.includes(id))
  const ready={}
  for(const [k,v] of Object.entries(data.ready||{}))if(Number.isFinite(v)&&v>save.worldTime&&v<=save.worldTime+300)ready[k]=v
- return save.homestead={built,hidden,ready,best:Number.isInteger(data.best)?Math.max(0,Math.min(12,data.best)):0}
+ const style=data.style?{style:finishState(data.style)}:{}
+ const layout=Array.isArray(data.layout)?{layout:data.layout.slice(0,maxLayoutRows)}:{}
+ return save.homestead={built,hidden,ready,...style,...layout,best:Number.isInteger(data.best)?Math.max(0,Math.min(12,data.best)):0}
 }
 export function quote(save,item,discount=false){
  const {tier,cost,requirement:r,id}=item

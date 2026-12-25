@@ -1,3 +1,5 @@
+import {castle} from './castle.js'
+import {projectMeshes,transform} from './castle-layout.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import {Person} from './art/story/person.js'
@@ -34,7 +36,7 @@ export async function createEstate({scene,world,site,save,load,low}){
  let exterior
  function batch(){
    if(exterior){root.remove(exterior);exterior.geometry.dispose()}
-   const geometry=mergeGeometries([...built].filter(k=>k!=='Pennant').map(k=>pieces.get(k).geometry))
+   const geometry=mergeGeometries([...built].filter(k=>k!=='Pennant'&&!projectMeshes.has(k)).map(k=>pieces.get(k).geometry))
    geometry.deleteAttribute('uv')
    exterior=new T.Mesh(geometry,pieces.get('Board').material)
    exterior.receiveShadow=true;exterior.castShadow=!low;exterior.visible=false
@@ -45,6 +47,9 @@ export async function createEstate({scene,world,site,save,load,low}){
  const marker=new T.Mesh(new T.OctahedronGeometry(.18),new T.MeshBasicMaterial({color:0xffdb7b}))
  scene.add(marker)
  const stops=stations.map(([key,x,z,label,range])=>site('estate',x,z,label,{key,range}))
+ stops.find(s=>s.key==='Arcade').furniture='Billiards'
+ for(let i=0;i<4;i++)stops.push(site('estate',0,0,'Play Lantern Echo',{key:'Arcade',furniture:'Machine'+i,range:1.8}))
+ const keep=await castle({load,scene,world,low,stops,save,pieces})
  const lamps=[]
  for(const [key,x,y,z,c,s] of [['Hearth',0,2.16,44,0xff9b34,2.7],['Beacon',4,6.5,35.5,0xffb745,5],['Forge',-10.87,2.7,32.95,0xff7932,1.8],['Fountain',-4,3.55,35.5,0x71faff,1.4]]){
    const lamp=glow(c,s);lamp.position.set(x,y,z);scene.add(lamp);lamps.push({key,lamp})
@@ -77,17 +82,19 @@ export async function createEstate({scene,world,site,save,load,low}){
  let built,parts,job=null,view=0,insideView=0,drill=null
  const active=key=>key==='Builder'||built.has(key)||built.has(key+'Floor')
  function interior(p){
+   if(keep.above||keep.here(p))return true
    if(!save.house||p.y>5.4)return false
    if(abs(p.x)<(save.house===1?4:5)&&p.z>37.84&&p.z<(save.house===1?45:47))return true
    return abs(p.x)<12&&p.z>39&&p.z<46&&active(p.x>0?'Roost':'Arcade')
  }
  function refresh(){
    built=sections(save.house,data)
-   reset();batch()
+   reset()
    for(const s of stops)s.disabled=!active(s.key)
    const a=world.solids
    for(let i=a.length-1;i>=0;i--)if(a[i].home)a.splice(i,1)
-   canFly.length=0
+   canFly.length=0;keep.refresh();batch()
+   for(const {o} of keep.wings.values())canFly.push({...wall(o.x,o.z,o.w/2+.12,o.d/2+.12,1.25+o.h,o.a),home:true})
    const solid=(x,z,w,d,h=3.9)=>a.push({...wall(x,z,w*.5,d*.5,h+1.25),home:true,cutaway:true})
    const roof=(x,z,w,d,h)=>canFly.push({...wall(x,z,w*.5,d*.5,h+1.25),home:true})
    solid(.94,33.7,1.92,.64,2)
@@ -110,14 +117,6 @@ export async function createEstate({scene,world,site,save,load,low}){
      if(active('Fence')){solid(13*s,39.4,.22,16.8,1.29);solid(8.1*s,31,9.8,.19,1.29)}
      if(active('GardenGate'))for(const z of [31,34.4])solid(2.35*s,z,.24,.24)
    }
-   for(const [id,...spec] of [
-    ['Bed',-2.55,43.54,1.89,2.44,1],['Hearth',0,44.51,2.31,1.2,2.49],
-    ['Kitchen',2.91,39.11,1.67,.92,1.64],['Library',2.62,44.5,2.38,.7,2.9],
-    ['Banquet',-2.43,39.46,2.1,1.29,1],['Arcade',-8.63,42.32,3.27,1.8,1.23],
-    ['Arcade',-8.6,45,5.36,1,2.3],['Roost',9.49,43.62,2.8,2.8,.62],
-    ['Forge',-10,33.55,4.05,1.65,3],['Beacon',4,35.5,.82,.82,5.3],['Fountain',-4,35.52,2.54,2.54,1.29],
-    ['Garden',10,33.94,3.8,3.52,.51],['Apiary',9.4,36.8,3.14,1.25,1.9],['Orchard',-10.4,36.72,2.97,1.32,2.86]
-   ])if(active(id))solid(...spec)
  }
  function reset(){
    for(const {attr,base} of motion){attr.array.set(base);attr.needsUpdate=true}
@@ -173,7 +172,7 @@ export async function createEstate({scene,world,site,save,load,low}){
    state.homeGoal=null;ball.visible=false
    state.homeAim=null
    if(!drill)return
-   if(!state.indoors||p.x<4.7){drill=null;return}
+   if(!state.indoors||keep.above||p.x<4.7){drill=null;return}
    const {kind,from,finish}=drill
    drill.age+=dt
    const u=clamp(drill.age/4)
@@ -185,18 +184,19 @@ export async function createEstate({scene,world,site,save,load,low}){
      target.copy(ball.position);target.x-=.63;target.z+=.56
    }else{
      const i=min(2,Math.floor(u*3)),f=clamp((u*3-i-.4)*2)
-     target.set(7.6+i*1.42,2.96,40.1)
+     const mark=keep.position('Target'+i),face=mark?.level===0&&mark.x>5&&mark.z>39?mark:null
+     target.set(face?.x??(7.6+i*1.42),1.25+(face?.y||0)+1.71,face?.z??40.1)
      ball.position.copy(dragon.root.position);ball.position.y+=.98
      ball.position.lerp(target,f)
      if(f>0&&f<1)fx.emit(ball.position,0xffae42,.46,2)
      if(f===1&&drill.hit<=i){drill.hit++;fx.emit(target,0xffdb6b,1.1,17);sound('take')}
-     state.homeAim=40.1
-     target.z=41.84
+     state.homeAim=target.z
+     target.z=41.84;target.x=max(6,min(11,target.x))
    }
    state.homeGoal=target
    if(u===1){ball.visible=false;drill=null;state.homeGoal=null;finish()}
  }
- function tick(dt,t,p,camera,look,aim,work,reduce,fx){
+ function tick(dt,t,p,camera,look,aim,work,reduce,fx,pitch=.2,zoom=5.6){
    if(job!==work){reset();if(work)start(work)}
    const dx=p.x,dz=p.z-38,dist=dx*dx+dz*dz
    root.visible=dist<(low?92:160)**2
@@ -207,11 +207,19 @@ export async function createEstate({scene,world,site,save,load,low}){
      marker.rotation.y=t
    }
    for(const {key,lamp} of lamps){
-     lamp.visible=root.visible&&active(key)&&dist<52**2
+     const row=keep.position(key)
+     lamp.visible=!!row&&row.level===keep.level&&root.visible&&dist<52**2
+     if(lamp.visible){
+       const offset=key==='Forge'?[-.87,-.59]:key==='Hearth'?[0,-.48]:[0,0]
+       const loc=transform(row,...offset)
+       lamp.position.set(loc.x,keep.height()+row.y+({Forge:1.46,Hearth:.91,Fountain:2.32,Beacon:5.25})[key],loc.z)
+     }
      if(lamp.visible)lamp.material.opacity=.72+.14*sin(t*6)
    }
-   spray.visible=active('Fountain')&&dist<42**2
-   if(!root.visible){insideView=view=tour=0;return}
+   const spring=keep.position('Fountain')
+   spray.visible=!!spring&&spring.level===keep.level&&dist<42**2
+   if(spray.visible)spray.position.set(spring.x,keep.height()+spring.y,spring.z)
+   if(!root.visible){insideView=view=tour=0;keep.visible(camera,false,false);return}
    animate(t,reduce)
    const indoors=interior(p)
    if(job)assemble(reduce?1:job.age/job.duration,fx)
@@ -225,16 +233,26 @@ export async function createEstate({scene,world,site,save,load,low}){
    view=T.MathUtils.damp(view,tour>0||job&&!reduce?1:0,job?6:4,dt)
    focus.copy(look)
    if(insideView>.001){
-     camera.position.lerp(target.copy(p).addScaledVector(aim,-5.45).add(vec(0,6.25,0)),insideView)
-     focus.lerp(target.copy(p).add(vec(0,.87,0)),insideView)
+     const high=keep.level>0,tilt=high?T.MathUtils.clamp(.47+pitch*.86,.28,1.35):.78
+     const away=high?T.MathUtils.clamp(zoom*1.35,3.7,12.5):7.65
+     const y=high?1.28:.87
+     target.copy(p).addScaledVector(aim,-away*Math.cos(tilt));target.y+=y+away*sin(tilt)
+     camera.position.lerp(target,insideView)
+     target.copy(p);target.y+=y
+     focus.lerp(target,insideView)
    }
    if(view>.001){camera.position.lerp(eye,view);focus.lerp(centre,view)}
    if(view>.001||insideView>.001)camera.lookAt(focus)
-   const c=camera.position,open=indoors||insideView>.38||job?.indoor&&!reduce
+   const c=camera.position,open=!(keep.here(p)||keep.tower)&&(indoors||insideView>.38||job?.indoor&&!reduce)
    const behind=c.z>37.5&&c.z<47.5&&abs(c.x)<12.5&&c.y<7&&p.y<4
+   const upstairs=keep.visible(c,open,true,p)
    exterior.visible=!open&&!job&&!behind
-   for(const [name,m] of pieces)m.visible=(!exterior.visible||name==='Pennant')&&parts.has(name)
+   for(const [name,m] of pieces)m.visible=(!exterior.visible||name==='Pennant')&&parts.has(name)&&(!projectMeshes.has(name)||!built.has(name))
    if(exterior.visible)return
+   if(upstairs){
+     for(const [name,m] of pieces)m.visible=built.has(name)&&/^(Hall(Front|East|West|Rear)|Roost(Front|Back|Floor)|Arcade(Front|Back|Floor)|Fence|GardenGate|Path|Board)$/.test(name)
+     return
+   }
    const hide=name=>{pieces.get(name).visible=false}
    if(open){
      for(const name of ['KeepRoof','Crown','Sanctum','Pennant','Lights','Chimes','GardenGate','Canopy','Banner'])hide(name)
@@ -250,12 +268,18 @@ export async function createEstate({scene,world,site,save,load,low}){
        if(c.z<39.8)hide(prefix+'Front')
        if(c.z>45.3||abs(c.x)>11.5)hide(prefix+'Back')
      }
-     for(const key of ['Canopy','Banner'])if(parts.has(key)&&(job?.project?.id===key||c.z<42&&focus.x> -1))pieces.get(key).visible=true
    }else if(!job&&behind){
      // Looking out of a doorway from the courtyard.
      for(const name of parts)if(/Roof|Front|Back|Rear|East|West|Dome|Pennant|Crown/.test(name))hide(name)
    }
  }
  refresh()
- return {root,refresh,survey(){tour=8},stopSurvey(){tour=0},interior,tick,pet,play,canFly,get busy(){return !!drill}}
+ function editView(list,index,camera,style,expose){
+   root.visible=true;exterior.visible=false
+   for(const [name,m] of pieces)m.visible=built.has(name)&&!index&&(expose?!projectMeshes.has(name):/Floor$|^(Fence|Board|Path)$/.test(name))
+   for(const {lamp} of lamps)lamp.visible=false
+   spray.visible=marker.visible=false
+   keep.editorView(list,index,camera,style,expose)
+ }
+ return {root,keep,editView,refresh,survey(){tour=8},stopSurvey(){tour=0},interior,tick,pet,play,canFly,get busy(){return !!drill}}
 }

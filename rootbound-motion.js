@@ -48,9 +48,9 @@ export function prepareRootbound(model){
 // 24 fps source reaches the ground at frame 38 and sweeps at frames 10–12.
 // The windup, attack shape and damage clock remain owned by combat.js.
 function contactFrame(kind,u){
-  if(kind==='special')return 29*u+9.25*smoothstep(u,.79,1)
-  if(kind==='sweep')return 7*u+3.15*smoothstep(u,.66,1)
-  return 7.5*u+4.45*smoothstep(u,.66,1)
+  if(kind==='special')return 29*u+8.84*smoothstep(u,.79,1)
+  if(kind==='sweep')return 7*u+4.25*smoothstep(u,.66,1)
+  return 7.5*u+4.27*smoothstep(u,.66,1)
 }
 
 export function bindRootbound(e){
@@ -87,7 +87,9 @@ export function bindRootbound(e){
     }
     if(tail&&name!=='hit'&&name!=='death'&&!attacking){
       tail=Math.max(0,tail-dt)
-      const settle=kind==='special'?.62:kind==='sweep'?3.35:2.5
+      // The buried half of the original animation extends below the
+      // playable floor. Recoil from first claw contact instead.
+      const settle=kind==='special'?-.65:kind==='sweep'?2.25:2.5
       sample(contactFrame(kind,1)+settle*smoothstep(.165-tail,0,.165),dt)
       if(tail===0)animate(clip,0,0)
       return

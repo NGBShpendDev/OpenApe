@@ -1,3 +1,4 @@
+import {portBonus} from './ports.js'
 import {styleGlyph} from './styles-ui.js'
 import {schools,styles,milestones} from './styles.js'
 import {chosen,linksFor,dragonId,ultimates,conjunctive,routesByTree,pathNodes,dragonNodes} from './paths.js'
@@ -51,7 +52,7 @@ export function createSkills(save, onChange) {
   const {data,level,progress,has,points,available,learn,speed}=rules
   function blessing(k){
     const {complete=0,ending}=save.story || {}
-    let extra=0
+    let extra=portBonus(save,k)
     if(k==='magic'&&save.depths?.[0]?.taken)extra+=.08
     if(k==='vitality'&&save.depths?.[1]?.taken)extra+=.1
     if(k==='foraging'&&save.depths?.[2]?.taken)extra+=.25
@@ -161,7 +162,8 @@ export function createSkills(save, onChange) {
     const route=new Set()
     function trace(i){for(const j of edges[i]){route.add(j+'-'+i);trace(j)}}
     trace(selected)
-    const total=names.reduce((sum,n)=>sum+data[n].learned.length,0)+schools.slice(1).reduce((sum,n)=>sum+(book?.learned(n).length||0),0)
+    const inactive=Object.keys(elements).filter(e=>e!==current()).reduce((sum,e)=>sum+(save.dragonStable?.[e]?.learned.length||0),0)
+    const total=inactive+names.reduce((sum,n)=>sum+data[n].learned.length,0)+schools.slice(1).reduce((sum,n)=>sum+(book?.learned(n).length||0),0)
     const nav=school?schools:names
     const list=nav.map(n=>{
       const value=school?book.points(n):points(n)
@@ -178,7 +180,7 @@ export function createSkills(save, onChange) {
     panel.style.setProperty('--accent',color)
     panel.dataset.tree=id
     panel.innerHTML=`
-      <header class="treeHead"><h2>Skill atlas</h2><span>${total} / ${(names.length+schools.length-1)*talentCount} learned · Active party</span>
+      <header class="treeHead"><h2>Skill atlas</h2><span>${total} / ${(names.length+schools.length-1+Object.keys(elements).length-1)*talentCount} talents learned</span>
        ${dragon?'<button data-roost>Roost</button>':''}
        ${book?'<button data-styles>'+icon(school?'study':'cross')+(school?'All skills':'Fighting styles')+'</button>':''}
        <button data-dismiss aria-label="Close skills">${icon('close')}</button></header>
@@ -195,7 +197,8 @@ export function createSkills(save, onChange) {
          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
          ${edges.map((previous,i)=>previous.map(j=>{
            const [x,y]=positions[j],[u,v]=positions[i],mid=(y+v)/2
-           return `<path class="${own(j)&&own(i)?'lit':route.has(j+'-'+i)?'trace':own(j)?'near':''}" d="M${x} ${y} C${x} ${mid} ${u} ${mid} ${u} ${v}"/>`
+           const curve=j===5&&i>9?'Q'+u+' '+(y-12)+' '+u+' '+v:'C'+x+' '+mid+' '+u+' '+mid+' '+u+' '+v
+           return `<path class="${own(j)&&own(i)?'lit':route.has(j+'-'+i)?'trace':own(j)?'near':''}" d="M${x} ${y} ${curve}"/>`
          }).join('')).join('')}</svg>
          ${positions.map(([x,y],i)=>`<button data-knot="${i}" class="${state(i)} ${i>=18?'summit':''}" aria-pressed="${selected===i}" aria-label="${nodes[i][0]}, ${state(i)}" title="${nodes[i][0]} · ${nodes[i][2]}" style="--x:${x}%;--y:${y}%">
           <span>${icon(nodes[i][1])}</span><b>${nodes[i][0]}</b>${ult===i?'<i>◆</i>':''}</button>`).join('')}
@@ -255,9 +258,16 @@ export function createSkills(save, onChange) {
     if(tab.offsetLeft<row.scrollLeft||tab.offsetLeft+tab.offsetWidth>row.scrollLeft+row.clientWidth)row.scrollLeft=tab.offsetLeft
     const focus=art||id?tab:panel.querySelector('[data-knot="'+selected+'"]')
     focus.focus({preventScroll:true})
+    if(jump!=null||art||id||line||btn.hasAttribute('data-styles'))panel.scrollTop=0
   })
   panel.addEventListener('keydown',e=>{
-    if(e.target.dataset.knot==null||!e.code.startsWith('Arrow'))return
+    if(e.target.dataset.knot==null)return
+    if(e.code==='Enter'){
+      e.preventDefault()
+      if(!e.repeat)panel.querySelector('.inspector button:enabled')?.click()
+      return
+    }
+    if(!e.code.startsWith('Arrow'))return
     const [x,y]=positions[selected],axis=['ArrowLeft','ArrowRight'].includes(e.code)?0:1
     const sign=['ArrowLeft','ArrowUp'].includes(e.code)?-1:1
     let best=Infinity,next

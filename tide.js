@@ -1,3 +1,4 @@
+import {schools,magePiece} from './mages.js'
 // Stable keys are shared by saves, Blender meshes, drop pools and item portraits.
 export const slotNames={weapon:'Weapons',outfit:'Outfits',helmet:'Helmets',chest:'Chest',gloves:'Gloves',boots:'Boots',ring:'Ring I',ring2:'Ring II',amulet:'Amulets'}
 export const parts=['helmet','chest','gloves','boots','ring','amulet']
@@ -16,7 +17,7 @@ export const orders=[
  {key:'eclipse',name:'Nightfall',land:'Eclipse Reach',foes:'Shade Imps & Eclipse Wardens',weapon:'Void crescent',kind:'Lunar halberd',
   level:9,tier:4,price:148,cloth:0x392877,metal:0xffdc87,color:0xc186ff,pair:{damage:5},full:{mana:3},power:'Soul harvest',effect:'Drain 15 health from the target on hit'}
 ]
-export const orderByKey=Object.fromEntries(orders.map(s=>[s.key,s]))
+export const orderByKey=Object.fromEntries([...orders,...schools].map(s=>[s.key,s]))
 const styles={ashknight:1,hellhound:1,iceshard:2,frostclaw:2,bogfiend:3,thorncaller:3,dreadling:4,shadeguard:4}
 export function regionFor(e){
  return orders[e.boss||(e.coast!=null?e.element:e.dungeon?e.vault+1:styles[e.id])||0]||orders[0]
@@ -37,6 +38,11 @@ export const additions=Object.fromEntries([...parts,'weapon'].map((slot,j)=>[slo
    tier:t,stats,level:s.level,price:exclusive?0:price,value:Math.ceil(price*.38),color:s.color,focus:1.012,
    source:s.foes,lore:exclusive?'Hunt in '+s.land+' for this treasure.':'Traded by the river guild and found in '+s.land+'.'}
 })]))
+for(const school of schools){
+ for(const [slot,items] of Object.entries(additions)){
+   items.push(magePiece(school,orderByKey[school.region],slot,cost[slot]))
+ }
+}
 export const formatStats=stats=>Object.entries(stats).map(([key,n])=>(n>0?'+':'')+n+({damage:'% damage',health:' HP',guard:'% resist',mana:' mana/s',stamina:' stamina/s'})[key]).join(' · ')
 export function setsFor(data){
  const counts={}
@@ -48,6 +54,7 @@ export function setsFor(data){
 }
 export function trigger(set,hit,hp,maxHp){
  if(!set||hit<=0)return
+ if(set.proc)return {restore:0,bonus:0,shield:0,...set.proc,heal:Math.min(Math.max(0,maxHp-hp),set.proc.heal||0)}
  const heal=Math.min(Math.max(0,maxHp-hp),set.key==='reed'?9:set.key==='eclipse'?15:0)
  return {heal,bonus:set.key==='pyre'?24:set.key==='eclipse'?15:0,restore:set.key==='bloom'?16:0,shield:set.key==='rime'?3:0}
 }

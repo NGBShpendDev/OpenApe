@@ -19,7 +19,7 @@ test('The final chapter directs players through missing seals, embers and blessi
  save.bosses=5
  assert.equal(objective(save,4)[0],'Speak with Siv')
  save.bosses=7
- assert.equal(objective(save,4)[0],'Defeat Mordane')
+ assert.equal(objective(save,4)[0],'Defeat Razz')
  save.bosses=15
  save.story.complete=3
  assert.equal(objective(save,4)[0],'Speak with Pip')

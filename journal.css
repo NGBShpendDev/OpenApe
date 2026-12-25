@@ -34,53 +34,6 @@
 #panel .supplies>div {border-left:2px solid #cfa26a}
 #panel .cinder {background:linear-gradient(95deg,#162b28,#28483a);border-color:var(--line)}
 
-/* Skill atlas */
-#artBook:not(.disciplines) {width:min(1240px,95vw);height:min(790px,93dvh);overflow-x:hidden;--edge:#e2cf9957}
-#artBook:not(.disciplines) .ab-header {padding:0 20px;background:#1c382f;gap:16px}
-#artBook:not(.disciplines) .ab-header h2 {font-size:clamp(17px,2vw,23px)}
-#artBook:not(.disciplines) .ab-header span {margin-right:auto;letter-spacing:.08em}
-#artBook:not(.disciplines) .ab-header button {margin:0}
-#artBook:not(.disciplines) .ab-header :is([data-styles],[data-roost]) {height:32px;width:auto;padding:0 12px;background:#102923;border:1px solid var(--edge);font:600 12px Inter;color:var(--gold)}
-#artBook:not(.disciplines) .ab-header button:hover {background:#365541}
-#artBook:not(.disciplines) .ab-body {grid-template-columns:clamp(180px,17vw,215px) minmax(0,1fr);grid-template-rows:1fr;min-height:530px}
-#artBook.magic:not(.disciplines) .ab-body {grid-template-columns:clamp(180px,16vw,211px) minmax(0,1fr) clamp(263px,24vw,310px)}
-#artBook:not(.disciplines) .ab-body>nav {display:grid;grid-template-rows:repeat(9,1fr);grid-template-columns:1fr;background:#1027239e;border:0}
-#artBook:not(.disciplines) .ab-body>nav button {font-size:13px;gap:8px;padding-inline:7%;color:#d4dfcb}
-#artBook:not(.disciplines) .ab-body>nav button svg {width:20px}
-#artBook:not(.disciplines) .ab-body>nav button[aria-pressed=true] {background:var(--paper);color:var(--print);box-shadow:inset 4px 0 var(--rust)}
-#artBook:not(.disciplines) .ab-body>nav button[aria-pressed=true] i {background:var(--rust)}
-#artBook:not(.disciplines) .ab-pages {background:var(--paper);color:var(--print);box-shadow:inset 10px 0 20px #88613d25,inset -4px 0 18px #88613d20}
-#artBook:not(.disciplines) .ab-info {background:#fff6d842;color:var(--print);padding:18px 5% 14px;border-bottom:1px solid #6e552747}
-#artBook:not(.disciplines) .ab-info h3 {color:var(--leaf);font-size:24px;letter-spacing:.03em}
-#artBook:not(.disciplines) .ab-info :is(h3 small,small:last-child) {color:#8e311e;font-weight:700}
-#artBook:not(.disciplines) .ab-line {height:5px;background:#cbbb95}
-#artBook:not(.disciplines) .ab-line div {background:var(--leaf);box-shadow:none}
-#artBook .ab-chart {min-width:0;min-height:0;position:relative;display:grid;grid-template-rows:minmax(0,1fr);isolation:isolate;
- background:linear-gradient(#604a2610 1px,transparent 1px) 50% 50% / 26px 26px,linear-gradient(90deg,#604a2610 1px,transparent 1px) 50% 50% / 26px 26px}
-#artBook .ab-chart:before {content:'';position:absolute;inset:0;z-index:-1;background:url(art/lantern-mire.jpg) center 48% / cover;filter:grayscale(1);opacity:.14;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,#000)}
-#artBook .ab-chart:after {content:'✧';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:190px/1 Georgia;color:#7a5d2e21;text-align:center;border:1px solid #725a302e;width:190px;height:190px;outline:1px dashed #7356233d;outline-offset:7px;border-radius:50%;z-index:-1}
-#artBook:not(.disciplines) .ab-chart .ab-sky {background:none;isolation:auto;overflow:visible;container-type:size;margin:0 11px}
-#artBook:not(.disciplines) .ab-chart .ab-sky:before,#artBook:not(.disciplines) .ab-chart .ab-sky:after {display:none}
-#artBook .ab-chart .ab-sky>svg path {stroke:#746640;stroke-dasharray:3 5;stroke-width:1.6}
-#artBook .ab-chart .ab-sky>svg .gold {stroke:#a14b27;stroke-dasharray:none}
-#artBook .ab-chart .ab-sky>svg .lit {stroke:#1e624a;stroke-width:3;stroke-dasharray:none;filter:none}
-#artBook:not(.disciplines) .ab-chart .ab-sky button {
- --w:clamp(39px,min(9cqw,17cqh),63px);left:var(--x);top:var(--y);color:#675c43;isolation:isolate
-}
-#artBook:not(.disciplines) .ab-chart .ab-sky button span {
- border:1px solid currentColor;background:#e8d9b9;border-radius:30% 30% 46% 46%;box-shadow:0 0 0 3px #e8d8b2,0 3px 0 3px #91774d50;
- outline:1px solid #74553068;outline-offset:-5px
-}
-#artBook:not(.disciplines) .ab-chart .ab-sky button b {top:calc(100% + 9px);width:15cqw;white-space:normal;overflow-wrap:anywhere;line-height:1.16;background:none;color:inherit;font:600 clamp(11px,1.9cqw,14px)/1.18 Inter;text-shadow:0 1px 2px #fff5da;padding:0}
-#artBook:not(.disciplines) .ab-chart .ab-sky button.ready span {color:#fff3cf;background:var(--rust);outline-color:#efc891}
-#artBook:not(.disciplines) .ab-chart .ab-sky button.learned span {color:#fff2c4;background:var(--leaf);outline-color:#ecc88e}
-#artBook:not(.disciplines) .ab-chart .ab-sky button.learned:after {content:'✓';position:absolute;right:-6px;bottom:-2px;width:19px;height:19px;background:#ffedbf;color:#134b39;font:700 13px/19px Inter;border:1px solid #355444;border-radius:50%}
-#artBook:not(.disciplines) .ab-chart .ab-sky button:is([aria-pressed=true],:hover,:focus-visible) {outline:2px solid var(--rust);outline-offset:5px;border-radius:30% 30% 46% 46%;color:#842c1d}
-#artBook:not(.disciplines) .ab-detail {background:#18372f;min-height:104px;padding:14px 5%;color:#fff0cd}
-#artBook:not(.disciplines) .ab-detail p {color:#e0e6d9}
-#artBook:not(.disciplines) .ab-detail button:enabled {background:#f8e0a9;color:#28352d}
-#artBook:not(.disciplines) .grimoire {min-width:0;background:#0e2722ad;overflow:auto}
-
 /* Roost portrait and field notes */
 #panel:has(.roost) {padding:0;width:min(970px,94vw);max-height:94dvh;overflow-x:hidden}
 #panel:has(.roost) .bookNav {margin:0;padding-right:54px}
@@ -126,29 +79,10 @@
 .assistMode[aria-pressed=true] i {background:var(--leaf)}
 .assistMode[aria-pressed=true] i:before {margin-left:auto}
 
-@media(max-width:1160px){
- #artBook.magic:not(.disciplines) .ab-body {grid-template-columns:minmax(0,1fr) 270px;grid-template-rows:50px 1fr;min-height:548px}
- #artBook.magic:not(.disciplines) .ab-body>nav {grid-column:1/-1;grid-template-columns:repeat(9,1fr);grid-template-rows:1fr}
- #artBook.magic:not(.disciplines) .ab-body>nav button {justify-content:center;position:relative;padding:0}
- #artBook.magic:not(.disciplines) .ab-body>nav button :is(span,b) {display:none}
- #artBook.magic:not(.disciplines) .ab-body>nav button i {position:absolute;right:6px;top:8px}
-}
 @media(max-width:900px){
  :is(#artBook,#panel,#saga) .bookNav button {flex-direction:column;gap:3px;font-size:11px}
- #artBook.magic:not(.disciplines) .ab-body {grid-template-columns:100%;grid-template-rows:48px minmax(480px,1fr) auto;height:auto}
- #artBook:not(.disciplines) .grimoire {grid-template-columns:1fr 1fr;grid-template-rows:auto;padding:18px 0}
- #artBook:not(.disciplines) .grimoire :is(h3,.gr-rule) {grid-column:1/-1}
 }
 @media(max-width:760px){
- #artBook:not(.disciplines) .ab-body {grid-template-columns:100%;grid-template-rows:48px 1fr}
- #artBook:not(.disciplines) .ab-body>nav {grid-template-columns:repeat(9,1fr);grid-template-rows:1fr}
- #artBook:not(.disciplines) .ab-body>nav button {justify-content:center;position:relative;padding:0}
- #artBook:not(.disciplines) .ab-body>nav button :is(span,b) {display:none}
- #artBook:not(.disciplines) .ab-body>nav button i {position:absolute;right:4px;top:6px}
- #artBook:not(.disciplines) .ab-header {padding:0 10px;gap:6px}
- #artBook:not(.disciplines) .ab-header span {display:none}
- #artBook:not(.disciplines) .ab-header h2 {margin-right:auto}
- #artBook:not(.disciplines) .ab-header :is([data-styles],[data-roost]) {font-size:11px;padding-inline:6px}
  #sheet .roost {grid-template-columns:1fr}
  .roostPlate {height:196px}
  .roostPlate>img {width:56%;height:110%;top:-4%;right:0}
@@ -161,17 +95,5 @@
 @media(max-width:550px){
  :is(#artBook,#panel,#saga) .bookNav button {font-size:9px;letter-spacing:0}
  :is(#artBook,#panel,#saga) .bookNav {padding-left:0}
- #artBook:not(.disciplines) .ab-body,#artBook.magic:not(.disciplines) .ab-body {height:auto;grid-template-rows:46px auto auto}
- #artBook:not(.disciplines) .ab-pages {grid-template-rows:auto clamp(420px,52dvh,495px) auto}
- #artBook:not(.disciplines) .ab-chart .ab-sky button {left:var(--y);top:var(--x);--w:39px}
- #artBook:not(.disciplines) .ab-chart .ab-sky button b {width:33cqw;top:calc(100% + 6px)}
- #artBook:not(.disciplines) .ab-chart .ab-sky>svg path {transform:matrix(0,1,1,0,0,0)}
- #artBook:not(.disciplines) .grimoire {grid-template-columns:1fr}
- #artBook:not(.disciplines) .ab-info h3 {font-size:17px}
- #artBook:not(.disciplines) .ab-info small {font-size:11px}
- #artBook:not(.disciplines) .ab-detail {min-height:82px;padding:10px 4%}
- #artBook:not(.disciplines) .ab-detail button {padding:10px 6px;white-space:normal;font-size:12px}
- #artBook:not(.disciplines) .ab-header:has([data-roost]) h2 {font-size:0}
- #artBook:not(.disciplines) .ab-header:has([data-roost]) h2:after {content:'Skills';font-size:16px}
  #sheet .roostOrders button {padding:9px 7px;gap:6px;font-size:12px}
 }

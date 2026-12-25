@@ -1,0 +1,23 @@
+#bossPressure:not([hidden]){display:flex;align-items:center;gap:9px;justify-content:center;font:700 10px/17px Inter;letter-spacing:.12em;color:#ffe3ad;text-transform:uppercase;text-shadow:0 1px 3px #000}
+#bossPressure:before,#bossPressure:after{content:"";height:4px;flex:1;background:linear-gradient(90deg,#d98a49,#ffec9c) left center/var(--fracture) 100% no-repeat,#1d1517ce;border:1px solid #c7a97069;box-shadow:0 1px 4px #0008}
+#bossPressure:after{transform:scaleX(-1)}
+#bossPressure.broken{color:#9fffea}
+#bossPressure.broken:before,#bossPressure.broken:after{filter:hue-rotate(120deg)}
+#dangerArc span{font-size:13px;letter-spacing:.025em;padding:7px 14px;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)}
+@media(max-height:640px){#dangerArc span{transform:translate(-50%,80px)}#dangerArc i:before{top:-65px}}
+#snare{position:absolute;top:35%;right:2.4%;padding:10px 13px 12px;color:#fff8db;background:linear-gradient(90deg,#17101bd9,#2b1814df);border-inline-start:2px solid #ffc076;text-align:right;box-shadow:0 2px 15px #10070836;font:600 12px Inter}
+#snare b{display:block;color:#ffd189;text-transform:uppercase;font:700 15px Cinzel;letter-spacing:.07em;margin-bottom:3px}
+#snare i{position:absolute;left:0;bottom:0;background:#ffd288;width:var(--time);height:2px}
+@media(max-width:760px){#snare{top:37%;font-size:10px;max-width:138px;padding:6px}#snare b{font-size:11px}}
+.echoRanks{display:flex;gap:6px;margin:14px 0 16px}
+.echoRanks>div{flex:1;padding:10px 5px;text-align:center;border:1px solid #d1bb8f59;background:#091322de;box-shadow:inset 0 2px var(--medal)}
+.echoRanks .tier0{--medal:#e79d70}
+.echoRanks .tier1{--medal:#c5dff2}
+.echoRanks .tier2{--medal:#ffdb82}
+.echoRanks b{display:block;color:var(--medal);font:700 14px Cinzel}
+.echoRanks span{display:block;white-space:nowrap;font:600 13px/1.9 Inter}
+.echoRanks small{display:block;color:#a4eddf;font:600 10px Inter}
+@media(max-width:890px){.echoRanks{clear:both}.echoRanks b{font-size:12px}.echoRanks span{font-size:11px}}
+.echoRanks>div{min-width:0}
+.echoRanks span{white-space:normal;overflow-wrap:anywhere;line-height:1.35;padding-top:4px}
+@media(max-width:520px){.echoRanks{gap:4px}.echoRanks>div{padding:7px 2px}.echoRanks b{font-size:10px}.echoRanks small{font-size:9px}}

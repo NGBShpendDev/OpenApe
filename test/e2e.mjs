@@ -109,7 +109,9 @@ test('Mudtopia playthrough and save reload', {
     })
     await capture('lodge')
     await page.evaluate(()=>{
-      qa.use(17,6);qa.use(76,55)
+      qa.use(17,6)
+      for(let i=0;i<2;i++){qa.use(9,7);qa.use(-6,10)}
+      qa.use(76,55)
       qa.handle('KeyR');qa.keys.add('Space');qa.step(40);qa.keys.clear()
       if(qa.ride!==2 || qa.p.y<14 || qa.save.tamed.length!==3)throw Error('Flight or taming')
     })

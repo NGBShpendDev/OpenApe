@@ -1,11 +1,12 @@
 import {terrainPatch} from './atlas.js'
 import {depthIndex,layout} from './depths.js'
+import {ports} from './ports.js'
 import {coasts} from './shoals.js'
 import {checkpoints} from './frontier.js'
 
 // North stays up. Cache a patch wider than the lens and redraw markers separately.
 const size=320,mid=size/2,tau=Math.PI*2
-export function createMinimap(canvas,p,enemies,merchants=[]){
+export function createMinimap(canvas,p,enemies,merchants=[],sites=[],save={}){
  const ctx=canvas.getContext('2d')
  let ox=Infinity,oz=Infinity,inside=-1,rooms,patch
  const shade=ctx.createRadialGradient(mid,mid,70,mid,mid,mid)
@@ -41,6 +42,8 @@ export function createMinimap(canvas,p,enemies,merchants=[]){
      ctx.fillStyle='#133237';ctx.fillRect(-2,1,4,7);ctx.restore()
    }
    if(inside<0)for(const d of coasts){
+     const town=ports[d.i]
+     for(const [x,z] of [town.gate])if(Math.hypot(x-p.x,z-p.z)<mid/k)dot(x,z,'#94ffe4',8)
      for(const [x,z] of [d.camp,d.spire,d.trial])if(Math.hypot(x-p.x,z-p.z)<mid/k)dot(x,z,'#ffdf99',6)
    }
    for(const [,x,z] of checkpoints)dot(x,z,'#ffeac1',7)
@@ -49,9 +52,22 @@ export function createMinimap(canvas,p,enemies,merchants=[]){
      dot(x,z,'#ffcb65',11)
      ctx.fillStyle='#714324';ctx.fillRect(X(x)-3,Y(z)-6,6,12)
    }
+   for(const a of sites){
+     if(a.kind==='port'&&inside<0&&['chief','trader','scout'].includes(a.part)){
+       if(Math.hypot(a.x-p.x,a.z-p.z)*k<143)dot(a.x,a.z,a.part==='chief'?'#94ffe4':a.part==='trader'?'#ffcb65':'#b6caff',7)
+       continue
+     }
+     if(a.kind!=='trace'&&a.kind!=='guardian'&&a.kind!=='archive')continue
+     if(Math.hypot(a.x-p.x,a.z-p.z)*k>143||a.disabled)continue
+     const s=save.depths?.[a.district]?.witness
+     if(a.kind==='trace'&&s?.done&&a.j)continue
+     dot(a.x,a.z,s?.done||a.kind==='trace'&&s?.marks&1<<a.j?'#a6efc8':'#c7baff',7)
+   }
    for(const e of enemies){
-     if(!e.dead && Math.hypot(e.pos.x-p.x,e.pos.z-p.z)<mid/k)
+     if(!e.dead && Math.hypot(e.pos.x-p.x,e.pos.z-p.z)<mid/k){
+       if(e.snare)dot(e.pos.x,e.pos.z,'#ffe483',10)
        dot(e.pos.x,e.pos.z,e.locked?'#fff5ce':'#fb5945',e.boss||e.seal?8:5.7)
+     }
    }
    ctx.save();ctx.translate(mid,mid)
    function diamond(x,z,color){

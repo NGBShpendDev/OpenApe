@@ -52,7 +52,7 @@ test('Autoplay earns the crown and only saves on request in an empty slot',{
      const [heading,chapter,title]=await page.$$eval('#director b,#chapter,#director strong',els=>els.map(el=>el.textContent))
      if(last!==title){
        console.log(chapter,title)
-       if(/complete|Owlwatch|Gravemaw|King Ape|interrupted/.test(title))await shot(title.replaceAll(' ','-'))
+       if(/complete|Owlwatch|Razz|King Ape|interrupted/.test(title))await shot(title.replaceAll(' ','-'))
        last=title
      }
      if(heading!=='Autoplay'){

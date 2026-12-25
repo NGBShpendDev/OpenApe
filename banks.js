@@ -25,6 +25,8 @@ export function banks(parent,soil,kit,low,fronds,reeds){
      for(let patch=0;patch<3;patch++){
        const a=5*(i+roll()),b=5*(j+roll())
        if(seaHeight(a,b)<-.06||seaTrail(a,b)>.5)continue
+       const shore=coasts[bearing(a,b)]
+       if(Math.hypot(a-shore.camp[0],b-shore.camp[1])<21||Math.hypot(a-shore.portal[0],b-shore.portal[1])<8)continue
        tint.set(colors[bearing(a,b)]).lerp(straw,.43)
        for(let n=0;n<6;n++){
          const x=a+roll()*2-1,z=b+roll()*2-1
@@ -68,7 +70,7 @@ export function banks(parent,soil,kit,low,fronds,reeds){
        const x=cx+(random()-.5)*span,z=cz+(random()-.5)*span,y=seaHeight(x,z)
        if(y<.28||seaTrail(x,z)>.02)continue
        const i=bearing(x,z),d=coasts[i]
-       if([d.camp,d.trial,d.den,d.spire].some(([a,b])=>Math.hypot(x-a,z-b)<12))continue
+       if(Math.hypot(x-d.camp[0],z-d.camp[1])<25||[d.portal,d.survey,d.post,d.trial,d.den,d.spire].some(([a,b])=>Math.hypot(x-a,z-b)<12))continue
        const size=.55+random()**2*(type==='Grove'?1.7:4)
        dummy.position.set(x,y-.16,z)
        dummy.rotation.set(0,random()*6.28,(random()-.5)*.27)

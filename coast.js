@@ -53,7 +53,7 @@ export function createCoast({setTrack,world,realm,scene,p,save,hud,talk,finish,c
    const {form,element}=d
    const mat=materials[d.i]??=surface(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.47,metalness:.24,
      color:[0xbb9aff,0x8df4ff,0xe6eaff,0xff9554,0x73ff9b,0xff6931,0xe47aff,0xc3fa65][d.i]}),2,.48)
-   const o=creature(form,mesh,mat),scale=captain?2.17:hunt?1.29:1
+   const o=creature(form,mesh,mat),scale=captain?2.17:hunt?1.29:rank==='warden'?1.7:rank==='sentinel'?1.12:1
    const h=scale*({Stag:3,Ray:2.1,Moth:2.42,Crab:1.42})[form],hp=captain?780:hunt?210+17*d.i:104+9*d.i
    const ring=realm.enemies[0].ring.clone()
    ring.visible=o.visible=false;scene.add(o,ring)
@@ -61,6 +61,7 @@ export function createCoast({setTrack,world,realm,scene,p,save,hud,talk,finish,c
    const e={id:'shore'+d.i,form,element,coast:d.i,rank,captain,name:captain?'The Night Sail':d.beast,
      x,z,h,o,ring,pos:o.position,hp,max:hp,seal:0,boss:0,cd:1.2,wind:0,dead:0,turn:0,phase:1}
    realm.enemies.push(e)
+   return e
  }
  for(const d of coasts){
    const {i,side}=d
@@ -77,7 +78,7 @@ export function createCoast({setTrack,world,realm,scene,p,save,hud,talk,finish,c
      realm.sites.push({type:'story',kind:'coast',part,slot:i,x,z,label:label+' · '+d.name,range:4.4})
      world.solids.push({x,z,r:size*1.18,top:o.position.y+(tower?9.8:1.8)*size})
    }
-   for(const [r,u] of [[471,-9],[471,9],[569,side*69],[591,side*97],[687,12],[533,-21]]){
+   for(const [r,u] of [[474,-1.9],[474,2.3],[569,side*69],[591,side*97],[687,12],[533,-21]]){
      const [x,z]=d.at(r,u),tree=u===9||r===591||r===533
      const bush=make(tree?'Grove':'Caps',[x,z])
      realm.sites.push({x,z,bush,tree:tree?bush:null,ready:0,type:tree?'woodcutting':'foraging',label:tree?'Cut drift pine':'Gather sea caps'})
@@ -177,5 +178,5 @@ export function createCoast({setTrack,world,realm,scene,p,save,hud,talk,finish,c
    const note=c.ending?(c.ending==='open'?'Chart published · Sprint costs 9 stamina/s':'Harbour hidden · +1 HP/s out of combat'):next?'Pick a shore to track. Read its log to open a passage.':'All eight mirrors answer.'
    return litCount(c)+' / 8 beacons · '+note+'<br>'+routes+(ways?'<br>Travel to camp<br>'+ways:'')
  }
- return {interact,guide,journal,kill,update}
+ return {interact,guide,journal,kill,update,spawn,travel}
 }

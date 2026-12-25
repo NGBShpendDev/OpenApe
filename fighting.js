@@ -248,7 +248,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    if(a.landed)return
    a.landed=true
    if(m.ultimate){
-     onFinisher?.()
+     onFinisher?.(id)
      if(f==='orrery'&&right)restore('mana',40)
      if(f==='comet'&&right){restore('stamina',50);ready.sky.fill(0)}
      return

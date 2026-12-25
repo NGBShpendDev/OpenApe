@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {Person} from './art/story/person.js'
 import {residents} from './art/story/residents.js'
 import {territories} from './frontier.js'
+import {glow} from './scene.js'
 import {height} from './world.js'
 
 const {sin,cos,PI,hypot,abs,min,max,atan2}=Math
@@ -357,7 +358,14 @@ export async function buildVillagers({scene,world,load,site,save}){
     const [name,role,id,job,h,opening,tip,after]=row
     const actor={name,role,job,region,get lines(){
       const restored=region===3?!!save.story?.ending:!!(save.story?.complete&(1<<region))
-      return restored?[opening,after]:[opening,tip]
+      const lines=restored?[opening,after]:[opening,tip]
+      if(job==='watch'){
+       if(save.bosses&1<<region)lines.push(r.boss+' is gone. Rest by my lantern to recover 5 extra mana each second.')
+       else if(save.runners?.total)lines.push('We saw the little tracks on the road. A freed runner always brings its friends home.')
+       else lines.push('Some patrols are snaring reed runners. Break their ranks before they take the little ones away.')
+      }else if(scene.userData.rain>.45)lines.push('Hear the rain on the roof? A good time to slip past a patrol.')
+      else if(scene.userData.night>.58)lines.push('Keep to the shadows. Even the scouts see less after sundown.')
+      return lines
     }}
     const model=await load('story/t_'+id)
     const lightAnchor=v()
@@ -395,14 +403,20 @@ export async function buildVillagers({scene,world,load,site,save}){
     o.position.copy(station)
     o.position.y=height(station.x,station.z)
     const event=site('story',station.x,station.z,'Talk to '+name,{kind:'villager',actor,range:2.94})
+    const aura=patrol?glow(0xffbb5c,1.35,.5):null
+    if(aura)scene.add(aura)
     let dest=station,waiting=patrol?.01:index===0?7+region*.67:2+region*.68,speed=0,visit=false
     updates.push((t,p,dt)=>{
       const dist=hypot(p.x-o.position.x,p.z-o.position.z)
       if(table)table.visible=dist<55
       o.visible=tool.visible=dist<49
+      if(aura)aura.visible=o.visible
       if(!o.visible)return
+      const {night=0,rain=0}=scene.userData
+      const shelter=!patrol&&(rain>.45||night>.58&&index!==1)
+      if(shelter&&dest!==station){dest=station;waiting=0}
       visit=dist<(visit?3.28:2.94)
-      if(!visit&&waiting>0){
+      if(!visit&&waiting>0&&!shelter){
         waiting-=dt
         if(waiting<=0)dest=dest===station?supply:station
       }
@@ -412,7 +426,7 @@ export async function buildVillagers({scene,world,load,site,save}){
         patrol?origin+(dest===supply?PI:0):dest===station?origin:origin+side*PI/2
       const angle=atan2(sin(face-o.rotation.y),cos(face-o.rotation.y))
       o.rotation.y+=T.MathUtils.clamp(angle*(1-Math.exp(-6*dt)),-4.1*dt,4.1*dt)
-      const aim=walking?min((patrol?1.62:1.04),d*4)*max(0,cos(angle)):0
+      const aim=walking?min((patrol?1.62+night*.53:shelter?1.46:1.04),d*4)*max(0,cos(angle)):0
       speed=damp(speed,aim,11,dt)
       if(walking&&d<.022){
         waiting=patrol?1.5+abs(sin(seed+t))*2:dest===station?10+region:2.5
@@ -424,16 +438,25 @@ export async function buildVillagers({scene,world,load,site,save}){
       o.position.y=height(o.position.x,o.position.z)
       event.x=collider.x=o.position.x
       event.z=collider.z=o.position.z
-      const aligned=!patrol&&!visit&&waiting>0&&abs(angle)<.39
+      const aligned=!shelter&&!patrol&&!visit&&waiting>0&&abs(angle)<.39
       const pitch=atan2(o.position.y+h*.82-(p.y+1.64),max(.8,dist))
       animate(t,dt,speed,angle,aligned&&dest===station,aligned&&dest===supply?sin(PI*min(1,waiting/2.5)):0,visit,T.MathUtils.clamp(pitch,-.36,.32))
-      if(patrol)lightAnchor.set(0,-.255,.04).applyQuaternion(tool.quaternion).add(tool.position)
+      if(patrol){
+        lightAnchor.set(0,-.255,.04).applyQuaternion(tool.quaternion).add(tool.position)
+        const safe=!!(save.bosses&1<<region)
+        aura.position.copy(lightAnchor)
+        aura.material.color.setHex(safe?0x68ffdf:0xffae52)
+        aura.material.opacity=(safe?.49:.12)+night*.23
+        if(safe&&dist<7)scene.userData.haven=true
+        event.label=safe?'Talk to '+name+' · Mana sanctuary':'Talk to '+name
+      }
     })
   })))
   let last
   return function tick(t,p){
     if(!p)return
     const dt=last==null?.016:max(0,min(.1,t-last));last=t
+    scene.userData.haven=false
     for(const update of updates)update(t,p,dt)
   }
 }

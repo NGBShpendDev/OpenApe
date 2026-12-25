@@ -6,7 +6,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), assets=new Map()
 export async function load(id){
-  if(!assets.has(id)) assets.set(id,loader.loadAsync('./art/'+id+'.glb'))
+  if(!assets.has(id)) assets.set(id,loader.loadAsync('./art/'+id+'.glb').catch(err=>{assets.delete(id);throw err}))
   const gltf=await assets.get(id), root=clone(gltf.scene)
   root.animations=gltf.animations
   return root

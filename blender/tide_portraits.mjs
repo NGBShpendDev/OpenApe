@@ -2,13 +2,14 @@
 import {writeFile} from 'node:fs/promises'
 import {additions} from '../tide.js'
 const {default:puppeteer}=await import(process.env.PUPPETEER_CORE||'puppeteer-core')
+const mages=process.argv.includes('--mages')
 const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']})
 try{
  const page=await browser.newPage()
  await page.goto('http://127.0.0.1:'+(process.env.PORT||4173)+'/previews/armory.html')
- await page.evaluate(async()=>{
+ await page.evaluate(async mages=>{
    const T=await import('three'),{displayPart}=await import('./art/armory/tide.js'),{load}=await import('./scene.js')
-   const kit=await load('armory/tide')
+   const kit=await load(mages?'armory/mages':'armory/tide')
    const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
    renderer.setSize(256,256)
    const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,20)
@@ -29,8 +30,9 @@ try{
      scene.add(pivot);renderer.render(scene,cam);scene.remove(pivot)
      return renderer.domElement.toDataURL('image/webp',.93).split(',')[1]
    }
- })
+ },mages)
  for(const item of Object.values(additions).flat()){
+   if(!!item.magic!==mages)continue
    const data=await page.evaluate(it=>window.portrait(it),item)
    await writeFile(new URL('../art/armory/icon-'+item.id+'.webp',import.meta.url),Buffer.from(data,'base64'))
  }

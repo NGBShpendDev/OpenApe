@@ -19,7 +19,7 @@ test('Cypress Rise builds, stores, trains and restores a furnished home',{
    page.on('response',res=>{if(res.status()>=400)errors.push(res.url())})
    const base='http://127.0.0.1:'+(process.env.PORT||4173)+'/'
    const source=(await readFile(new URL('../main.js',import.meta.url),'utf8')).replace('frame(0);',`
-    window.plotTest={save,p,keys,handle,warp(x,z){teleport(x,z);yaw=Math.PI;this.step(8)},
+    window.plotTest={save,p,keep:realm.estate.keep,keys,handle,warp(x,z){teleport(x,z);yaw=Math.PI;this.step(8)},
       step(n){for(let i=0;i<n;i++)advance(.04)},get working(){return !!work}}
     frame(0);`)
    await page.setRequestInterception(true)
@@ -75,6 +75,103 @@ test('Cypress Rise builds, stores, trains and restores a furnished home',{
    await load()
    const state=await page.evaluate(()=>[plotTest.save.homestead.built.length,plotTest.save.homestead.hidden,plotTest.p.z])
    assert.deepEqual(state,[plans.length,['Arcade'],30])
+   const at=async n=>{
+     await page.keyboard.press('e')
+     await page.click('[data-stop="'+n+'"]')
+     assert.equal(await page.evaluate(()=>{plotTest.step(66);return plotTest.keep.level}),n)
+   }
+   const edit=async()=>{
+     await page.keyboard.down('Shift')
+     await page.keyboard.press('i')
+     await page.keyboard.up('Shift')
+     await page.waitForSelector('#decorator[open]')
+   }
+   const tap=op=>page.click('#decorator [data-op="'+op+'"]')
+   await page.evaluate(()=>plotTest.warp(0,41.68))
+   // Start each route on the disk and walk through the furnished room using
+   // normal player movement. Standing at a tower's center alone misses blocked paths.
+   const walkTowers=async()=>assert.deepEqual(await page.evaluate(()=>{
+     const q=plotTest,visited=[]
+     function walk(keys,n){
+       for(const key of keys)q.keys.add('Key'+key)
+       q.step(n);q.keys.clear();q.step(6)
+     }
+     function start(){q.p.x=0;q.p.z=41.68;q.step(5)}
+     for(const rear of [false,true])for(const side of ['D','A']){
+       start()
+       if(q.keep.level===2){walk(side,20);walk(rear?'W':'S',rear?22:14)}
+       else if(rear){walk('W',4);walk('W'+side,25)}
+       else{walk('S',14);walk(side,21)}
+       visited.push(q.keep.location(q.p).split(' · ')[0])
+     }
+     start()
+     return visited
+   }),['West tower','East tower','West watch tower','East watch tower'])
+   await at(2)
+   await walkTowers()
+   await at(1)
+   await walkTowers()
+   await edit()
+   await page.click('#decorator [data-kind="Guardian"]')
+   await tap('turn')
+   await tap('undo');await tap('redo')
+   await tap('carry')
+   await page.click('[data-carry="2"]')
+   await tap('save')
+   const guardian=()=>page.evaluate(()=>plotTest.save.homestead.layout?.find(o=>o.key.startsWith('copy')&&o.type==='Guardian'))
+   const figure=await guardian()
+   assert.equal(figure.level,2)
+   assert.ok(Math.abs(figure.a-Math.PI/12)<.0001)
+   await edit()
+   await tap('placed')
+   await page.click('#decorator [data-kind="Kitchen"]')
+   await tap('carry')
+   await page.click('[data-carry="1"]')
+   await tap('save')
+   const kitchen=await page.evaluate(()=>{plotTest.step(5);const {x,z,level}=plotTest.keep.position('Kitchen');return {x,z,level}})
+   assert.equal(kitchen.level,1)
+   await at(2)
+   await edit()
+   await page.click('#decorator [data-kind="Lantern"]')
+   await tap('cancel')
+   assert.deepEqual(await guardian(),figure)
+   await at(0)
+   await load()
+   assert.deepEqual(await guardian(),figure)
+   assert.equal(await page.evaluate(()=>plotTest.keep.position('Kitchen').level),1)
+   await edit()
+   await tap('design')
+   const finish=(k,v)=>page.click('[data-finish="'+k+'"][data-value="'+v+'"]')
+   await finish('walls',2);await finish('windows',1);await finish('roof',2);await finish('floor',2)
+   await tap('undo');await tap('redo')
+   await tap('build')
+   await page.click('[data-kind="Parlor"]')
+   await tap('west');await tap('done')
+   await page.click('[data-kind="Belfry"]')
+   await tap('save')
+   const look=()=>page.evaluate(()=>plotTest.save.homestead.style)
+   const chosen=await look()
+   assert.deepEqual([chosen.walls,chosen.windows,chosen.roof,chosen.floor],[2,1,2,2])
+   await edit();await tap('design');await tap('resetDesign');await tap('cancel')
+   assert.deepEqual(await look(),chosen)
+   await load()
+   assert.deepEqual(await look(),chosen)
+   const wing=await page.evaluate(()=>{
+     const q=plotTest
+     q.warp(-3.7,42.5);q.keys.add('KeyD');q.step(16);q.keys.clear();q.step(8)
+     return q.keep.here(q.p)?.type
+   })
+   assert.equal(wing,'Parlor')
+   const tower=await page.evaluate(()=>{
+     const q=plotTest
+     const spire=[...q.keep.wings.values()].find(w=>w.o.type==='Belfry').o
+     q.warp(spire.x,spire.z)
+     return spire.key
+   })
+   await at(2)
+   assert.equal(await page.evaluate(()=>plotTest.keep.tower.key),tower)
+   await at(0)
+   assert.equal(await page.evaluate(()=>plotTest.keep.tower),null)
    assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })
