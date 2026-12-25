@@ -1,0 +1,194 @@
+import {buildVillages} from './villages.js'
+import {dressProp,finish} from './art/world/detail.js'
+import {buildVillagers} from './villagers.js'
+import {buildVaults} from './vault-scenes.js'
+import {vaults,discovery,dungeonFoes} from './depths.js'
+import * as T from 'three'
+import {invaders,wrecks} from './frontier.js'
+import {decorate} from './landmarks.js'
+import {wall,trainingLine} from './parkour.js'
+import {buildCourse} from './parkour-stone.js'
+import {height} from './world.js'
+import {fit,load,glow} from './scene.js'
+export const beasts=[
+  {id:'mosshorn',name:'Mosshorn',mode:'Land',x:-5,z:2,h:2.45,seat:1.27,food:'herbs',cost:2},
+  {id:'turtle',name:'Tideback',mode:'Sea',x:17,z:6,h:1.8,seat:1.15,food:'fish',cost:2},
+  {id:'lampowl',name:'Lantern Owl',mode:'Sky',x:76,z:55,h:2.45,seat:1.54,food:'meals',cost:3}
+]
+export const landmarks=[
+ ['Lantern Mire',0,12],['Whispering Roots',-40,-18],['The Silt Chapel',43,-25],['Crown Clubhouse',0,-74],
+ ['Cypress Rise',0,32],['Fellwater',-75,60],['Owlwatch',76,55],['Sunken Gate',-111,-81],['Emberfen',112,-91],
+ ['Fisher’s Bend',9,7],['Wanderer’s Camp',-6,10],['The Old Weir',-36,129],['Blackroot',85,117]
+]
+export const enemyDefs=[
+ ['colossus','The Rootbound',-40,-18,5.2,250,1],
+ ['witch','Mother Silt',43,-25,3.7,225,2],
+ ['gatorking','Gravemaw, Keeper of the Crown',0,-57,4.8,520,4],
+ ['spider','Mire Widow',3,-9,1.5,75],['serpent','Fen Viper',-20,-7,2.4,105],
+ ['spider','Mire Widow',25,-12,1.6,78],['serpent','Fen Viper',0,-36,2.7,114],
+ ['serpent','Fellwater Hydra',-75,60,5,260],['spider','Mire Widow',-38,46,2,100],
+ ['spider','Mire Widow',44,48,1.7,95],['witch','Ash Matron',112,-91,4.5,245],
+ ['colossus','Tarnished Giant',-111,-81,5.5,330],['gatorking','Reef Lurker',-36,129,3.2,180],
+ ['spider','Star Widow',85,117,3.8,240]
+]
+export const floor=(x,z)=>Math.max(-.52,height(x,z))
+export async function furnish(scene,world,save){
+ const low=new URLSearchParams(location.search).get('low')==='1'
+ const props=[],sites=[],enemies=[],lights=[],mounts=[],homes=[]
+ const assets=['b_tower','b_lodge','b_shack','b_shrooms','b_skiff','b_camp','b_crystal','p_lantern','p_brazier','ruins/Abbey','kings-throne',...beasts.map(b=>b.id),...enemyDefs.map(e=>e[0])]
+ await Promise.all([...new Set(assets)].map(load))
+ async function prop(id,x,z,h,yaw=0,r=0,y=height(x,z)-.07){
+   const obj=fit(await load(id),h,yaw)
+   if(!low)dressProp(obj,id)
+   obj.position.set(x,y,z);scene.add(obj)
+   if(!enemyDefs.some(a=>a[0]===id)&&!beasts.some(a=>a.id===id))props.push(obj)
+   if(r)world.solids.push({x,z,r})
+   return obj
+ }
+ function halo(x,y,z,color=0xffa93c,size=3){
+   const o=glow(color,size);scene.add(o);o.position.set(x,y,z);lights.push(o)
+ }
+ function fire(x,z,h){
+   const y=height(x,z)+h
+   halo(x,y,z,0xff982d,3.6);halo(x,y,z,0xffcc71,1.2)
+ }
+ function site(type,x,z,label,extra={}){
+   const s={type,x,z,label,ready:0,...extra}
+   sites.push(s);return s
+ }
+ // Blender exports metres in glTF axes. Batch linked stone by shared geometry.
+ const abbey=await load('ruins/Abbey')
+ const course=trainingLine(floor)
+ world.solids.push(...course)
+ const training=await buildCourse(course,load)
+ if(!low)training.traverse(o=>{
+   if(o.isMesh&&o.material.vertexColors)finish(o.material,1.25,1.25)
+ })
+ scene.add(training)
+ const batches=new Map(),nearby=[]
+ abbey.traverse(o=>{
+    if(!o.isMesh)return
+    const {x,z}=o.position,k=o.userData.module
+    if(!batches.has(o.geometry))batches.set(o.geometry,{mat:o.material,items:[]})
+    batches.get(o.geometry).items.push(o)
+    if(['Keep Drum','Pinnacle','Fluted Pillar','Stepped Plinth'].includes(k))
+      world.solids.push({x,z,h:k==='Keep Drum'?42:k==='Pinnacle'?13:6,r:k==='Keep Drum'?5:k==='Stepped Plinth'?1.65:.81})
+    if(k==='Crumbled Wall'){
+      // Match the seven uneven courses authored in blender/ruins.py.
+      const edge=[9,9,8,6,5,3,4].map(n=>o.position.y+.67*n)
+      const axis=new T.Vector3(1,0,0).applyQuaternion(o.quaternion)
+      world.solids.push(wall(x,z,4.08,.71,Math.max(...edge),Math.atan2(-axis.z,axis.x),edge))
+    }
+    if(k.includes('Arch')){
+      for(const dx of [-4.5,4.5]){
+        const a=new T.Vector3(dx,0,0).applyQuaternion(o.quaternion)
+        world.solids.push({x:x+a.x,z:z+a.z,r:.74,h:6.4})
+      }
+    }
+ })
+ for(const [geo,{mat,items}] of batches){
+    mat.side=T.FrontSide;mat.envMapIntensity=.26
+    mat.map.anisotropy=8;mat.normalMap.anisotropy=4
+    const batch=new T.InstancedMesh(geo,mat,items.length)
+    batch.castShadow=batch.receiveShadow=true
+    items.forEach((o,i)=>{o.updateMatrix();batch.setMatrixAt(i,o.matrix)})
+    scene.add(batch)
+    nearby.push({batch,items})
+ }
+ for(const s of [-1,1]){
+   await prop('p_brazier',s*3,-68,2,0,.48);fire(s*3,-68,1.7)
+   for(const z of [-5,-15,-34,-47]){halo(s*4.3,2,z,0xff902e,3)}
+ }
+ await prop('kings-throne',0,-72,3.4,0,.8)
+ site('throne',0,-70,'Claim the Mudwater Crown')
+ for(const [x,z,h] of [[-3.4,5,1.64],[3.6,5,1.6],[-2,23,1.74],[3,27,1.67]]){
+   await prop('p_lantern',x,z,h,0,.3);fire(x,z,h*.76)
+ }
+ await prop('b_skiff',11.7,7,1.2,-.35,0,-.23)
+ site('fishing',9,7,'Fish the shallows')
+ for(const [x,z] of [[-6,10],[5,32],[-69,57],[70,53]]){
+   await prop('b_camp',x,z,1.45,0,.6);fire(x,z,.68)
+   site('cooking',x,z,'Cook a meal')
+ }
+ for(const [x,z] of [[-7,6],[-8,14],[7,14],[-5,27],[6,26],[-6,35],[7,36],[-33,-15],[40,-19],[-69,62],[69,59]]){
+   const tree=world.tree(x,z,9+Math.abs(x)%4,x);world.solids.push({x,z,r:.62})
+   site('woodcutting',x,z,'Cut cypress',{tree})
+ }
+ for(const [x,z] of [[-3,9],[4,9],[-3,1],[5,19],[0,27],[36,-25],[-34,-16],[-70,60],[70,54],[12,-5]]){
+   const bush=await prop('b_shrooms',x,z,.82,x)
+   site('foraging',x,z,'Gather marsh herbs',{bush});halo(x,height(x,z)+.6,z,0x84ffae,1.5)
+ }
+ for(const [,x,z] of wrecks){
+   const hull=await prop('b_skiff',x,z,1.8,.48,1.05)
+   hull.rotation.z=.17
+   await prop('b_camp',x+4,z+2,1.35,0,.6)
+   fire(x+4,z+2,.68);site('cooking',x+4,z+2,'Cook a meal')
+   const bush=await prop('b_shrooms',x-4,z-2,.8,x)
+   site('foraging',x-4,z-2,'Gather marsh herbs',{bush})
+   halo(x-4,height(x-4,z-2)+.6,z-2,0x74ffbe,1.5)
+ }
+ site('construction',0,32,'Build at Cypress Rise')
+ function build(level){
+   for(const obj of homes)scene.remove(obj)
+   homes.length=0
+   return Promise.all((level===0?[['b_crystal',0,32,1.4]]:level===1?[['b_shack',0,35,4.5]]:
+     [['b_lodge',0,36,7.4],...(level>2?[['b_tower',-5,36,10],['p_lantern',4,32,2.7]]:[])]).map(async ([id,x,z,h])=>{
+       const obj=await prop(id,x,z,h,0,0,1.18);homes.push(obj)
+     }))
+ }
+ await build(save.house)
+ for(const b of beasts){
+   const o=await prop(b.id,b.x,b.z,b.h,b.id==='turtle'?0:-Math.PI/2,0,Math.max(-.3,height(b.x,b.z)))
+   mounts.push(o);site('taming',b.x,b.z,'Befriend '+b.name,{beast:b})
+ }
+ const context={world,scene,site,load,save}
+ save.depths??={}
+ for(const i of vaults.keys())save.depths[i]??={}
+ const scenery=await decorate(context)
+ const villageTick=await buildVillages(context)
+ const villagersTick=await buildVillagers(context)
+ const vaultTick=await buildVaults(context)
+ const {createMonster}=await import('./monsters.js')
+ const extraDefs=[...invaders,...dungeonFoes]
+ const added=await Promise.all(extraDefs.map(([id,name,x,z,h])=>createMonster(id,h,load)))
+ let index=0
+ for(const [id,name,x,z,h,hp,seal=0,boss=0,vault,guard] of [...enemyDefs,...extraDefs]){
+   const extra=index>=enemyDefs.length
+   const o=extra?added[index-enemyDefs.length]:await prop(id,x,z,h,0,0,floor(x,z))
+   index++
+   if(extra){o.position.set(x,floor(x,z),z);scene.add(o)}
+   const ring=new T.Mesh(new T.RingGeometry(.93,1,64),new T.MeshBasicMaterial({color:0xff582e,side:T.DoubleSide,transparent:true,depthWrite:false}))
+   ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring)
+   o.visible=!(seal&save.seals)&&!(boss&&((save.bosses||0)&(1<<(boss-1))))
+   const dungeon=vault!=null
+   if(dungeon&&discovery(save,vault).fallen&(1<<guard))o.visible=false
+   enemies.push({id,name,x,z,h,hp,max:hp,seal,boss,o,ring,dungeon,vault,guard,cd:1.3,wind:0,dead:o.visible?0:Infinity,pos:o.position})
+ }
+ let lastX=Infinity,lastZ=Infinity
+ return {sites,enemies,mounts,build,training,tick(t,p){
+  scenery(t,p);villageTick(t,p);villagersTick(t,p);vaultTick(t,p)
+  if(p&&Math.hypot(p.x-lastX,p.z-lastZ)>4){
+    lastX=p.x;lastZ=p.z
+    for(const {batch,items} of nearby){
+      let count=0
+      for(const o of items){
+        const k=o.userData.module
+        const range=k==='Scree'?39:['Keep Drum','Crowned Spire','Pinnacle'].includes(k)?206:134
+        if(o.position.distanceToSquared(p)<range*range)batch.setMatrixAt(count++,o.matrix)
+      }
+      batch.count=count;batch.visible=count>0;batch.instanceMatrix.needsUpdate=true
+      if(count)batch.computeBoundingSphere()
+    }
+  }
+  if(p)for(const o of props){
+    const distance=o.position.distanceToSquared(p)
+    o.visible=distance<68*68
+    o.setDetail?.(distance)
+  }
+  lights.forEach((s,i)=>s.material.opacity=.88+.12*Math.sin(t*6+i))
+  for(const s of sites){
+    if(s.tree)s.tree.scale.y=s.ready>t?.17:1
+    if(s.bush)s.bush.visible=s.ready<=t&&(!p||s.bush.position.distanceToSquared(p)<68*68)
+  }
+ }}
+}

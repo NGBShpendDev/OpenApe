@@ -1,0 +1,107 @@
+import {audioEnabled,toggleAudio,sound} from './foley.js'
+import {dialog,guideContent,bindGuide,icon,settings,preferences,saveKey,returnPoint} from './ui.js'
+import {beginTour} from './loading.js'
+import {tracking,pageNames} from './frontier.js'
+
+const $=id=>document.getElementById(id)
+const home=$('homeMenu'),system=$('system')
+let slot=1
+try{slot=[1,2,3].find(n=>n===Number(localStorage.getItem('openape.slot')))||1}catch{}
+function read(n){
+ try{return JSON.parse(localStorage.getItem(saveKey(n)))}catch{return null}
+}
+for(const b of home.children){
+ b.insertAdjacentHTML('afterbegin',icon(b.id))
+ b.insertAdjacentHTML('beforeend',icon('arrow'))
+}
+function select(n){
+ slot=n
+ const save=read(slot)
+ $('play').querySelector('span').innerHTML=save?'Continue<small>'+returnPoint(save)+' · Slot 0'+slot+'</small>':'Begin Journey'+(slot===1?'':'<small>Slot 0'+slot+'</small>')
+ $('slots').title='Active slot 0'+slot
+}
+select(slot)
+$('slots').onclick=()=>{
+ const box=dialog('Save slots',`<div class="pauseList">${[1,2,3].map(n=>{
+   const save=read(n)
+   return `<button data-slot="${n}" aria-pressed="${n===slot}"><b>0${n}</b><span>${save?returnPoint(save):'Empty slot'}<small>${save?pageNames[tracking(save)]+' · '+(Number(save.kills)||0)+' slain':'Start a new journey'}</small></span>${n===slot?'◆':''}</button>`
+ }).join('')}</div><p>Choose a slot, then start from the title screen. Progress saves automatically in this browser.</p>`)
+ for(const button of box.querySelectorAll('[data-slot]'))button.onclick=()=>{
+   select(Number(button.dataset.slot));box.close();$('play').focus()
+ }
+}
+$('guide').onclick=()=>bindGuide(dialog('Field guide',guideContent()))
+$('settings').onclick=()=>settings()
+function audioButton(){
+ const on=audioEnabled()
+ $('audio').innerHTML=icon(on?'sound':'silent')
+ $('audio').title=on?'Mute sound':'Enable sound'
+ $('audio').setAttribute('aria-label',$('audio').title)
+}
+audioButton()
+system.addEventListener('close',audioButton)
+$('audio').onclick=()=>{toggleAudio();audioButton()}
+$('fullscreen').hidden=!document.fullscreenEnabled
+$('fullscreen').innerHTML=icon('full')
+$('fullscreen').onclick=async()=>{
+ try{if(document.fullscreenElement)await document.exitFullscreen()
+ else await document.documentElement.requestFullscreen()}catch{$('fullscreen').hidden=true}
+}
+document.addEventListener('fullscreenchange',()=>$('fullscreen').innerHTML=icon(document.fullscreenElement?'exit':'full'))
+for(let i=0;i<48;i++){
+ const m=document.createElement('i')
+ m.style.cssText=`left:${Math.random()*100}%;top:${10+Math.random()*92}%;animation-delay:-${Math.random()*14}s;animation-duration:${6+Math.random()*9}s`
+ $('motes').append(m)
+}
+document.addEventListener('keydown',event=>{
+ if(event.metaKey||event.altKey||event.ctrlKey||system.open||home.hidden)return
+ if(['ArrowUp','ArrowDown'].includes(event.code)){
+   event.preventDefault()
+   const buttons=[...home.children],i=buttons.indexOf(document.activeElement)
+   buttons[i<0?(event.code==='ArrowUp'?buttons.length-1:0):(i+(event.code==='ArrowUp'?-1:1)+buttons.length)%buttons.length].focus()
+ }else if(event.code==='Enter'&&!event.target.closest('button'))$('play').click()
+ else if(event.code==='KeyV')$('audio').click()
+})
+$('retry').onclick=()=>location.reload()
+async function stage(label,percent){
+ $('status').textContent=label
+ $('loading').querySelector('progress').value=percent
+ // Let the browser paint each milestone before the next CPU-heavy step.
+ await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+}
+$('play').onclick=async()=>{
+ if(home.hidden)return
+ const save=read(slot)
+ sound('take')
+ home.hidden=true
+ $('titleScreen').querySelector('footer').hidden=true
+ $('titleScreen').querySelector('.titleContent').hidden=true
+ const tour=beginTour()
+ $('arrival').textContent=save?returnPoint(save):'Lantern Mire'
+ try{localStorage.setItem('openape.slot',String(slot))}catch{}
+ if(preferences.low&&!new URL(location.href).searchParams.has('low')){
+   const url=new URL(location.href)
+   url.searchParams.set('low','1')
+   history.replaceState(null,'',url)
+ }
+ try{
+   await stage('Opening the passage',8)
+   const {start}=await import('./main.js')
+   await start(slot,async (label,percent)=>{
+     await stage(label,percent)
+     if(percent===100)await tour.finish()
+   })
+   $('overlay').hidden=false
+   $('titleScreen').classList.add('depart')
+   setTimeout(()=>{
+     $('titleScreen').hidden=true
+     $('vistas').replaceChildren()
+   },650)
+ }catch(e){
+   tour.stop()
+   console.error(e)
+   $('status').textContent='Couldn’t enter the world'
+   $('tip').textContent=e.message+' · Check WebGL support or try performance graphics in Settings.'
+   $('retry').hidden=false
+ }
+}

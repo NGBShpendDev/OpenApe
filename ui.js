@@ -1,0 +1,151 @@
+import {audioEnabled,toggleAudio} from './foley.js'
+import {checkpoints} from './frontier.js'
+
+const glyphs={
+ play:'M4 3l4 1 11 12-3 3L4 7zM14 20l6-6m-2 4 4 4M3 21l5-5m-4-2 6 6m-3-4 3-3m4-6 3-3 4-1-1 4-4 4',
+ slots:'M3 6l9-4 9 4-9 4zM3 11l9 4 9-4M3 16l9 5 9-5',
+ guide:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2zM12 6v15M5 9l4 1M5 13l4 1M15 10l4-1M15 14l4-1',
+ settings:'M10 2h4l.6 2.8 2 .9 2.5-1.4 2 3.5-2 2 .3 2.2 2.6 1.5-1.3 4-3-.2-1.5 1.4.1 2.7-4.3.6-1-2.6-2.3-.7-2.3 1.4-2.9-3 1.3-2.6-.7-2.1-2.4-1.2.9-4 3-.1 1.6-1.5L7 3.3z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ sound:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+ silent:'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m-6 0 6-6',
+ full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+ exit:'M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6',
+ journal:'M6 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 19q0-2 2-2h14M9 3v14m4-14v7l2-2 2 2V3',
+ map:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15',
+ skills:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM4 2v4M2 4h4m12 16h4m-2-2v4',
+ pack:'M9 5q0-6 6 0M5 10q0-5 5-5h4q5 0 5 5v11H5zM5 10l5 3m4 0 5-3M10 12h4v4h-4zM5 13H2v6h3m14 0h3v-6h-3',
+ pause:'M3 6h18M3 12h18M3 18h18',
+ home:'M2 12L12 3l10 9M5 10v11h14V10M10 21v-7h4v7',
+ shield:'M12 2L3 5v6q1 7 9 11 8-4 9-11V5zM12 6v11M8 10h8',
+ herbs:'M4 19Q0 5 21 3q-2 20-17 16zm-2 3L16 9M8 16h6m-3-3V9',
+ logs:'M4 13l11-10q6-1 6 6L10 20M11 17a4 4 0 1 1-8 0 4 4 0 1 1 8 0M7 16v2m3-5 8-7',
+ fish:'M16 8Q8 2 2 12q6 10 14 4l6 2-2-6 2-6zM9 7q-4 5 0 10M6 12h.4M15 10l-3 2 3 2',
+ meals:'M3 12h18q-1 7-6 7H9q-5 0-6-7z M8 21h8M7 9c2-3-3-3 0-6m5 6c2-3-3-3 0-7m5 7c2-3-3-3 0-6',
+ arrow:'M3 12h18m-7-7 7 7-7 7',
+ back:'M21 12H3m7 7-7-7 7-7'
+}
+export const icon=id=>`<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="${glyphs[id]}"/></svg>`
+export const menuKeys=[['KeyJ','Journal'],['KeyM','Map'],['KeyK','Skills'],['KeyI','Pack'],['KeyH','Guide'],['Pause','Menu']]
+export const menuButtons=()=>menuKeys.map(([key,label])=>`<button data-key="${key}">${icon(key==='Pause'?'pause':label.toLowerCase())}<span>${label}</span><kbd>${key==='Pause'?'Esc':key.slice(-1)}</kbd></button>`).join('')
+export const saveKey=slot=>slot===1?'openape.mudtopia.1':'openape.mudtopia.slot.'+slot
+export const returnPoint=save=>checkpoints.find(([,x,z])=>Math.hypot(x-save.spawn?.[0],z-save.spawn?.[1])<6)?.[0]||'Lantern Mire'
+export const preferences={sensitivity:100,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,compact:false,low:false}
+try{Object.assign(preferences,JSON.parse(localStorage.getItem('openape.interface')))}catch{}
+const url=new URL(location.href)
+if(url.searchParams.has('low'))preferences.low=url.searchParams.get('low')==='1'
+function apply(){
+ document.body.classList.toggle('reduced',preferences.motion)
+ document.body.classList.toggle('compact',preferences.compact)
+}
+apply()
+const box=document.getElementById('system')
+export function dialog(title,html,back,caption='Mudtopia'){
+ box.innerHTML=`<button class="dismiss" aria-label="${back?'Back':'Close'}">${back?icon('back'):'×'}</button>
+ <div class="eyebrow">${caption}</div><h2 id="systemTitle">${title}</h2>${html}`
+ box.querySelector('.dismiss').onclick=back||(()=>box.close())
+ box.oncancel=e=>{if(back){e.preventDefault();back()}}
+ if(!box.open)box.showModal()
+ box.onkeydown=event=>{
+   const list=box.querySelector('.pauseList')
+   if(!list||!['ArrowUp','ArrowDown'].includes(event.code))return
+   event.preventDefault()
+   const buttons=[...list.children],index=buttons.indexOf(document.activeElement)
+   buttons[(index+(event.code==='ArrowUp'?-1:1)+buttons.length)%buttons.length].focus()
+ }
+ box.scrollTop=0
+ box.querySelector('button:not(.dismiss),input')?.focus({preventScroll:true})
+ return box
+}
+export function settings(back){
+ const toggle=(key,name,value)=>`<label>${name}<input type="checkbox" role="switch" name="${key}" ${value?'checked':''}></label>`
+ dialog('Settings',`<form id="options">
+ ${toggle('sound','Sound effects',audioEnabled())}
+ <label>Camera speed <span><input type="range" min="40" max="200" step="10" name="sensitivity" value="${preferences.sensitivity}"><output>${preferences.sensitivity}%</output></span></label>
+ ${toggle('motion','Reduce motion',preferences.motion)}
+ ${toggle('compact','Compact HUD',preferences.compact)}
+ ${toggle('low','Performance graphics',preferences.low)}
+ </form><p>${back?'Graphics changes apply next time you enter the world. ':''}Performance mode reduces shadows, reflections and foliage.</p>`,back)
+ const form=box.querySelector('form')
+ form.oninput=({target})=>{
+   if(target.name==='sound'){toggleAudio();return}
+   if(target.type==='range'){
+     preferences.sensitivity=Number(target.value)
+     form.querySelector('output').textContent=target.value+'%'
+   }else preferences[target.name]=target.checked
+   if(target.name==='low'){
+     url.searchParams.set('low',preferences.low?'1':'0')
+     history.replaceState(null,'',url)
+   }
+   apply()
+   try{localStorage.setItem('openape.interface',JSON.stringify(preferences))}catch{}
+ }
+}
+const topics=[
+ ['Exploration',[
+ ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Skills / pack','K / I'],['Guide / sound','H / V'],['Pause / resume','Esc']
+ ],'Start with the ferryman in Lantern Mire. The minimap points north. Red dots mark enemies and the gold diamond tracks your quest. Click the minimap to open the atlas and place a turquoise waypoint. Speak to keepers to unlock fast travel and set your return point.'],
+ ['Combat',[
+ ['Style / talents','B / K'],['Ultimate','Z'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or right-click'],['Parry / dodge','X / F'],['Eat a meal','Q']
+ ],'Press B to cycle styles. Train in K → Fighting styles. Hits and counters charge Z separately for each style. With Arcane, follow Arc Bolt with Fireburst for 50% extra damage, or shatter ice with fire for double damage. Land three hits to empower Stormcall. Parry just before impact.'],
+ ['Camp & mounts',[
+ ['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Pet / feed Cinder','P / N'],['Dragon fire / ride','L / Y']
+ ],'Explore, share meals and fight to raise Cinder. At 30 bond Cinder assists in combat. At 100 you can fly together. Gather blue mushrooms and feed the Mosshorn two herbs. Fish by the skiff east of camp. Cook at the campfire or save fish for the Tideback. Cut cypresses and bring three logs south to build your first home.'],
+ ['Parkour',[
+ ['Vault a low obstacle','Sprint straight at it'],['Wall run','Sprint alongside a wall'],['Kick off the wall','Space'],['Catch a ledge','Sprint or jump toward it'],['Hang','Release direction on catch'],['Pull up','Keep moving in or tap Space'],['Drop','C or move away']
+ ],'Look south from the Lantern Mire starting point. Sprint straight over the stone marked with a glowing arrow and keep going. The ape will run along the wall, catch the far ledge and pull up.']
+]
+export function guideContent(){
+ return '<div class="guideTabs">'+topics.map(([title],i)=>`<button data-topic="${i}">${title}</button>`).join('')+'</div><div class="guidePage"></div>'
+}
+export function bindGuide(root){
+ const buttons=root.querySelectorAll('[data-topic]')
+ function show(i){
+   const [,rows,tip]=topics[i]
+   buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
+   root.querySelector('.guidePage').innerHTML=rows.map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('')+'<p>'+tip+'</p>'
+ }
+ buttons.forEach((b,i)=>b.onclick=()=>show(i))
+ show(0)
+}
+export function pause(save,slot,persist){
+ const resume=()=>box.close()
+ const again=()=>pause(save,slot,persist)
+ const saved=persist()
+ dialog('Game paused',`<p>Slot 0${slot} &nbsp; · &nbsp; ${saved?'Saved in this browser':'Local save unavailable'}</p>
+ <div class="pauseList">
+ <button class="primary" id="resume">${icon('play')}Resume</button>
+ <button id="optionsButton">${icon('settings')}Settings</button>
+ <button id="leave">${icon('home')}Return to title</button>
+ </div>`,null,document.getElementById('region').textContent)
+ box.querySelector('#resume').onclick=resume
+ box.querySelector('#optionsButton').onclick=()=>settings(again)
+ box.querySelector('#leave').onclick=()=>{
+   dialog('Return to title?',`<p>${saved?'Progress is saved. You’ll return at '+returnPoint(save)+' with full health.':'Saving is unavailable. Leaving will lose unsaved progress.'}</p>
+   <div class="pauseList"><button id="stay">Stay here</button><button id="confirmLeave">Return to title</button></div>`,again)
+   box.querySelector('#stay').onclick=again
+   box.querySelector('#confirmLeave').onclick=()=>location.reload()
+ }
+}
+
+export function bookNav(panel,active){
+ panel.querySelector('.bookNav')?.remove()
+ const nav=document.createElement('div')
+ nav.setAttribute('role','navigation')
+ nav.className='bookNav'
+ nav.setAttribute('aria-label','Game menus')
+ nav.innerHTML=menuButtons()
+ for(const button of nav.children){
+   if(button.dataset.key===active){
+     button.setAttribute('aria-current','page')
+     button.autofocus=true
+   }
+   button.onclick=()=>document.querySelector('#actions [data-key="'+button.dataset.key+'"]').click()
+ }
+ nav.onkeydown=event=>{
+   if(!['ArrowLeft','ArrowRight'].includes(event.code))return
+   event.preventDefault()
+   const buttons=[...nav.children],index=buttons.indexOf(event.target)
+   buttons[(index+(event.code==='ArrowLeft'?-1:1)+buttons.length)%buttons.length].focus()
+ }
+ panel.prepend(nav)
+}

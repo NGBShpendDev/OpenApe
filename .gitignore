@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+__pycache__/
+*.py[cod]
+*.blend[0-9]*
+*.blend@
+*.log
+.env
+.env.*
+.vercel/
+dist/

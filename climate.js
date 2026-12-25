@@ -1,0 +1,182 @@
+import * as T from 'three'
+import {depthIndex,vaults} from './depths.js'
+import {weights} from './biomes.js'
+const v=(...a)=>new T.Vector3(...a),color=h=>new T.Color(h)
+const profiles=[
+ [0x87928e,.0096,0xffcb85,4.35,0xc5e0fa,0x626565,.85],
+ [0xa35744,.0106,0xffac66,3.7,0xffb198,0xeb4723,1.09],
+ [0x9abaca,.0094,0xffeff4,3.85,0xd4f4ff,0x83a2be,1.16],
+ [0x4b607c,.0119,0xbccfff,2.25,0xc1fff5,0xc597ed,.94],
+ [0x655878,.0106,0xffb071,3.14,0xa0affc,0x794798,.86]
+].map(([fog,d,sun,i,sky,j,k])=>[color(fog),d,color(sun),i,color(sky),color(j),k])
+const skyFragment=`
+uniform sampler2D tex;
+uniform vec3 sun,fog;
+uniform vec4 zone;
+uniform float time;
+varying vec3 p;
+float hash(vec2 v){return fract(sin(dot(v,vec2(16.712,158.974)))*41387.69);}
+float noise(vec2 v){
+ vec2 a=floor(v),f=fract(v);f=f*f*(3.-2.*f);
+ return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);
+}
+void main(){
+ vec3 d=normalize(p);float y=max(0.,d.y);
+ float lon=atan(d.x,-d.z);
+ float texX=lon/3.141593+.55+time*.00018;
+ vec3 clouds=texture2D(tex,vec2(1.-abs(fract(texX*.5)*2.-1.),.095+min(.9,y*1.13))).rgb;
+ float r=length(d-sun);
+ float night=zone.z+zone.w;
+ float h=pow(y,.65);
+ vec3 c=mix(fog,clouds*vec3(1.24,1.09,1.04),smoothstep(-.02,.26,d.y));
+ c+=vec3(1.,.65,.25)*(.42*exp(-4.*r)+1.5*exp(-16.*r)+9.*(1.-smoothstep(.022,.024,r)));
+ float cloud=dot(clouds,vec3(.3,.6,.1));
+ vec3 dusk=mix(vec3(1.26,.19,.033),vec3(.065,.037,.078),smoothstep(.0,.62,y));
+ c=mix(c,dusk*(.15+cloud*2.)+vec3(1.,.39,.1)*3.5*exp(-19.*r),zone.x);
+ vec3 polar=mix(vec3(.61,.89,1.),vec3(.032,.17,.36),h)*(.73+.89*cloud);
+ c=mix(c,polar+vec3(.72,.96,1.)*exp(-6.*r),zone.y);
+ if(night+zone.y>.01){
+  vec3 nebula=mix(vec3(.18,.057,.26),vec3(.009,.023,.088),smoothstep(.0,.55,y))*(.39+1.3*cloud);
+  vec2 uv=d.xz/(.18+y);
+  float wind=noise(uv*1.2+time*.011);
+  float arch=y-.31-.15*sin(lon*3.+time*.08)-.084*wind;
+  float veil=exp(-abs(arch)*(arch>0.?6.:45.))*(.55+.45*noise(vec2(lon*220.,time*.21)));
+  vec3 aurora=veil*mix(vec3(.047,.69,.53),vec3(.43,.11,.78),smoothstep(-.03,.28,arch+.15*sin(lon*2.)));
+  vec2 stars=uv*108.;
+  float spark=step(.988,hash(floor(stars)))*(1.-smoothstep(.03,.12,length(fract(stars)-.5)));
+  nebula+=spark*(.9+.4*sin(2.*time+lon*110.));
+  c=mix(c,nebula,night)+aurora*(zone.z+.63*zone.y+.27*zone.w);
+  if(zone.z>0.)c+=zone.z*(vec3(.35,.89,1.)*exp(-8.*r)+vec3(2.)*(1.-smoothstep(.038,.04,r)));
+ }
+ gl_FragColor=vec4(mix(fog,c,smoothstep(-.055,.19,d.y)),1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+}`
+export function climate(scene,sun,dir,skyTex,low){
+ const hemi=new T.HemisphereLight()
+ scene.add(hemi)
+ const zone={value:new T.Vector4()},time={value:0}
+ const sky=new T.Mesh(new T.SphereGeometry(990,48,24),new T.ShaderMaterial({
+  uniforms:{tex:{value:skyTex},sun:{value:dir},zone,time,fog:{value:scene.fog.color}},
+  side:T.BackSide,depthWrite:false,
+  vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:skyFragment
+ }))
+ sky.renderOrder=-100;scene.add(sky)
+ // World anchored particles wrap in a moving volume without tracking the camera.
+ const field=new T.BufferGeometry(),coords=Float32Array.from({length:(low?850:2110)*3},()=>Math.random())
+ field.setAttribute('position',new T.BufferAttribute(coords,3))
+ const actor={value:v()}
+ const weather=new T.Points(field,new T.ShaderMaterial({uniforms:{zone,time,actor},depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+ vertexShader:`
+   uniform vec4 zone;uniform float time;uniform vec3 actor;varying float opacity;
+   void main(){
+     float n=position.x*346.71,t=time;
+     vec3 speed=vec3(.51,-.62,.1)*zone.y+vec3(.19,1.,.2)*zone.x+vec3(.03,.24,.03)*(zone.z+zone.w);
+     vec3 q=position*vec3(44.,20.,44.)+speed*t*(.56+1.4*position.z);
+     q.x+=sin(n+t*.84)*1.2;q.y+=sin(t+n)*.39;
+     q=mod(q-actor+vec3(22.,7.,22.),vec3(44.,20.,44.))-vec3(22.,7.,22.);
+     vec4 mv=viewMatrix*vec4(q+actor,1.);
+     opacity=dot(zone,vec4(1.1,1.2,.74,.51))*smoothstep(1.,5.,-mv.z)*(1.-smoothstep(13.,22.,length(q)))*(.66+.34*sin(n+t*2.));
+     gl_Position=projectionMatrix*mv;
+     gl_PointSize=clamp((26.+position.y*63.)/max(1.,-mv.z),1.,20.);
+   }`,
+ fragmentShader:`uniform vec4 zone;varying float opacity;
+ void main(){
+   vec2 uv=gl_PointCoord-.5;uv.x*=1.+zone.x;
+   float r=length(uv);
+   vec3 col=vec3(2.45,.59,.065)*zone.x+vec3(.83,.95,1.)*zone.y+vec3(.09,1.2,.91)*zone.z+vec3(.74,.43,1.)*zone.w;
+   gl_FragColor=vec4(col,opacity*(1.-smoothstep(.035,.43,r)));
+ }`
+ }))
+ weather.frustumCulled=false;scene.add(weather)
+ return (p,t,camera)=>{
+   const w=weights(p.x,p.z)
+   if(scene.userData.dawn)w[3]=0
+   const inside=depthIndex(p.x)
+   if(inside>=0){w.fill(0);w[inside]=1}
+   zone.value.fromArray(w);actor.value.copy(p);time.value=t
+   weather.visible=w.some(k=>k>.02)
+   sky.position.copy(camera.position)
+   const f=[1-w.reduce((a,b)=>a+b,0),...w]
+   const cols=[scene.fog.color,null,sun.color,null,hemi.color,hemi.groundColor,null]
+   for(const k of [0,2,4,5]){
+     const c=cols[k];c.setRGB(0,0,0)
+     for(let j=0;j<5;j++)add(c,profiles[j][k],f[j])
+   }
+   function add(a,b,f){a.r+=b.r*f;a.g+=b.g*f;a.b+=b.b*f}
+   function blend(k){return profiles.reduce((sum,profile,j)=>sum+profile[k]*f[j],0)}
+   scene.fog.density=blend(1);sun.intensity=blend(3);hemi.intensity=blend(6)
+   if(inside>=0){
+     scene.fog.color.setHex(vaults[inside].shade)
+     scene.fog.density=.026
+     hemi.intensity=.68
+     hemi.color.setHex(0x9fb3d3)
+     hemi.groundColor.setHex(0x514946)
+     sun.intensity=1.18
+   }
+ }
+}
+
+// Half-float scene color, a reduced light buffer, and one composite draw.
+// Tap the light buffer along the screen-space sun direction for occlusion rays.
+export function compositor(renderer,scene,camera,dir,low){
+ if(low||!renderer.extensions.has('EXT_color_buffer_float'))return ()=>renderer.render(scene,camera)
+ const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:2})
+ const glare=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
+ const size=new T.Vector2(),light=new T.Vector3(),pix=new T.Vector2()
+ const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
+ const uniforms={source:{value:target.texture},soft:{value:glare.texture},pix:{value:pix},light:{value:light}}
+ function pass(frag){
+   const mesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,
+    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:'uniform sampler2D source,soft;uniform vec2 pix;uniform vec3 light;varying vec2 v;\n'+frag}))
+   mesh.frustumCulled=false
+   return mesh
+ }
+ const bright=pass(`
+  void main(){
+    vec3 c=vec3(0.);
+    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+      vec3 s=texture2D(source,v+pix*1.36*vec2(float(i),float(j))).rgb;
+      c+=max(vec3(0.),min(s,vec3(5.))-.77);
+    }
+    gl_FragColor=vec4(c/9.,1.);
+  }`)
+ const finish=pass(`
+  void main(){
+    vec3 c=texture2D(source,v).rgb;
+    vec3 halo=vec3(0.);
+    for(int i=0;i<12;i++){
+      float f=float(i)+.5;
+      vec2 stepV=vec2(sin(f*2.4),cos(f*2.4))*f;
+      halo+=texture2D(soft,v+pix*stepV*2.4).rgb;
+    }
+    c+=halo*.032;
+    if(light.z>0.){
+     vec2 delta=light.xy-v;
+     float rays=0.;
+     for(int i=0;i<12;i++){
+       vec2 q=v+delta*(.045*float(i));
+       rays+=dot(texture2D(soft,q).rgb,vec3(.32,.46,.22));
+     }
+     c+=vec3(1.,.76,.44)*rays*.009*light.z*(1.-smoothstep(.05,.63,length(delta)));
+    }
+    c*=vec3(1.01,1.006,1.);
+    gl_FragColor=vec4(c,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    gl_FragColor.rgb=clamp((gl_FragColor.rgb-.43)*1.04+.43,0.,1.);
+  }`)
+ return ()=>{
+   renderer.getDrawingBufferSize(size)
+   if(target.width!==size.x||target.height!==size.y){
+     target.setSize(size.x,size.y);glare.setSize(Math.ceil(size.x/4),Math.ceil(size.y/4));pix.set(1/size.x,1/size.y)
+   }
+   renderer.setRenderTarget(target);renderer.render(scene,camera)
+   light.copy(camera.position).addScaledVector(dir,300).project(camera)
+   const intensity=light.z<1?1-T.MathUtils.smoothstep(Math.max(Math.abs(light.x),Math.abs(light.y)),.89,1.21):0
+   light.set(light.x*.5+.5,light.y*.5+.5,intensity)
+   renderer.setRenderTarget(glare);renderer.render(bright,ortho)
+   renderer.setRenderTarget(null);renderer.render(finish,ortho)
+ }
+}

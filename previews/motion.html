@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<title>OpenApe · Movement study</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
+<style>
+@font-face{font-family:Inter;src:url(art/fonts/inter-400.woff2)}
+@font-face{font-family:Cinzel;src:url(art/fonts/cinzel-600.woff2)}
+*{box-sizing:border-box}
+body{min-height:100vh;margin:0;background-color:#091316;background:radial-gradient(ellipse at 50% 38%,#426363,#182e33 48%,#091316 90%);color:#f9f1d9;font:14px Inter,sans-serif}
+canvas{position:fixed;inset:0;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header,footer{position:fixed;left:4%;right:4%;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;pointer-events:none}
+header{top:5%}
+footer{bottom:5%}
+small{display:block;color:#e5bf7f;letter-spacing:.24em;font-size:11px;text-transform:uppercase;margin-bottom:6px}
+h1{font:600 clamp(20px,3vw,36px) Cinzel,serif;margin:0}
+nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+button,select{pointer-events:auto;cursor:pointer;background:#0e1e21eb;border:1px solid #b19b695c;font:inherit;padding:11px 15px;color:inherit;border-radius:5px}
+button:hover,select:hover{border-color:#fae0a4}
+button[aria-pressed=true],#pause{background:#edcd90;color:#18262a}
+#pause{width:84px}
+#hint{font-size:12px;color:#bbe0d9}
+#progress{position:fixed;bottom:0;height:3px;background:#78efd8;left:0}
+@media(max-width:680px){header{top:3%}footer{bottom:3%}#hint{display:none}button,select{padding:9px 11px;font-size:13px}}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Animated ape. Drag to orbit and scroll to zoom."></canvas>
+<header><div><small>OpenApe &nbsp; / &nbsp; Mudtopia</small><h1>Movement study</h1></div>
+<nav aria-label="Camera"><button data-view="0">Front</button><button data-view="-1.57">Side</button><button data-view="-3.14">Back</button></nav></header>
+<footer><nav aria-label="Playback">
+<select id="move" aria-label="Movement">
+<optgroup label="Parkour"><option value="course">Parkour sequence</option><option value="vault">Speed vault</option><option value="wall">Wall run &amp; kick</option><option value="ledge">Grab &amp; climb</option><option value="sequence">Run, roll &amp; cast</option></optgroup>
+<optgroup label="Movement"><option value="jump">Running jump</option><option value="run">Sprint</option><option value="strafe">Side step</option><option value="roll">Forward roll</option><option value="side">Side roll</option><option value="idle">Idle</option></optgroup>
+<optgroup label="Combat"><option value="bolt">Arc Bolt</option><option value="fire">Fireburst</option><option value="drain">Soul Siphon</option><option value="ice">Glacial Lock</option><option value="storm">Stormcall</option><option value="guard">Parry</option><option value="hit">Hit reaction</option></optgroup>
+<optgroup label="Work"><option value="foraging">Foraging</option><option value="woodcutting">Woodcutting</option><option value="fishing">Fishing</option><option value="construction">Building</option><option value="taming">Taming</option><option value="cooking">Cooking</option></optgroup>
+</select>
+<button id="pause">Pause</button><button id="next">+1 frame</button>
+<select id="rate" aria-label="Playback speed"><option value="1">1×</option><option value=".5" selected>½×</option><option value=".25">¼×</option></select>
+</nav><span id="hint">Loading the ape…</span></footer>
+<div id="progress"></div>
+<script type="module" src="previews/motion.js"></script>
+</body></html>

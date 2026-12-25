@@ -1,0 +1,207 @@
+import {styles,schools} from './styles.js'
+import {dragonStage} from './dragon-bond.js'
+import {bindGuide,guideContent,icon,bookNav} from './ui.js'
+import {spells,manaCost,spellNotes,cooldown,damageFor} from './magic.js'
+import {landmarks,beasts} from './realm.js'
+import {objective,tracking,pageNames,territories} from './frontier.js'
+import {vaults,villageAt,depthIndex,vaultGoal} from './depths.js'
+import {drawAtlas} from './atlas.js'
+import {createMinimap} from './minimap.js'
+import {armory} from './armory.js'
+import {loadout} from './art/armory/catalog.js'
+const $=id=>document.getElementById(id)
+const tau=Math.PI*2
+const dist=(a,x,z)=>Math.hypot(a.x-x,a.z-z)
+const panel=$('panel'),sheet=$('sheet')
+const actions=[
+ ...spells.map((s,i)=>[s.name,String(i+1),'x_'+s.icon,(s.frame%4*100/3)+'% '+(Math.floor(s.frame/4)*100/3)+'%']),
+ ['Eat meal','Q','m_heal','33.33% 33.33%']
+]
+const supplies=[['logs','Cypress logs','Cut cypresses'],['herbs','Marsh herbs','Pick blue mushrooms'],['fish','Fresh fish','Fish by the skiff'],['meals','Cooked meals','Eat with Q'],['ward','Camp wards','Absorb one hit'],['kills','Enemies slain','Lifetime total']]
+const portrait=key=>key==='kills'?icon('play'):'<img alt="" src="art/hud/'+key+'.png">'
+export function createHud(save,skills,p,handle,equip,book,enemies=[]){
+ const dial=$('dial').getContext('2d')
+ const map=createMinimap($('minimap'),p,enemies)
+ const stock=supplies.filter(([key])=>key!=='kills'&&key!=='meals')
+ $('provisions').innerHTML=stock.map(([key,name])=>'<span title="'+name+' · I">'+portrait(key)+'<span class="srOnly">'+name+'</span><b></b></span>').join('')
+ const amounts=$('provisions').querySelectorAll('b')
+ let ceremony,current,pin
+ function toast(msg,duration=2800){
+  const log=$('toast'),row=document.createElement('div')
+  if(log.lastElementChild?.textContent===msg)log.lastElementChild.remove()
+  if(log.childElementCount>=3)log.firstElementChild.remove()
+  row.textContent=msg
+  log.append(row)
+  setTimeout(()=>row.remove(),duration)
+ }
+ function reveal(msg){
+  clearTimeout(ceremony);$('reveal').textContent=msg
+  ceremony=setTimeout(()=>$('reveal').textContent='',3800)
+ }
+ $('bar').innerHTML=actions.map(([name,k,icon,pos],i)=>'<button data-key="'+(i===5?'KeyQ':'Digit'+k)+'" style="--icon:url(art/'+icon+'.jpg);--pos:'+pos+';--cd:0%" title="'+name+' · '+k+'"><kbd>'+k+'</kbd>'+(i===5?'<b></b>':'')+'</button>').join('')
+ const tooltip=document.createElement('aside')
+ tooltip.id='spellTip'
+ tooltip.hidden=true
+ $('bar').append(tooltip)
+ for(const [i,button] of [...$('bar').querySelectorAll('button')].entries()){
+   const show=()=>{
+     if(i<5&&save.style!=='magic'){
+       const m=book.moveFor(save.style,i)
+       tooltip.innerHTML='<strong>'+m.name+'</strong><small>'+(m.power?m.power+' damage · ':'')+m.cost+' '+styles[save.style].resource+' · '+m.cd+'s cooldown</small>'+m.description
+       tooltip.hidden=false
+       return
+     }
+     const s=spells[i]
+     const detail=s?damageFor(skills,i)+' damage · '+manaCost(skills,i)+' mana · '+Number(cooldown(skills,i).toFixed(2))+'s cooldown':save.meals+' in pack'
+     tooltip.innerHTML='<strong>'+actions[i][0]+'</strong><small>'+detail+'</small>'+(s?spellNotes(skills)[i]:'Restore up to '+Math.round(44*skills.power('cooking'))+' health. Cook fish at a campfire to restock.')
+     tooltip.hidden=false
+   }
+   button.removeAttribute('title')
+   button.onpointerenter=button.onfocus=show
+   button.onpointerleave=button.onblur=()=>tooltip.hidden=true
+ }
+ $('overlay').querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{btn.blur();handle(btn.dataset.key)})
+ $('close').onclick=()=>panel.close()
+ const quest=()=>p.x>800?vaultGoal(save,depthIndex(p.x)):objective(save,tracking(save))
+ function compass(yaw){
+  const [title,x,z]=quest()
+  const inside=depthIndex(p.x),town=villageAt(p.x,p.z),chapter=inside>=0?7:tracking(save)
+  $('quest').querySelector('.eyebrow').textContent=['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults'][chapter]
+  $('quest').querySelector('strong').textContent=chapter===5?(save.story?.ending==='share'?'Keeper of the Dawn':save.story?.ending==='bind'?'Sovereign of the Sun':'King Ape of Mudtopia'):pageNames[chapter]
+  $('objective').textContent=title+'  ·  '+Math.round(dist(p,x,z))+' m'
+  $('region').textContent=inside>=0?vaults[inside].name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0]
+  const g=dial.createLinearGradient(0,0,900,0)
+  for(const [s,c] of [[0,'#fff1ce00'],[.2,'#ffeaca'],[.8,'#ffeaca'],[1,'#fff1ce00']])g.addColorStop(s,c)
+  dial.clearRect(0,0,900,104);dial.fillStyle=g;dial.fillRect(0,66,900,2)
+  dial.textAlign='center'
+  for(let i=0;i<72;i++){
+   const angle=tau*i/72-yaw,dx=450+Math.atan2(Math.sin(angle),Math.cos(angle))*350
+   if(dx<0||dx>900)continue
+   const major=i%9===0
+   if(major){dial.font=i%18?'600 20px Cinzel':'600 32px Cinzel';dial.fillText(['N','NE','E','SE','S','SW','W','NW'][i/9],dx,42)}
+   dial.fillRect(dx-1,major?50:58,2,major?16:8)
+  }
+  dial.fillStyle='#fff1cf';dial.beginPath();dial.moveTo(442,86);dial.lineTo(450,72);dial.lineTo(458,86);dial.fill()
+  function mark(x,z,color){
+   const a=Math.atan2(x-p.x,p.z-z)-yaw
+   const u=450+Math.max(-410,Math.min(410,Math.atan2(Math.sin(a),Math.cos(a))*350))
+   dial.save();dial.translate(u,67);dial.rotate(Math.PI/4);dial.fillStyle='#32281c';dial.fillRect(-11,-11,22,22)
+   dial.strokeStyle=color;dial.lineWidth=3;dial.strokeRect(-11,-11,22,22);dial.fillStyle=color;dial.fillRect(-5,-5,10,10);dial.restore()
+  }
+  mark(x,z,'#ffce75')
+  $('distance').textContent=inside>=0?'':pin?'◆  Waypoint · '+Math.round(dist(p,...pin))+' m':''
+  if(inside<0&&pin){if(dist(p,...pin)<3){pin=null;toast('Waypoint reached')}else mark(...pin,'#7efbe7')}
+  map(yaw,x,z,pin)
+ }
+ function prompt(label,progress=0,k='E'){
+  const a=$('prompt');a.hidden=!label
+  if(label)a.innerHTML='<kbd>'+k+'</kbd>'+label+'<i style="width:'+progress*100+'%"></i>'
+ }
+ const ailment=document.createElement('strong')
+ $('target').append(ailment)
+ const timers=spells.map((s,i)=>{
+   const button=$('bar').children[i]
+   button.setAttribute('aria-label',s.name+' · '+(i+1))
+   return button.appendChild(document.createElement('output'))
+ })
+ function target(e,time){
+  const chilled=e?.frozen>time
+  ailment.textContent=chilled||e?.charged>time?
+    (chilled?(e.boss||e.seal?'Slowed':'Frozen')+' · Shatter':'Marked · Detonate')+' [2]  '+((chilled?e.frozen:e.charged)-time).toFixed(1)+'s':''
+  if(save.style!=='magic'){
+    const wet=e?.soaked>time
+    ailment.textContent=chilled||wet?(chilled?(e.boss||e.seal?'Slowed':'Frozen'):'Soaked')+
+      (save.style==='elements'?(chilled?' · Shatter [4]':' · Hail [3]'):'')+'  '+((chilled?e.frozen:e.soaked)-time).toFixed(1)+'s':''
+  }
+  ailment.classList.toggle('ice',chilled)
+  const a=$('target');a.hidden=!e;a.classList.toggle('boss',!!(e?.boss||e?.seal))
+  if(e){a.firstChild.textContent=(e.locked?'◇  ':'')+e.name+(e.phase>1?'   ·   '+['','I','II','III'][e.phase]:'')
+    const warning=a.querySelector('small')
+    warning.textContent=e.wind>0?(e.telegraph||'Incoming strike')+'  ·  '+e.wind.toFixed(1)+'s':''
+    warning.style.setProperty('--wind',100*(1-e.wind/(e.duration||1))+'%')
+    a.querySelector('i').style.width=100*e.hp/e.max+'%'}
+ }
+ function stats(hp,mp,st,cd,combo=0,remaining=0,seconds=[],fighting){
+  const style=styles[save.style],tech=save.style!=='magic'
+  if(tech)combo=0
+  const storm=$("bar").children[4];storm.classList.toggle("charged",combo>=3)
+  const charge=storm.querySelector("em")||storm.appendChild(document.createElement("em"));charge.textContent=combo?'◆'.repeat(combo)+'◇'.repeat(3-combo):''
+  charge.style.setProperty('--chain',remaining*100+'%')
+  for(const [k,n] of [['health',hp],['mana',mp],['stamina',st]]){
+    const value=Math.max(0,Math.min(n,100)),meter=$(k)
+    meter.style[k==='stamina'?'width':'height']=value+'%'
+    const max=k==='health'?100*skills.power('vitality'):100
+    const amount=String(Math.ceil(value*max/100-1e-6))
+    if(meter.nextElementSibling.textContent!==amount)meter.nextElementSibling.textContent=amount
+  }
+  stock.forEach(([key],i)=>{
+    if(amounts[i].textContent!==String(save[key]))amounts[i].textContent=save[key]
+  })
+  const available=schools.slice(1).reduce((sum,id)=>sum+book.points(id),0)+Object.keys(save.skills).reduce((sum,key)=>sum+skills.points(key),0)
+  const training=$('actions').querySelector('[data-key="KeyK"]')
+  if(training.dataset.points!==String(available||''))training.dataset.points=available||''
+  $('level').textContent=1+Object.keys(save.skills).reduce((s,k)=>s+skills.level(k)-1,0)
+  $('bar').querySelector('b').textContent=save.meals
+  cd.forEach((n,i)=>{
+    const btn=$('bar').children[i]
+    const move=tech?book.moveFor(save.style,i):null
+    const price=tech?move.cost:manaCost(skills,i)
+    const remaining=tech?fighting.cooldown(i):seconds[i]
+    if(tech)n=Math.min(1,remaining/move.cd)
+    btn.style.setProperty('--cd',n*100+'%')
+    btn.classList.toggle('dry',(style.resource==='mana'?mp:st)<price)
+    timers[i].textContent=remaining>.15&&i!==0?remaining.toFixed(1):''
+  })
+ }
+ function open(code){
+  const wasOpen=panel.open&&current===code
+  if(panel.open)panel.close()
+  if(wasOpen)return
+  current=code
+  const title={KeyM:'Atlas of Mudtopia',KeyI:'Travel pack',KeyH:'Field guide'}[code]
+  sheet.innerHTML='<div class="eyebrow">Mudtopia &nbsp; ✧ &nbsp; '+(save.crowned?'King Ape':'Crown seeker')+'</div><h2 id="panelTitle">'+title+'</h2>'
+  if(code==='KeyM'){
+   drawAtlas(sheet,p,save,quest(),pin,pos=>pin=pos)
+  }else if(code==='KeyI'){
+   const stock=supplies.map(([key,name,tip])=>'<div>'+portrait(key)+'<span>'+name+'<small>'+tip+'</small></span><b>'+save[key]+'</b></div>').join('')
+   const mounts=beasts.map((b,i)=>{
+     const owned=save.tamed.includes(i),cost=Math.max(1,b.cost-Number(skills.has('taming')))
+     const label=owned?(save.selected===i?'Selected · R':'Summon'):Math.min(save[b.food],cost)+' / '+cost+' '+b.food
+     return '<button data-beast="'+i+'" '+(owned?'':'disabled')+'><span>'+b.name+'<small>'+b.mode+' · '+['Lantern Mire','Fisher’s Bend','Owlwatch'][i]+'</small></span><b>'+label+'</b></button>'
+   }).join('')
+   const cost=Math.max(1,[3,5,8,2][save.house]-Number(skills.has('construction')))
+   sheet.innerHTML+='<div class="supplies">'+stock+'</div><h3 class="eyebrow">Companions · '+save.tamed.length+' / 3</h3><div class="mountList">'+mounts+'</div>'+
+   '<div class="homestead">'+icon('home')+'<span>Cypress Rise · '+['Unbuilt','Shack','Lodge','Lookout lodge'][save.house]+'<small>'+['Build a shack','Upgrade to a lodge','Build a lookout','Craft a ward'][save.house]+'</small></span><b>'+save.logs+' / '+cost+' logs</b></div>'
+   const {weapon,outfit}=loadout(save.gear)
+   sheet.querySelector('h2').insertAdjacentHTML('afterend',`<button class="openForge"><img src="art/armory/icon-${weapon.id}.webp" alt="">
+     <span>Armory<small>${weapon.name} · ${outfit.name}</small></span><b>›</b></button>`)
+   const d=save.dragon
+   sheet.querySelector('.openForge').insertAdjacentHTML('afterend',`<section class="cinder">
+    <img src="art/dragon/portrait.jpg" alt="">
+    <div><strong>Cinder</strong> · ${dragonStage(d)}
+    <small>Bond ${Math.floor(d.bond)} / 100 · ${d.bond===100?'Space to rise · C to land':'Explore, share meals and win battles'}</small>
+    <progress max="100" value="${d.bond}"></progress>
+    <div><button data-dragon="P">Pet · P</button><button data-dragon="N" ${save.meals?'':'disabled'}>Feed · N</button>
+    <button data-dragon="L">Fire · L</button><button data-dragon="Y" ${d.bond<100?'disabled':''}>Ride · Y</button></div>
+    </div></section>`)
+   for(const btn of sheet.querySelectorAll('[data-dragon]'))btn.onclick=()=>{panel.close();handle('Key'+btn.dataset.dragon)}
+   sheet.querySelector('.openForge').onclick=()=>{
+     armory(sheet,{gear:save.gear,crowned:save.crowned,apply:equip,back:()=>{
+       current=null
+       open('KeyI')
+       sheet.querySelector('.openForge').focus()
+     }})
+     panel.scrollTop=0
+     sheet.querySelector('[data-back]').focus()
+   }
+   for(const btn of sheet.querySelectorAll('[data-beast]'))btn.onclick=()=>{handle('mount'+btn.dataset.beast);panel.close()}
+  }else{
+   sheet.innerHTML+=guideContent()
+   bindGuide(sheet)
+  }
+  bookNav(panel,code)
+  panel.showModal()
+  panel.scrollTop=0
+ }
+ return {open,toast,stats,reveal,prompt,target,compass}
+}

@@ -1,0 +1,198 @@
+import {vaultStory} from './vault-story.js'
+import {vaults,discovery,depthIndex,vaultGoal,chosenVault} from './depths.js'
+import {bookNav} from './ui.js'
+import {wrecks,territories,pageNames,bells,melody,objective,finished,tracking,checkpoints} from './frontier.js'
+import {sound} from './foley.js'
+
+const chapters=[
+ ['The first king','A crown forged from four village bells keeps the clubhouse above the mire. The Rootbound and Mother Silt guard two halves of its lock. Break both seals, face Gravemaw and take your seat at the northern throne.'],
+ ['Rook  ·  Bellfounder','The foundry bell rang once for every boat that reached the far bank. Rook can still hear his daughter counting the strokes. Mend its wheel with three cypress logs, or take its iron pin from a Cinder Knight.'],
+ ['Siv  ·  Keeper of names','The ice has swallowed a whole fishing village. Its three bells remember the way home. First the shell beneath the waves, then the reed on the bank, last the wing above the water.'],
+ ['Pip  ·  Lamplighter','Pip’s brother followed a lantern into the bloom. Defeat a Blight Oracle and take its spark to the empty cradle. Decide whose path the last light should guide.'],
+ ['Sir Fen  ·  The last watch','Mordane was the first ape to wear the crown. He cut a piece from the sun for every village he swore to protect. Three embers and the crown can pierce his shadow. Bring the voices of all three villages to the northern altar to decide what comes next.'],
+ ['A king’s work','The crown calls out five returning predators in turn. Each bounty grants a ward, a meal and experience. A full circuit trains every trade and earns two more meals.'],
+ ['Ivo  ·  Ferryman','Four skiffs left the mire when the sun went out. None returned. Find their logbooks at the four outlying camps in any order, then take the pages to Ivo in Lantern Mire. Look for a tall gold signal over each wreck.'],
+ ['Village lore','Ask the people living near the four bell passages about their ruins. Find each hidden entrance, awaken both shrines and defeat its warden. Every relic grants a permanent blessing.']
+]
+const speeches=[
+ ['I made the bell that called our boats home. Then Vulkran melted its wheel. I have one boat left to count.','Build a new wheel with three logs, or win an iron pin from a Cinder Knight. The bell stands forty metres west of me.'],
+ ['Our village sank singing. The children knew which sound came first, even before they knew their names.','At the east chimes, start under the water with a shell. Climb to a reed. Finish with a wing.'],
+ ['A light took my brother into the trees. Every night I see it come back, alone.','Bring an Oracle’s spark to the empty cradle, south of here. You can guide him home or give the glade its dawn.'],
+ ['I carried Mordane’s shield. When its shadow reached the last house, I was still calling him my king.','Bring the crown and the three embers. I will open the road to him. You will need all three villages behind you to change the sun.']
+]
+const farewells=[
+ 'One last boat has come in. My little girl stood at the bow, counting. Take our voice to the last watch.',
+ 'The ice cracked when the last note faded. The names came up as bubbles. I remembered my own.',
+ 'Listen. You can hear footsteps on the old boardwalk again. Tell the king of shadows we are still here.'
+]
+const rewards=['+12% spell damage','+12% maximum health','+18% mount speed','A new dawn']
+export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,realm}){
+ const storySites=realm.sites.filter(a=>a.type==="story")
+ const s=save.story??={}
+ save.bosses??=0
+ s.chimes??=0;s.met??=0;s.complete??=0
+ const box=document.createElement('dialog')
+ box.id='saga';box.setAttribute('aria-label','Mudtopia journal')
+ document.body.append(box)
+
+ function close(){if(box.open)box.close()}
+ function show(html,handlers){
+   box.innerHTML='<button id="saga-close" aria-label="Close">×</button>'+html
+   box.querySelector('#saga-close').onclick=close
+   for(const btn of box.querySelectorAll('[data-act]'))btn.onclick=()=>handlers[btn.dataset.act]?.()
+   if(box.querySelector('.chapters'))bookNav(box,'KeyJ')
+   if(!box.open)box.showModal()
+ }
+ const btn=(name,id,off=false)=>'<button class="saga-choice" data-act="'+id+'" '+(off?'disabled':'')+'>'+name+'</button>'
+ function talk(speaker,title,lines,choices){
+  const buttons=choices.map(([label,,off],i)=>btn(label,i,off)).join('')
+  show('<article><div class="eyebrow">'+speaker+'</div><h2>'+title+'</h2>'+lines.map(a=>'<p>'+a+'</p>').join('')+'<footer>'+buttons+'</footer></article>',choices.map(a=>a[1]))
+ }
+ function finish(msg){persist();sound('take');close();hud.toast(msg)}
+ function setTrack(i){s.track=i;persist();close();hud.toast('Tracking · '+pageNames[i])}
+ function unlocked(i){return !i||!!(s.met&(1<<(i-1)))}
+ function bind(i){
+   const [,x,z]=checkpoints[i]
+   save.spawn=i?[x-territories[i-1].x*4,z-territories[i-1].z*4]:[0,12]
+ }
+ function travel(i){
+   if(!unlocked(i))return
+   if(!canTravel()){box.querySelector('.passage p').textContent='Land, dismount and leave combat before travelling.';return}
+   bind(i);teleport(...save.spawn);persist();close();sound('roll');hud.reveal(checkpoints[i][0])
+ }
+ function journal(i=tracking(save)){
+
+   const active=tracking(save)
+   const ops={track:()=>setTrack(i)}
+   const links=pageNames.map((name,n)=>{
+     ops['q'+n]=()=>journal(n)
+     return '<button data-act="q'+n+'" aria-pressed="'+(n===i)+'"><b>'+(finished(save,n)?'✓':n===active?'◆':'◇')+'</b>'+name+'</button>'
+   }).join('')
+   const ways=checkpoints.map(([name],j)=>{
+     ops['w'+j]=()=>travel(j)
+     return btn((unlocked(j)?'✧ ':'◇ ')+name,'w'+j,!unlocked(j))
+   }).join('')
+   const done=finished(save,i),[a,x,z]=objective(save,i),r=territories[i-1]
+   let progress=done?'Completed':a+' · '+Math.round(Math.hypot(x-p.x,z-p.z))+' m'
+   if(p.x>800&&!done&&i!==7)progress=a+' · Surface'
+   let hint=i===0?'Defeat both guardians to lift Gravemaw’s shield.':i===5?'Hunts completed · '+save.hunt:'Reward · '+rewards[i-1]
+   if(i===7){
+     const inside=depthIndex(p.x)
+     if(inside>=0)progress=vaultGoal(save,inside)[0]
+     hint=vaults.map((d,j)=>{
+       const entry=discovery(save,j)
+       ops['v'+j]=()=>{s.vault=j;setTrack(7)}
+       return btn((entry.taken?'✓ ':chosenVault(save)===j?'◆ ':'')+(entry.known?d.name:d.village),'v'+j,entry.taken)
+     }).join('')+'<br>'+vaults.filter((_,j)=>discovery(save,j).taken).length+' / 4 relics'
+   }
+   if(i===6)hint='Reward · Sun moth (+3 mana per second)   /   Logbooks · '+wrecks.filter((_,n)=>s.pages&(1<<n)).length+' of 4'
+   if(i===1&&!done)hint+='  /  '+(s.kiln?'Bell restored':s.pin?'Iron pin acquired':save.logs+' of 3 logs')
+   if(i===2&&!done)hint+='  /  '+s.chimes+' of 3 chimes'
+   if(i===3&&s.light)hint+='  /  '+(s.light==='home'?'The homeward path':'Light for the glade')
+   if(i===4){
+    if((save.bosses&8)&&(s.complete&7)!==7)progress='Return to the three keepers to earn their voices'
+    hint=done?(s.ending==='share'?'The shared dawn':'Sovereign of the sun'):'Embers · '+[1,2,4].filter(bit=>save.bosses&bit).length+' / 3     ·     Voices · '+[1,2,4].filter(bit=>s.complete&bit).length+' / 3'
+   }
+   const vista=(r?.name||'Lantern Mire').toLowerCase().replaceAll(' ','-')
+   show('<div class="eyebrow">The borrowed sun</div><h2>Quest journal</h2><div class="chapters"><nav>'+links+
+     '</nav><section style="--vista:url(art/regions/'+vista+'.webp);--accent:'+(r?.css||'#f4dba2')+'"><small>'+chapters[i][0]+'</small><h3>'+pageNames[i]+'</h3><p>'+chapters[i][1]+'</p><strong>'+progress+'</strong><p class="reward">'+hint+'</p>'+
+     (done?'':btn(i===active?'Tracking':i===5&&!save.crowned?'Claim the crown first':'Track this quest','track',i===active||(i===5&&!save.crowned)))+
+     '</section></div><div class="passage"><div class="eyebrow">Bell passages</div><p>Meet a keeper to unlock travel. Travelling sets your return point.</p><footer>'+ways+'</footer></div>',ops)
+ }
+ function keeper(n){
+   const i=n+1,r=territories[n],bit=1<<n,first=!(s.met&bit)
+   s.met|=bit
+   if(first&&!finished(save,i))s.track=i
+   persist()
+   const ready=n===0?s.kiln:n===1?s.chimes===3:n===2?s.light:false
+   if(ready&&(save.bosses&bit)&&!finished(save,i)){
+     talk(r.name,r.npc,[n===2&&s.light==='glade'?'The glade has its children back. I put my brother’s name on the first new tree.':farewells[n],'Village blessing · '+rewards[n]],[['Accept the blessing',()=>{
+      s.complete|=bit;s.track=null
+      save.ward+=2;skills.award(['construction','fishing','foraging'][n],140)
+      finish(r.name+' · '+rewards[n]+' · 2 wards')
+     }]])
+     return
+   }
+   const lines=finished(save,i)?['We still ring the bell each sunset. You are always welcome here.']:[...speeches[n]]
+   if(first)lines.push('Bell passage unlocked · '+r.name)
+   if(!first&&!finished(save,i))lines.push('Next · '+objective(save,i)[0])
+   const actions=[['Rest here on return',()=>{bind(i);finish('Return point · '+r.name)}],['Bell passages',()=>journal(i)]]
+   if(!finished(save,i))actions.unshift(['Follow this lead',()=>setTrack(i)])
+   talk(r.name,r.npc,lines,actions)
+ }
+ const explore=vaultStory({save,skills,hud,teleport,persist,talk,close,finish})
+ function interact(a){
+   if(explore(a))return
+   if(a.kind==='wreck'){
+     const bit=1<<a.number,[name,,,entry]=wrecks[a.number]
+     const take=()=>{
+       s.pages=(s.pages||0)|bit;s.track=6;save.meals+=2
+       skills.award('foraging',65);finish('Logbook recovered · 2 meals')
+     }
+     return talk('The Missing Fleet · Ship’s log',name,[entry],s.pages&bit?[['Close',close]]:[['Take the logbook',take],['Leave',close]])
+   }
+   if(a.kind==='guide'){
+     if(s.pages===15&&!s.moth){
+       return talk('The Missing Fleet · Ivo','All accounted for',[
+         'I kept a place on the ferry for every missing soul. They walked back years ago, didn’t they? And here I am, still setting out their cups.',
+         'Something moves between the pages. A pair of golden wings unfolds. The sun moth will follow you and restore an extra 3 mana each second.'
+       ],[['Welcome the sun moth',()=>{s.moth=true;s.track=null;finish('Sun moth befriended · +3 mana per second')}],['Later',close]])
+     }
+     talk('Lantern Mire · Ferryman','The borrowed sun',[
+      'The old king borrowed daylight from four villages and hammered it into a crown. He promised us a sun that would never set. He kept the sun.',
+      save.dragon?.bond>=100?'I know those wings. I saw their shadow on the water the night the king stole the sun. Now you two can chase him all the way to the throne.':'See that little ash drake? I hid the last warm egg under my coat the night the king took our sun. Cinder heard your footsteps and started tapping back.',
+      'Take back the crown. Or head west now and ask the bellfounder what it cost him. Your journal keeps both roads open.'
+     ],[['Open journal',()=>journal()],...s.moth?[]:[['Ask about the fleet',()=>journal(6)]],['Return here on death',()=>{bind(0);finish('Return point · Lantern Mire')}],['Leave',close]])
+   }else if(a.kind==='keeper')keeper(a.number)
+   else if(a.kind==='kiln'){
+     if(s.kiln)return hud.toast('The foundry bell is whole')
+     if(!(s.met&1))return hud.toast('Speak to Rook at the western passage first')
+     const mend=iron=>{if(iron)s.pin=false;else save.logs-=3;s.kiln=iron?'iron':'wood';save.ward++;skills.award('construction',80);finish('The bell tolls · +1 ward')}
+     talk('The Bellfounder','The silent wheel',['The ropes are still taut. A single metal pin could hold the hub. A carpenter could replace the whole wheel.'],[['Fit the iron pin',()=>mend(true),!s.pin],['Use 3 logs',()=>mend(false),save.logs<3],['Leave',close]])
+   }else if(a.kind==='chime'){
+     if(!(s.met&2))return hud.toast('Find Siv at the eastern passage')
+     if(s.chimes===3)return hud.toast('The choir sings again')
+     const ok=melody[s.chimes]===a.number
+     s.chimes=ok?s.chimes+1:0
+     if(s.chimes===3){save.meals+=3;skills.award('magic',60)}
+     finish(!ok?'The ice falls silent · Begin with Shell':s.chimes===3?'The choir answers · 3 meals':bells[a.number][0]+' · '+s.chimes+' of 3')
+   }else if(a.kind==='cradle'){
+     if(s.light)return hud.toast('The lantern has found its path')
+     if(!(s.met&4)||!s.oracle)return hud.toast('Meet Pip and hunt a Blight Oracle')
+     const spark=choice=>{s.light=choice;if(choice==='home')save.meals+=6;else save.ward+=3;skills.award('foraging',90);finish(choice==='home'?'A boy follows the glow · 6 meals':'The canopy wakes · 3 wards')}
+     talk('The Last Lantern','One spark remains',['A small hand presses against the glass. Beyond it, hundreds of seedlings curl in the dark. There is enough light for one path.'],[['Guide Pip’s brother · 6 meals',()=>spark('home')],['Wake the glade · 3 wards',()=>spark('glade')]])
+   }else if(a.kind==='altar'){
+     if(s.ending)return journal(4)
+     if(!(s.met&8)||!save.crowned||save.bosses!==15||(s.complete&7)!==7)return talk('The Hollow Sun','A circle of empty seats',['Bring the crown, the four fallen powers and the three village blessings. Sir Fen waits at the northern passage.'],[['Review journal',()=>journal(4)],['Leave',close]])
+     const end=choice=>{
+      s.ending=choice;s.complete|=8;s.track=5
+      scene.userData.dawn=choice==='share'
+      save.ward+=4;finish(choice==='share'?'Each village lights its own morning · +20% gathering yields':'The sun burns inside the crown · +15% spell damage')
+      hud.reveal(choice==='share'?'Keeper of the Dawn':'Sovereign of the Sun')
+     }
+     talk('The Hollow Sun · Final choice','What makes a king?',[
+      'Mordane’s shadow is gone. Four notes hang in the air. If you loose them, the villages will decide when to ring their bells. Bind them to the crown and no night will ever take the clubhouse again.',
+      'This choice lasts for the rest of this save. Free play continues either way.'
+     ],[['Share the dawn · +20% gathering',()=>end('share')],['Bind the sun · +15% magic',()=>end('bind')],['Decide later',close]])
+   }
+ }
+ scene.userData.dawn=s.ending==='share'
+ function kill(e){
+   if(e.dungeon){
+     const state=save.depths[e.vault]
+     state.fallen=(state.fallen||0)|(1<<e.guard)
+     e.dead=Infinity
+     persist();return
+   }
+   if(e.id==='ashknight'&&!s.kiln){s.pin=true;hud.toast('Recovered the foundry pin')}
+   if(e.id==='thorncaller'&&!s.light){s.oracle=true;hud.toast('Found a lantern spark')}
+   if(e.boss)s.track=e.boss
+   persist()
+ }
+ return {get open(){return box.open},close,interact,kill,toggle(){if(box.open)close();else journal()},update(){
+    for(const a of storySites){
+     if(a.kind==='keeper')a.label='Speak with '+territories[a.number].npc
+     if(a.kind==='altar')a.label=s.ending?'Remember the dawn':'Approach the sun altar'
+    }
+ }}
+}

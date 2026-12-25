@@ -1,0 +1,277 @@
+// Every damaging shape is sampled in the same local coordinate frame used
+// to paint the warning on the terrain. No hidden extension beyond the rim.
+import * as T from 'three'
+import {height} from './world.js'
+import {glow} from './scene.js'
+
+const {min,max,hypot,cos,sin,atan2,PI}=Math
+const v=(...xyz)=>new T.Vector3(...xyz)
+const level=(x,z)=>max(.06,height(x,z))+.10
+const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
+const hues=[0xff562b,0xff5416,0x52dcff,0xca58ff,0xff358c]
+const castType={ashknight:1,hellhound:1,iceshard:2,frostclaw:2,bogfiend:3,thorncaller:3,dreadling:4,shadeguard:4}
+const casters=new Set(['iceshard','thorncaller','dreadling','witch'])
+export const ranged=e=>casters.has(e.id)||!!e.boss||!!e.seal
+export const phaseOf=e=>e.boss?(e.hp<=e.max*.32?3:e.hp<=e.max*.66?2:1):e.seal&&e.hp<e.max*.5?2:1
+
+// A spell can cover several non-overlapping islands or intersecting lanes.
+// Resolve the union once so crossing two boundaries cannot double hit.
+function plan(e,p){
+  const tier=e.phase,seq=e.turn||0
+  const d=distance(e.pos,p),yaw=atan2(p.x-e.pos.x,p.z-e.pos.z)
+  const zones=[]
+  const disc=(at,r,hole=0)=>zones.push({x:at.x,z:at.z,w:r,h:r,angle:0,hole:hole/r,box:false})
+  const lane=(angle=yaw,w=1.8,range=d+3,origin=e.pos)=>{
+    zones.push({x:origin.x+sin(angle)*range*.5,z:origin.z+cos(angle)*range*.5,w,h:range*.5,angle,hole:0,box:true})
+  }
+  const petals=(at,n,r,spread)=>{
+    for(let i=0;i<n;i++){
+      const a=yaw+i*2*PI/n
+      disc({x:at.x+spread*sin(a),z:at.z+spread*cos(a)},r)
+    }
+  }
+  let name='Rend',duration=.76,special=false,rush=false,element=e.boss||castType[e.id]||0
+  const reach=e.h*.57+1.5
+  const swipe=()=>disc(e.pos,reach+.65)
+  const charge=()=>{
+    lane(yaw,1.85)
+    rush=true;duration=1;special=true
+  }
+  const fan=(n,width)=>{
+    for(let i=-n;i<=n;i++)lane(yaw+i*.36,width,max(d+5,15))
+  }
+  const step=seq%3
+  if(e.boss){
+    special=true
+    if(e.boss===1){
+      if(step===0){
+        name='Cinder rain';duration=1.47;disc(p,3.5)
+        if(tier>=2)petals(p,tier===3?5:3,2,6)
+      }else if(step===1){
+        name='Furnace rush';charge()
+        if(tier===3)disc(e.pos,5)
+      }else{
+        name='Pyre eruption';duration=1.38
+        disc(e.pos,max(7,d+1.25),d>6?4.1:0)
+      }
+    }else if(e.boss===2){
+      if(step===0){
+        name='Splinter gale';duration=1.32;fan(tier===3?2:1,1.3)
+      }else if(step===1){
+        name='Winter’s eye';duration=1.58
+        disc(e.pos,max(12,d+1.65),3.5)
+        if(tier>=2)disc(e.pos,1)
+      }else{
+        name='Icefall';duration=1.18;disc(p,2.9)
+        if(tier>=2)petals(p,4,1.45,5.5)
+      }
+    }else if(e.boss===3){
+      if(step===0){
+        name='Venom bloom';duration=1.5;disc(p,2.7)
+        petals(p,3+tier,1.95,5.6)
+      }else if(step===1){
+        name='Thorn lash';duration=1.15;lane(yaw,2.25)
+        if(tier===3)lane(yaw+PI/2,1.3,16,{x:p.x-8*cos(yaw),z:p.z+8*sin(yaw)})
+      }else{
+        name='Sapping roots';duration=1.28;disc(p,3.45)
+        if(tier>=2)disc(e.pos,4.8)
+      }
+    }else{
+      if(step===0){
+        name='Eclipse rift';duration=1.36
+        for(let i=0;i<(tier===3?3:2);i++){
+          const a=yaw+PI*i/(tier===3?3:2)
+          lane(a,1.45,24,{x:p.x-12*sin(a),z:p.z-12*cos(a)})
+        }
+      }else if(step===1){
+        name='Black sun';duration=1.65
+        disc(e.pos,max(15,d+1.4),4.5)
+        if(tier>=2)disc(e.pos,1.9)
+      }else{
+        name='Event horizon';duration=1.4;disc(p,3.4)
+        if(tier>=2)petals(p,5,2,6.8)
+        if(tier===3)disc(e.pos,4.1)
+      }
+    }
+  }else if(e.seal===1){
+    if(step===1&&d<reach){name='Root quake';swipe()}
+    else{special=true;name='Briar fault';duration=1.25;fan(tier-1,2)}
+  }else if(e.seal===2){
+    special=true;name='Silt hex';duration=1.14;disc(p,3.45)
+    if(tier===2)petals(p,3,1.6,5.8)
+  }else if(e.seal===4){
+    if(step===1){name='Death roll';charge()}
+    else if(d<reach){name='Jawbreaker';swipe()}
+    else{special=true;name='Riptide';duration=1.18;disc(p,3.7);if(tier===2)lane(yaw,1.3)}
+  }else if(casters.has(e.id)){
+    special=true;duration=1.2
+    name={iceshard:'Frostbite',thorncaller:'Barbed root',dreadling:'Nightfall'}[e.id]||'Ashen curse'
+    if(seq%2===0)disc(p,2.8)
+    else lane(yaw,1.65)
+  }else if(['hellhound','frostclaw','shadeguard','ashknight'].includes(e.id)&&step===0&&d>reach){
+    name='Wild charge';charge()
+  }else swipe()
+  e.turn=seq+1
+  return {name,zones,duration:duration*(1-(tier-1)*.068),element,special,rush,yaw,d}
+}
+
+function contains(z,p){
+  const a=p.x-z.x,b=p.z-z.z
+  const x=(a*cos(z.angle)-b*sin(z.angle))/z.w
+  const y=(a*sin(z.angle)+b*cos(z.angle))/z.h
+  if(z.box)return Math.abs(x)<=1&&Math.abs(y)<=1
+  const r=x*x+y*y
+  return r<=1&&r>=z.hole*z.hole
+}
+
+const warningVertex=`
+ varying vec2 q;
+ void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+`
+const warningFragment=`
+ varying vec2 q;
+ uniform vec3 tint;
+ uniform float hole,progress,rect;
+ void main(){
+   float edge=mix(length(q),max(abs(q.x),abs(q.y)),rect);
+   if(edge>1.||edge<hole)discard;
+   float border=1.-smoothstep(.014,.035,1.-edge);
+   if(hole>0.)border+=1.-smoothstep(.014,.035,edge-hole);
+   float swept=mix((edge-hole)/(1.-hole),1.-.5*(q.y+1.),rect);
+   float front=1.-smoothstep(.007,.028,abs(progress-swept));
+   float theta=mix(atan(q.y,q.x)*24.,q.y*34.,rect);
+   float etching=step(.53,cos(theta))*(1.-smoothstep(.009,.025,abs(.90-edge)));
+   float signal=progress>.77?.5+.5*cos(progress*68.):0.;
+   float light=border+.75*front+.6*etching;
+   float frost=step(.82,tint.b)*step(.50,tint.g);
+   vec3 ink=mix(tint*1.25,vec3(.009,.082,.76),frost);
+   gl_FragColor=vec4(ink+vec3(.78*light+.2*signal),.16+.19*frost+.21*step(swept,progress)+.19*signal+light);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+ }
+`
+function warning(zone,color){
+  const {x,z,w,h,angle,hole,box}=zone
+  const geometry=new T.PlaneGeometry(2,2,min(74,Math.ceil(w*3)),min(74,Math.ceil(h*3)))
+  const pos=geometry.attributes.position
+  for(let i=0;i<pos.count;i++){
+    const u=pos.getX(i)*w,b=-pos.getY(i)*h
+    const px=x+u*cos(angle)+b*sin(angle),pz=z-u*sin(angle)+b*cos(angle)
+    pos.setXYZ(i,px,level(px,pz),pz)
+  }
+  return new T.Mesh(geometry,new T.ShaderMaterial({
+    uniforms:{tint:{value:new T.Color(color)},progress:{value:0},hole:{value:hole},rect:{value:Number(box)}},
+    vertexShader:warningVertex,fragmentShader:warningFragment,side:T.DoubleSide,transparent:true,depthWrite:false
+  }))
+}
+
+export function createCombat(scene,fx){
+  const transient=[]
+  const shard=new T.OctahedronGeometry(1)
+  const release=o=>{scene.remove(o);o.material.dispose();if(o.geometry!==shard&&!o.isSprite)o.geometry.dispose()}
+  function effect(o,duration,update){
+    scene.add(o)
+    transient.push({o,duration,update,age:0})
+    update(0)
+  }
+  function lightning(from,to,color=0xb9faff){
+    const path=[from],n=max(5,Math.ceil(from.distanceTo(to)*1.6))
+    for(let j=1;j<n;j++){
+      const p=from.clone().lerp(to,j/n)
+      const r=.68*sin(j/n*PI)
+      p.x+=r*(Math.random()-.5);p.y+=r*(Math.random()-.5);p.z+=r*(Math.random()-.5)
+      path.push(p)
+    }
+    path.push(to)
+    const curve=new T.CatmullRomCurve3(path,false,'chordal',.15)
+    for(const radius of [.04,.14]){
+      const o=new T.Mesh(new T.TubeGeometry(curve,n*2,radius,4,false),new T.MeshBasicMaterial({
+        color:radius<.1?0xffffff:color,transparent:true,depthWrite:false,blending:T.AdditiveBlending
+      }))
+      effect(o,.34,u=>o.material.opacity=(radius<.1?1:.4)*(1-u)*(1+.5*sin(u*31)))
+    }
+  }
+  function shards(at,color,r=2.25,count=13){
+    for(let j=0;j<count;j++){
+      const a=j*2*PI/count,radius=r*(.5+.5*Math.random())
+      const x=at.x+radius*sin(a),z=at.z+radius*cos(a)
+      const s=new T.Mesh(shard,new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.47,metalness:.4,roughness:.15}))
+      s.position.set(x,level(x,z)-.04,z)
+      s.rotation.set(.3*cos(a),a,.25)
+      const h=1.1+Math.random()*1.45
+      effect(s,.75+Math.random()*.44,u=>{
+        s.scale.set(.23,h,.23).multiplyScalar(min(1,u*5,(1-u)*2.7))
+      })
+    }
+  }
+  function begin(e,p){
+    const a=e.attack=plan(e,p)
+    e.duration=e.wind=a.duration;e.special=a.special;e.telegraph=a.name
+    e.o.rotation.y=a.yaw
+    const color=hues[a.element]
+    a.meshes=a.zones.map(z=>{
+      const o=warning(z,color)
+      scene.add(o);return o
+    })
+    const point=e.pos.clone();point.y+=e.h*.62
+    fx.seal(point,color,min(e.h*1.35,6),v(sin(a.yaw),0,cos(a.yaw)))
+    if(a.element===1&&!a.zones[0].box&&!a.zones[0].hole){
+      a.ember=glow(color,4)
+      const {x,z}=a.zones[0]
+      a.ember.position.set(x,level(x,z)+11,z)
+      scene.add(a.ember)
+    }
+  }
+  function cancel(e){
+    if(e.attack){
+      e.attack.meshes.forEach(release)
+      if(e.attack.ember)release(e.attack.ember)
+      e.attack=null
+    }
+    e.wind=0;e.telegraph=''
+  }
+  const threatened=(e,p)=>e.attack?.zones.some(z=>contains(z,p))??false
+  function advance(e,dt){
+    const a=e.attack
+    e.wind=max(0,e.wind-dt)
+    const u=1-e.wind/e.duration
+    for(const mesh of a.meshes)mesh.material.uniforms.progress.value=u
+    if(a.ember){
+      const {x,z}=a.zones[0]
+      a.ember.position.y=level(x,z)+11*(1-u*u*u)
+    }
+    if(e.wind>0)return false
+    const color=hues[a.element]
+    for(const z of a.zones){
+      const pos=v(z.x,level(z.x,z.z),z.z)
+      if(z.box){
+        const span=v(sin(z.angle)*z.h,0,cos(z.angle)*z.h)
+        lightning(pos.clone().sub(span).add(v(0,1,0)),pos.clone().add(span).add(v(0,1,0)),color)
+      }else if(z.hole){
+        fx.seal(pos,color,z.w*2)
+      }else if(a.element===4)lightning(pos.clone().add(v(0,13,0)),pos,color)
+      if(a.element===2||a.element===3)shards(pos,color,min(z.w,3),7)
+      fx.emit(pos,color,min(z.w,6),a.zones.length>2?7:18)
+    }
+    return true
+  }
+  const marker=new T.Mesh(new T.RingGeometry(.77,1,4),new T.MeshBasicMaterial({
+    color:0xffedb4,transparent:true,depthTest:false,depthWrite:false,toneMapped:false
+  }))
+  marker.renderOrder=40;scene.add(marker)
+  function tick(dt,t,locked,camera){
+    marker.visible=!!locked&&!locked.dead
+    if(marker.visible){
+      marker.position.copy(locked.pos);marker.position.y+=locked.h*.58
+      marker.quaternion.copy(camera.quaternion)
+      marker.scale.setScalar(marker.position.distanceTo(camera.position)*(.013+.001*sin(6*t)))
+    }
+    for(let i=transient.length-1;i>=0;i--){
+      const a=transient[i]
+      a.age+=dt
+      if(a.age>=a.duration){release(a.o);transient.splice(i,1)}
+      else a.update(a.age/a.duration)
+    }
+  }
+  return {begin,cancel,advance,threatened,tick,lightning,shards}
+}

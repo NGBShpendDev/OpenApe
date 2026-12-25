@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mudtopia • The Mudwater Crown</title>
+<link rel="icon" href="data:,">
+<link rel="preload" as="image" href="./art/lantern-mire.jpg">
+<link rel="stylesheet" href="./game.css"><link rel="stylesheet" href="./skills.css"><link rel="stylesheet" href="./story.css"><link rel="stylesheet" href="./interface.css">
+<link rel="stylesheet" href="./armory.css"><link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./regalia.css"><link rel="stylesheet" href="./dragon.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
+</head><body>
+<canvas id="view"></canvas>
+<div id="overlay" hidden>
+ <button id="radar" data-key="KeyM" title="Open atlas · M" aria-label="Open atlas">
+  <canvas id="minimap" width="320" height="320"></canvas><span id="north">N</span>
+  <span id="portrait"><img alt="" src="art/ape.webp"><span id="level">1</span></span>
+  <span id="region">Lantern Mire</span>
+ </button>
+ <div id="compass"><canvas id="dial" width="900" height="104"></canvas><small id="distance"></small></div>
+ <button id="quest" data-key="KeyJ" title="Open quest journal · J"><span class="eyebrow">Crown quest</span><strong></strong><span id="objective"></span></button>
+ <div id="target" hidden><span></span><div><i></i></div><small></small></div>
+ <nav id="actions" aria-label="Game menus"></nav>
+ <button id="provisions" data-key="KeyI" title="Travel pack · I"></button>
+ <div id="battleDock">
+  <div class="orb"><div><i id="health"></i><output aria-label="Health"></output></div></div>
+  <div id="abilities"><div class="endurance"><i id="stamina"></i><output aria-label="Stamina"></output></div><div id="bar"></div></div>
+  <div class="orb"><div><i id="mana"></i><output aria-label="Mana"></output></div></div>
+ </div>
+ <div id="prompt" hidden></div><div id="toast" role="status"></div><div id="reveal"></div>
+ <div id="hit"></div>
+</div>
+<dialog id="panel" aria-labelledby="panelTitle"><div id="sheet"></div><button id="close" aria-label="Close">×</button></dialog>
+<main id="titleScreen">
+ <div class="landscape"></div><div id="motes" aria-hidden="true"></div>
+ <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+  <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#fffadc"/><stop offset="1" stop-color="#d99e46"/></linearGradient>
+  <path id="crown" fill="url(#metal)" stroke="none" fill-rule="evenodd" d="M150 11l12 25 17-13-9 28q-20-6-40 0l-9-28 17 13zm0 11-6 13 6 7 6-7zm-19 32q19-6 38 0v3q-19-5-38 0zM150 0l3 5-3 5-3-5zm-31 16 3 4-3 3-3-4zm62 0 3 3-3 4-3-3z"/>
+ </defs></svg>
+ <div class="titleContent">
+  <svg class="crest" viewBox="0 0 300 68" aria-hidden="true" fill="none" stroke="currentColor">
+   <defs>
+    <g id="wing"><path d="M5 41H102L112 35H123M49 46H105L113 41H124M90 52H106L114 47H126"/><path d="M65 41l8 -4 8 4-8 4Z M111 30l4-5 4 5-4 5Z" fill="currentColor"/></g>
+   </defs>
+   <use href="#wing"/><use href="#wing" transform="translate(300 0) scale(-1 1)"/>
+   <use href="#crown"/>
+   <path d="M150 29l3 6-3 4-3-4Z" fill="#77eddb" stroke="none"/>
+  </svg>
+  <h1>Mudtopia</h1>
+  <div class="subtitle">The Mudwater Crown</div>
+  <nav id="homeMenu" aria-label="Main menu">
+   <button class="primary" id="play"><span>Begin Journey</span></button>
+   <button id="slots"><span>Save Slots</span></button>
+   <button id="guide"><span>Field Guide</span></button>
+   <button id="settings"><span>Settings</span></button>
+  </nav>
+ </div>
+ <section id="loading" aria-label="Loading Mudtopia" hidden>
+  <div id="vistas" aria-hidden="true"></div>
+  <header>
+   <div class="loadBrand"><svg viewBox="115 0 70 65" aria-hidden="true"><use href="#crown"/></svg>Mudtopia</div>
+   <nav id="regionNav" aria-label="Browse regions">
+    <button id="previousRegion" aria-label="Previous region" title="Previous region (←)">‹</button>
+    <div id="regionDots" aria-hidden="true"></div>
+    <button id="nextRegion" aria-label="Next region" title="Next region (→)">›</button>
+   </nav>
+  </header>
+  <div class="loadCaption">
+   <div class="eyebrow" id="bearing"></div>
+   <h2 id="vistaTitle"></h2>
+   <p id="tip"></p>
+   <button id="retry" hidden>Return to title</button>
+  </div>
+  <div class="loadBottom">
+   <div class="loadStatus">
+    <span id="status" role="status">Preparing the world…</span>
+    <span id="arrival"></span>
+    <button id="enterWorld" hidden>Enter world <kbd>Enter</kbd></button>
+   </div>
+   <progress max="100" value="0" aria-label="Loading"></progress>
+  </div>
+ </section>
+ <footer><div class="hints"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select</div>
+ <div class="utilities"><button id="audio"></button><button id="fullscreen" aria-label="Toggle fullscreen" title="Toggle fullscreen"></button></div></footer>
+</main>
+<dialog id="system" aria-labelledby="systemTitle"></dialog>
+<script type="module" src="menu.js"></script></body></html>

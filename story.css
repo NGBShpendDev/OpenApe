@@ -1,0 +1,63 @@
+#saga{
+ margin:auto;padding:34px 40px;width:min(920px,94vw);max-height:91vh;overflow:auto;
+ border:1px solid #b49767;background:radial-gradient(ellipse at 20% -20%,#29423c,#0c1c1ce8 72%),#081111;
+ color:var(--cream);line-height:1.6;box-shadow:0 0 0 4px #071211cc,0 0 0 5px #b9976777,0 28px 90px #0009;
+ scrollbar-width:thin;scrollbar-color:#a99769 #182221
+}
+#saga::backdrop{background:#020c10a1;backdrop-filter:blur(6px)}
+#saga:has(article){width:min(600px,94vw);padding:42px 47px}
+#saga-close{position:absolute;right:20px;top:14px;color:var(--gold);font-size:26px;border:0;background:none}
+#saga h2,#saga h3{font:600 29px/1.25 Cinzel;margin:6px 0 16px}
+#saga h3{font-size:23px;color:#fff4df}
+#saga article p:first-of-type{font:21px/1.52 Georgia,serif;color:#f6e8cf}
+#saga p{color:#cbd8d0;margin:10px 0 18px}
+#saga .chapters{display:grid;grid-template-columns:31% 1fr;border-block:1px solid #c0a67550;min-height:312px}
+#saga .chapters nav{display:grid;grid-template-rows:repeat(8,1fr);border-right:1px solid #c0a67550;margin-right:15px}
+#saga .chapters nav button{background:none;border:none;text-align:left;display:flex;align-items:center;gap:10px;color:#c5d6cf;padding:11px 9px;font:600 14px/1.35 Cinzel}
+#saga .chapters nav button[aria-pressed=true],#saga .chapters nav button:hover{background:linear-gradient(90deg,#aa9e672b,transparent);color:var(--gold)}
+#saga nav b{color:var(--gold);min-width:14px;text-align:center}
+#saga section{padding:22px 10px 22px 14px}
+#saga strong{color:var(--accent);font-size:14px}
+#saga .reward{color:#ccb78d;font-size:12px;margin:4px 0 14px}
+#saga section small{color:var(--accent);text-transform:uppercase;letter-spacing:.15em;font-size:10px}
+#saga footer{display:flex;gap:9px;flex-wrap:wrap}
+.saga-choice{background:#ecd5a20a;border:1px solid #ceb37d8c;color:var(--gold);padding:10px 15px;font:600 13px Inter}
+.saga-choice:hover:not(:disabled),.saga-choice:focus-visible{background:#b49056;color:#071615}
+.saga-choice:disabled{opacity:.48;cursor:default}
+#saga .passage{margin-top:22px}
+#saga .passage p{margin:5px 0 13px;font-size:13px}
+#saga .passage button{font-size:12px}
+#target small{display:block;letter-spacing:.06em;font:600 13px/1.9 Inter;color:#ffdfc7;position:relative}
+#target small:not(:empty){background:linear-gradient(90deg,transparent,#3e1814bd 20%,#3e1814bd 80%,transparent)}
+#target small:after{content:"";position:absolute;height:2px;background:#ff9358;width:var(--wind,0%);bottom:0;left:0}
+#target small:empty:after{display:none}
+#bar button:nth-child(4):before{filter:hue-rotate(8deg) brightness(1.22)}
+#bar button:nth-child(5):before{filter:hue-rotate(180deg) brightness(1.4)}
+#bar button.charged{border-color:#acfffe;box-shadow:0 0 15px #39f5ff,inset 0 0 15px #49f1ff}
+#bar em{position:absolute;left:0;right:0;top:-15px;font-size:9px;letter-spacing:2px;color:#cdfefa;font-style:normal;text-shadow:0 0 5px #26dbdc}
+#bar button{width:clamp(45px,4.25vw,62px)}
+#bar{gap:clamp(8px,.9vw,15px)}
+#actions{gap:14px}
+#sheet .cartography{font-size:12px;margin:0;text-align:center}
+#sheet .cartography b{font-weight:500;color:var(--gold)}
+#quest{max-width:33vw}
+#objective{line-height:1.45}
+@media(max-height:740px){#saga{padding:22px 30px}#saga section{padding:14px}#saga .chapters{min-height:270px}#saga .passage{margin-top:13px}}
+@media(max-width:820px){#actions{gap:10px}#actions button{font-size:11px}#saga .chapters{grid-template-columns:1fr}#saga nav{grid-template-columns:1fr 1fr;grid-template-rows:auto;border-right:none}#saga nav button{font-size:11px}#saga{padding:24px}#quest{max-width:43vw}#toast{font-size:12px;white-space:normal;width:80%}#reveal{font-size:21px}}
+#sheet .cartography span{color:#ebc174}
+#sheet .cartography i{font-style:normal;color:#fff}
+#sheet .cartography button:disabled{opacity:.46}
+#sheet .cartography button{padding:5px 10px}
+/* Keep the upper centre clear for large silhouettes. Attack and reaction
+   timers have their own lines, so the health bar stays still as they appear. */
+#target.boss{top:auto;bottom:15%;width:min(40vw,550px);font-size:clamp(14px,1.15vw,19px)}
+#target.boss small,#target.boss strong{position:absolute;left:50%;transform:translateX(-50%);width:max-content;min-width:70%;max-width:100%;margin:0}
+#target.boss small{top:100%}
+#target.boss strong{top:calc(100% + 28px)}
+#target.boss small:empty+strong{top:100%}
+#target.boss:not([hidden]) ~ #toast{top:16%;bottom:auto}
+#target.boss:not([hidden]) ~ #prompt{bottom:26%}
+@media(max-width:1050px){#target.boss{bottom:21%;width:54%}#target.boss:not([hidden]) ~ #prompt{bottom:31%}}
+#saga .reward button{padding:7px 9px;margin:3px 4px 4px 0;border-color:#ab915977}
+#saga .reward button:disabled{opacity:.84;color:#82dabe}
+@media(max-width:820px){#saga .chapters nav{grid-template-columns:1fr 1fr;grid-template-rows:auto;border-right:none}#saga .chapters nav button{font-size:11px}}

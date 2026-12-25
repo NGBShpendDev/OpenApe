@@ -1,0 +1,184 @@
+# Mudtopia · The Mudwater Crown
+
+A single-player, desktop Three.js action RPG. The five regions cover a continuous island 760 m across. The original abbey and home plot are in the central mire. Progress is stored in this browser at this origin. The game works offline once served locally.
+
+![Vulkran in the Ashen Caldera](previews/borrowed-sun-west.jpg)
+
+## Start
+
+From this folder, run `node serve.js` and open [Mudtopia](http://127.0.0.1:4173/). All runtime dependencies are included. Use [lighter graphics](http://127.0.0.1:4173/?low=1) to reduce shadows, draw density, antialiasing and water reflection cost. Both links use the same save.
+
+### Title screen and menus
+
+![Main menu over an in-game capture of Lantern Mire](previews/mudtopia-title.jpg)
+
+Choose **Begin Journey** or **Continue** with the mouse or arrow keys and Enter. **Save Slots** lets you choose one of three independent journeys. Your original save is in slot 01. Starting in an empty slot preserves your other journeys. Use the same browser, hostname and port to see your saves.
+
+Open **Settings** before playing or from the pause menu. Audio, camera speed, reduced motion and the compact HUD apply immediately. Performance graphics take effect the next time the world loads. The title uses a [HUD-free screenshot](art/lantern-mire.jpg) taken in the game with a low, offset camera. The color grade, shading and fireflies are separate CSS effects.
+
+The [loading screen](previews/mudtopia-loading.jpg) cycles through five in-game views every six seconds. Each region has two gameplay tips. The opening view changes between launches. The game starts automatically when ready. To browse at your own pace, use **← / →** while loading, then **Enter** to play. **Reduce motion** switches off panning and fades.
+
+On the [game HUD](previews/mudtopia-hud.jpg), the minimap points north. Red dots show nearby enemies, the gold diamond tracks your quest and a turquoise diamond marks your waypoint. Click the map to set a pin in the atlas. Underground, the minimap follows the rooms of the current vault. Click the supply strip to open the [travel pack](previews/mudtopia-pack.jpg).
+
+Click the tracked quest to open the [journal](previews/mudtopia-journal.jpg). The navigation bar switches between the journal, map, skills, pack and field guide while the world stays paused. Hover over a spell to see current damage, cost and cooldown. Use **Esc** to close a menu, cancel work, release a target or pause when free. The **Menu** button always opens pause. **Return to title** saves progress and ends the current session after confirmation.
+
+The [Blender script](blender/mire_hud.py) bakes the orb bezels, menu ornaments and supply portraits into transparent PNGs in `art/hud/`. Run `blender --background --factory-startup --python blender/mire_hud.py` to rebuild them. The game draws the meters and map live.
+
+## The Mudwater Armory
+
+![The first five weapons and three outfits](previews/mudwater-armory.jpg)
+
+Open **I → Armory** and select a piece to inspect it. Drag to rotate and scroll to zoom. **Equip weapon** and **Equip outfit** save independently in the active slot. All designs are available immediately and leave combat stats and abilities unchanged. Choose **Mirekeeper** and **Wayfarer** to restore the original look. The crown still replaces the hat when earned.
+
+The [standalone viewer](http://127.0.0.1:4173/previews/armory.html) lets you mix pieces without touching a save. The [catalog](art/armory/catalog.js) defines names, colors and casting heights. [Forge](art/armory/forge.js) builds the weapon meshes, [trimmings](art/armory/trimmings.js) adds the plumes and cuffs, and [loom](art/armory/loom.js) contains the source for the 2048 × 2048 maps. The viewer shares the in-game rig and models.
+
+The [Blender scale study](blender/armory/Armory.blend) contains all five weapons and static snapshots of the idle, casting and running poses. Inspect the [lineup](previews/armory-blender.png), [grip](previews/armory-grip.png), [clasps](previews/armory-clasps.png) and [gameplay view](previews/armory-game.jpg). The [editable clasps](blender/armory/WingClasps.blend) use beveled plates and vertex weights for three outfit colors. Their paired [GLB](art/armory/clasps.glb) attaches to the upper spine. Run `sh blender/armory/build.sh` to regenerate both Blender files, the GLB and grip checks. Preserve any manual changes before rebuilding. The script prints the temporary directory containing the new renders.
+
+## Ape movement
+
+Try the [parkour sequence](previews/ape-parkour.webp). From the original Lantern Mire start, hold **Shift + S** with the starting camera, or face south and hold **Shift + W**. Follow the glowing marks over the sill, along the wall and onto the high platform. Keep moving to pull up automatically. Release direction as the ape catches to hang. **Space** kicks off a wall or climbs from a hang. **C** or moving away drops from a ledge. The in-game guide has a Parkour tab.
+
+On foot, sprint into a low obstacle with a clear landing, sprint parallel to a tall wall, or jump toward a reachable edge. The course, marked boulders in the collision data and broken abbey walls use the same controller in `parkour.js`. The latter two use approximate profiles. `parkour-pose.js` handles hand placement and transitions. Run `node --test test/parkour.test.js test/motion.test.js` for movement and contact checks.
+
+To inspect poses, run `node blender/parkour-sample.mjs` and then run Blender in background mode with `--factory-startup --python blender/parkour-audit.py`. The audit uses a disposable import and saves contact renders under `/tmp`. The separate `blender/parkour.py` rebuilds only the three training stones in `art/ruins/Parkour.glb`.
+
+Watch the [slow-motion loop](previews/ape-motion.webp) or open the [interactive movement study](http://127.0.0.1:4173/previews/motion.html) with the server running. Select a move, drag to orbit, scroll to zoom, and use **+1 frame** to step by 1/60 s. The preview uses the live hero rig on a flat stage with simulated inputs and leaves game saves untouched.
+
+The existing 89-joint skeleton drives the body, grip and foot placement. Tune the procedural motion in `hero-motion.js` and the costume and props in `hero.js`. Run `node --test test/motion.test.js` with Node 22.15+ or 24 to check the poses against the GLB.
+
+## Below Mudtopia
+
+Follow the west road to Cinderbridge and speak to Tarn with **E**. Choose **Ask about the old ruins** and **Mark this trail**. Open **J** and select **Below Mudtopia** to review your discoveries. You can also find the entrances by exploring. Each village offers a separate supply errand worth three wards and 100 trade XP.
+
+| Village | Supplies | Hidden dungeon | Permanent reward |
+| --- | --- | --- | --- |
+| [Cinderbridge](previews/settlements/village0.jpg) | 3 logs | [The Brass Ossuary](previews/settlements/vault0.jpg) | +8% spell power |
+| [Snowbell](previews/settlements/village1.jpg) | 2 fish | [The Drowned Choir](previews/settlements/vault1.jpg) | +10% maximum health |
+| [Glowcap Hollow](previews/settlements/village2.jpg) | 3 herbs | [The Root Archive](previews/settlements/vault2.jpg) | +25% herb yields |
+| [Vesper Watch](previews/settlements/village3.jpg) | 2 meals | [Gloam Observatory](previews/settlements/vault3.jpg) | +12% mount speed |
+
+The table links to Chrome gameplay captures. More views include [Tarn at the forge](previews/settlements/smith.jpg), [Miri at the nursery](previews/settlements/gardener.jpg), [the underground map](previews/settlements/underground.jpg) and [Eira's chamber](previews/settlements/warden1.jpg).
+
+Underground, use **M** to find the two shrine wings. Defeat each sentinel and press **E** at its shrine. When both are lit, follow the central hall through the raised gate, defeat the warden and claim the relic. Shrine progress and collected relics persist across visits.
+
+## The Borrowed Sun
+
+[Watch the arena preview](previews/borrowed-sun.mp4) · 18 seconds of silent in-engine footage with staged travel between encounters.
+
+Press **J** to choose a chapter. **M** opens the terrain atlas. Click to set a compass pin, then zoom to that pin or clear it to zoom to your position. Follow the four roads out of the mire. Speak to a keeper with **E** to open a bell passage. Travel from the journal while on foot outside combat. Travel also changes your return point.
+
+| Destination | Story | Guardian |
+| --- | --- | --- |
+| [Ashen Caldera](previews/borrowed-sun-west.jpg) · west | Help Rook rebuild the foundry wheel using timber or a recovered pin. | Vulkran |
+| [Frostveil](previews/borrowed-sun-east.jpg) · east | Listen to Siv’s account of the flooded village to solve the bell sequence. | Veyra |
+| [Lumenwild](previews/borrowed-sun-south.jpg) · south | Hunt an Oracle and decide where Pip’s lantern shines. | Orrus |
+| [Eclipse Reach](previews/borrowed-sun-north.jpg) · north | Seek Sir Fen and confront the first king. | Mordane |
+
+The first three keepers can be helped in any order, even before the coronation. Return after each victory and local task for a blessing. The three boss embers and the Mudwater Crown break Mordane’s shield. His defeat and all three blessings open the northern altar. Its final choice is permanent within the save. Both outcomes allow continued free play.
+
+**The Missing Fleet** is an optional expedition. Search four [outlying camps](previews/borrowed-sun-camp.jpg) for logbooks, then visit Ivo just southeast of the Lantern Mire return point. The sun moth restores three extra mana per second.
+
+## Cinder, the ash drake
+
+An ember escaped the king’s crown. Ivo kept its egg warm until you arrived. Let it hatch in the opening seconds or start moving to skip straight to the adventure. Existing slots get their own egg on the next visit. The hatch and bond are saved separately for each slot.
+
+Open **I** to check Cinder’s bond. Pet with **P** (+8), share one cooked meal with **N** (+22), defeat an enemy (+8), or explore on foot. Aim at a nearby enemy and use **L** for fire breath. Cinder needs five seconds between attacks. At 30 bond the fledgling also attacks foes you hit. At 100 bond, use **Y** outdoors to ride, **Space** to climb, **C** to descend and **Y** or **R** to dismount. Stay within two metres of the ground to use fire.
+
+[Inspect Cinder in 3D](previews/cinder.html) with the game server running. Drag to orbit and scroll to zoom. The [editable rig](blender/dragon/Cinder.blend) and [Blender builder](blender/dragon/cinder.py) include 35 bones, the rider and mouth sockets, a sculpted brow and textured scutes. Run `sh blender/dragon/build.sh --render` to regenerate the model and Cycles studies. The game animates the skeleton in `dragon.js`.
+
+## First steps
+
+1. Gather the blue mushrooms beside the path. Approach the antlered Mosshorn, press **E** to feed it two herbs, then **R** to ride.
+2. Cast **1** to mark an enemy. Follow within three seconds with **2** for a bonus fireburst. **3** drains health, **F** dodges, and **Q** eats a cooked meal.
+3. Hunt the Rootbound and Mother Silt in either order. The two seals remove Gravemaw’s protection. Defeat him at the abbey, then approach the throne and press **E** to claim the crown. Five repeatable royal hunts open after the coronation.
+4. Fish at the skiff east of camp. Feed two fish to the Tideback or cook them at the campfire. The Lantern Owl at Owlwatch eats three cooked meals. Use **I** to switch companions.
+5. Cut the cypresses near camp and follow the southern road to Cypress Rise. Build a shack, upgrade to a lodge and add a lookout. The three tiers cost 3, 5 and 8 logs before talent discounts. At the lookout, make wards from spare logs.
+
+| Action | Controls |
+| --- | --- |
+| Move, sprint, jump | WASD, Shift, Space |
+| Aim, orbit and zoom | Drag or arrow keys, scroll wheel |
+| Arc bolt, fireburst, siphon | Click or hold 1, 2, 3 |
+| Glacial Lock and Stormcall | 4, 5 |
+| Lock or release target | T or right-click |
+| Dodge, parry and eat | F, X, Q |
+| Quest journal and fast travel | J |
+| Interact or cancel work | E, Escape or move |
+| Rest at home | G |
+| Summon or dismount | R |
+| Pet Cinder or share a meal | P, N |
+| Dragon fire or ride Cinder | L, Y |
+| Ascend or descend on the owl or dragon | Space, C |
+| Atlas and waypoint | M, click the map |
+| Skills, pack and help | K, I, H |
+| Toggle sound | V |
+| Close menu, cancel, unlock or pause | Esc |
+
+## Fighting styles
+
+Press **B** to cycle styles or **Shift + B** to go back. Use **K → Fighting styles** to inspect and equip a style, check its combos and spend talent points. Click or hold **1** for the basic attack. Use **2–5** for techniques and **Z** at full charge. The meter fills on contact, including successful Warden counters. Each style retains its own meter and cooldowns when switching. Teleporting, respawning or loading a save clears temporary combat state.
+
+| Style | Try this sequence | Ultimate |
+| --- | --- | --- |
+| Staff | **2 → 1 → 1 → 3** closes the gap and doubles the sweep. A third light hit also triggers a spin. | Hundredfold |
+| Elements | **1 → 3 → 4** soaks, freezes and shatters. Use **1 → 2** against a crowd to spread lightning. | Worldsplitter |
+| Warden | Catch a blow with **2** or parry with **X**. Use **3** for triple damage or **4** for double healing within three seconds. | Cathedral |
+| Sky | **2 → 1 → 3 → 4** launches, extends airtime and spends air hits on a dive. | Heavenfall |
+| Arcane | **1 → 2 → 3 → 5** marks, detonates, siphons and releases empowered lightning. | Astral Crown |
+
+All five kits are immediately playable. Arcane uses your existing Magic XP and talents. The other four [skill trees](previews/fighting-styles-tree.jpg) each have six talents. Earn one point at 45, 110, 200, 320, 470 and 660 XP. Each connected technique grants 15 XP or 24 for a combo bonus or counter. Complete both branches to unlock the sixth talent.
+
+The [gameplay reel](previews/fighting-styles.mp4) shows trained characters with full meters against an isolated high-health guardian. The captions replace the HUD for this recording. To regenerate the spell meshes, run Blender in background mode from the project root with `--factory-startup --python blender/combat_forms.py`. The script exports `art/combat-forms.glb`. Run `node test/styles.mjs` with the same setup as the playthrough test for combat, menu and save checks.
+
+## Spell combat
+
+Open **K → Magic** to see current damage, costs and cooldowns. The [combat preview](previews/magic-combat.mp4) demonstrates the five moves with all six Magic talents, a hidden HUD and extra health on the practice target.
+
+- **1 → 2** marks and detonates for 50% extra Fireburst damage. Spark extends the mark from three to five seconds.
+- **4 → 2** breaks Glacial Lock for double Fireburst damage. A shatter takes priority over a mark and consumes both. Guardians and bosses slow instead of freezing.
+- **3** restores up to 24 health. Still Mind also restores 10 mana on hit, in addition to reducing spell costs.
+- **5** chains lightning through up to three enemies. Land three spells with keys 1–4 to empower it for up to five targets and 80% extra damage. Each hit refreshes the 3.3-second timer. Taking damage breaks the chain. Starfall adds a delayed strike where the first target stood.
+
+Witchfire cuts 1.5 seconds from Fireburst’s remaining cooldown on detonation or shatter. Spellstorm grants a second charge on the same reactions, so **4 → 2 → 5** can trigger Starfall. A single blast earns these bonuses once, regardless of how many enemies it hits. Quickdraw speeds up cooldown recovery and Magic XP gain.
+
+With the server and browser test dependencies below, run `node test/magic.mjs` to check the spellbook and cast sequence in an isolated profile.
+
+There are eight skills with six talents each. Each skill earns its own points. The first point costs 50 XP. Repeating hunts, riding, building wards and harvesting renewable resources provide paths to later levels. The number beside the portrait is the sum of all skill gains plus one.
+
+The first slot uses `openape.mudtopia.1`. Inventory, skills, talents, home, mount unlocks, selected mount, guardian seals, crown and hunts persist. Regional bosses, logbooks, quest choices, unlocked passages and your selected return point also persist. Reloading returns you there, or to Lantern Mire by default. Position, transient combat state and ordinary spawn timers reset. There is no account or cloud sync.
+
+## Art and performance
+
+See the [weapon finishes](previews/weapon-finishes.jpg), [small props](previews/prop-finishes.jpg) and [Cinderhook in play](previews/marsh-detail-game.jpg). The [Blender script](blender/marsh_detail.py) generates a 384 × 384 relief texture and the near-view marsh flower. Rebuild both from the project root with `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P blender/marsh_detail.py`.
+
+[Surface detail](art/world/detail.js) layers grain over the original materials and shares one refined geometry per prop mesh. Small props switch to that geometry within 8 m and switch back beyond 10 m. [Blade profiles](art/armory/fluting.js) keep sharp bevels across each section while smoothing the curves along the blade. Performance graphics skip the prop subdivisions, close flower and lily meshes, and 2048² weapon patina. Run `node --test test/detail.test.js test/armory.test.js` to check the geometry, asset sizes and weapon budgets.
+
+[The Blender scene](blender/Mudtopia.blend) contains the editable modular kit, linked abbey layout, procedural marsh stage, camera, lighting and bounded fog. [The Cycles render](blender/Abbey.png) is the environment study. [The GLB](art/ruins/Abbey.glb) contains the linked architectural layout. Three.js creates its terrain, trees, reflections, atmosphere, interactions, characters and effects at runtime. The Blender camera and web camera are distinct.
+
+The web scene batches the masonry into ten instanced meshes. Terrain tiles change resolution with distance. Foliage uses spatial bins, and the water refreshes its planar reflection at a reduced cadence. Regional weights drive the sky, fog, hemisphere lighting, embers, snow, aurora and spores. Full graphics uses a half-float scene buffer, reduced-resolution bloom and light shafts when supported. The outer landmarks and arenas are assembled in Three.js with geometry from the abbey kit and new procedural elements. Blender uses a 15° sun and a bounded Principled Volume with density 0.006 and anisotropy 0.55.
+
+- `blender/manifest.json` records triangle counts and linked mesh totals. Kit anchors use a 2 m grid with unit scale.
+- Each of the two 2048² atlases has an albedo, a mask image and a tangent-space normal image. R stores crevice AO, G roughness, B moss in the mask images. The GLB carries the combined stone color with the AO and moss already baked in, plus glTF roughness and normal maps. The live material uses local height, upward normals, 0.9 m ambient occlusion and three scales of grain.
+- `sh blender/build.sh --render` rebuilds the blend, textures, GLB and render with the local Blender 5.3 executable. This regenerates the outputs, so save manual edits separately. Use `--reuse` only when the original geometry, UVs and materials are unchanged. Use `--uv` for a quick check of all islands within each atlas.
+- `/Applications/Blender.app/Contents/MacOS/Blender -b blender/Mudtopia.blend --disable-autoexec --python-exit-code 1 -P blender/audit.py` validates the saved project.
+
+## Verification
+
+Run `node --test test/settlements.test.js` for village, patrol and dungeon checks. To inspect the gameplay poses in Blender, run the following commands from the project root.
+
+```sh
+RESIDENT_POSES=/private/tmp/settlement-audit.json node --test test/settlements.test.js
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec --python-exit-code 1 --python blender/resident-audit.py -- /private/tmp/settlement-audit.json
+```
+
+The Blender sources for the [wayhouse](previews/village-wayhouse.png), workbench, [dungeon kit](previews/underkeep-kit.png) and [four hanging sculptures](previews/vault-votives.png) are `blender/village.py`, `blender/resident-workbench.py`, `blender/vaults.py` and `blender/vault_icons.py`. These previews are Blender renders.
+
+With the server running and Puppeteer configured as below, run `node test/villages.mjs` and `QA_LOW=1 node test/villages.mjs`. The isolated Chrome test visits all four villages, follows local rumours, checks the map and locked gates, fights eight sentinels and four wardens, then reloads to verify the relics. It moves the player between test locations and uses the normal controls for combat and interactions. Set `QA_SHOTS` to an existing directory to save gameplay captures. The reported frame intervals are short headless samples at 1440 × 900. Draw counts include all render passes.
+
+Run `node --test test/kit.test.js` for the mesh, rig, animation and texture checks. With the server running, `node test/e2e.mjs` uses an isolated Chrome profile. Install puppeteer-core for this optional test or provide `PUPPETEER_CORE` as its absolute JS entry point. Set `CHROME_PATH` if Chrome is outside the normal macOS location. The test advances simulation time, moves between sites, exercises all story gates and five hunts, and checks the reloaded save. A final independent check adds XP to click every talent. Set `QA_COMBAT=1` for the four new arena fights. Run `node test/story.mjs` to check a legacy save, alternative dialogue branches, both endings, all four logbooks and checkpoint travel. Run `node test/magic.mjs` for spell reactions. Run `node test/menus.mjs` for the title, settings, save isolation and menu navigation. Run `node test/loading.mjs` for the loading slideshow, automatic entry, browsing and reduced motion. Gameplay tests use response overrides for travel, setup and accelerated encounters. There are no test controls in the shipped game.
+
+## Sources and scope
+
+The 89-joint ape and deltoid controls come from the local Crown & Current work in Mudwater AfterDark. The staff, enemies, throne, props, sky, spell sheets, mounts and vegetation sources come from the local Royal and Trailer/mon Swamp Dock builds. The abbey kit, terrain, additional trees, cloth, mount articulation, combat, progression, interface and procedural foley were built or adapted for OpenApe. Original projects remain separate. Three.js r187 and its add-ons are in vendor with their license. Cinzel and Inter licenses are beside the fonts.
+
+This build is a compact single-player world. The house uses a fixed plot with three upgrade tiers. The crown quest is short, companion faces retain their stylized source look, and camera or fabric clipping can occur near dense scenery. Free placement of individual building parts, controller and touch support, and streaming between distant regions are future work.

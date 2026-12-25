@@ -1,0 +1,14 @@
+#overlay:has(#hatching)>:not(#hatching){opacity:0!important}
+#hatching{position:absolute;inset:auto 0 0;text-align:center;padding:11vh 12px 7vh;color:#fff3cf;text-shadow:0 2px 6px #000;background:linear-gradient(transparent,#060e17da);pointer-events:none}
+#hatching small{display:block;letter-spacing:.26em;text-transform:uppercase;font:600 12px Inter,sans-serif;color:#f4c478;margin-bottom:10px}
+#hatching strong{font:normal clamp(20px,3vw,38px) Georgia,serif}
+#sheet .cinder{display:flex;align-items:center;gap:16px;margin:12px 0 18px;padding:12px;background:linear-gradient(105deg,#192529,#111d20);border:1px solid #d6b97655;border-radius:10px;color:#cfdfbb}
+.cinder img{width:26%;max-width:168px;aspect-ratio:1.32;object-fit:cover;border-radius:6px}
+.cinder>div{flex:1}
+.cinder strong{color:#ffe1a5;font:22px Georgia,serif}
+.cinder small{display:block;line-height:1.4;margin-top:5px;color:#d5d7cb}
+.cinder progress{display:block;width:100%;height:8px;margin:5px 0 9px;accent-color:#aed574}
+.cinder button{padding:6px 9px;margin:2px 0;font:600 12px Inter,sans-serif;border-radius:5px;background:#263839;border:1px solid #d7c18a55;color:#ffe3ae}
+.cinder button:disabled{opacity:.48}
+.cinder button:hover:enabled{background:#435548}
+@media(max-width:530px){.cinder img{display:none}}

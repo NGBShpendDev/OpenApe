@@ -1,0 +1,65 @@
+#sheet .openForge{display:flex;align-items:center;text-align:left;gap:14px;width:100%;margin:0 0 14px;padding:6px 16px;background:linear-gradient(108deg,#203e40,#0d2027);font-weight:600;border:1px solid #bca47699}
+.openForge img{width:46px;height:46px;object-fit:contain}
+.openForge b{margin-left:auto;font-size:21px}
+#panel:has(.atelier){width:min(95vw,1120px);padding-bottom:20px}
+#panel:has(.atelier) .bookNav{margin-bottom:0}
+#sheet .forgeTitle{height:72px;display:grid;align-items:center;grid-template-columns:1fr auto 1fr}
+#sheet .forgeTitle h2{font:600 28px Cinzel,serif;letter-spacing:.07em;text-align:center;margin:0}
+.forgeTitle span,.description>span{font:600 10px Inter;letter-spacing:.21em;color:var(--gold);text-transform:uppercase}
+.forgeTitle span:last-child{text-align:right}
+#sheet .forgeTitle button,#sheet .atelier button{margin:0;background:transparent;border:1px solid transparent;color:#d0ddda;transition:background .15s,border-color .15s}
+#sheet .forgeTitle button{justify-self:start;padding:8px 0;color:var(--gold)}
+#sheet .atelier{display:grid;grid-template-columns:24% minmax(0,1fr) 23%;gap:2.4%;align-items:stretch}
+.atelier .rack{display:flex;flex-direction:column;gap:11px}
+.atelier .switch{display:flex;justify-content:center;border:1px solid #ba9b6547;background:#06161ced;padding:3px}
+#sheet .atelier .switch button{flex:auto;font:600 12px Inter;white-space:nowrap;padding:9px 6px}
+#sheet .atelier button[aria-pressed=true],#sheet .atelier button:enabled:hover{background:#c5aa6b1c;color:#ffe6ad;border-color:#d6b67985}
+#sheet .atelier .switch button[aria-pressed=true]{background:#c4a96d33}
+.atelier .pieces{display:flex;flex-direction:column;gap:5px}
+#sheet .atelier .pieces button{display:flex;gap:12px;width:100%;align-items:center;text-align:left;padding:5px 7px;background-color:#0413187a;border-color:#a7b8ab24;font:600 14px Inter}
+#sheet .atelier .pieces button[aria-pressed=true]{border-color:var(--gold);background:linear-gradient(110deg,#bd995636,#bda4650d)}
+#sheet .atelier .pieces button:hover{background-color:#39515566}
+.atelier .pieces img{width:clamp(40px,6.8vh,64px);aspect-ratio:1;background:radial-gradient(#49606255,transparent)}
+.atelier .pieces .worn:after{content:'✓';color:var(--mint);margin-left:auto}
+#sheet .atelier small{color:#a3bdbc;font:400 11px/1.6 Inter;display:block;margin-top:3px}
+.atelier .display{position:relative;isolation:isolate;overflow:hidden;min-height:clamp(375px,62vh,660px);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;background:radial-gradient(ellipse at 50% 42%,color-mix(in srgb,var(--stone) 14%,#16272c),#05131b 74%);border:1px solid #ac985657;padding:14px 0 10px}
+.atelier .model{position:absolute;inset:0 0 65px;display:grid;place-items:center;font:400 14px Inter;color:var(--gold)}
+#sheet .atelier .model canvas{display:block;width:100%;height:100%;min-width:0;max-width:none;touch-action:none;cursor:grab;position:absolute;inset:0}
+#sheet .atelier .model canvas:active{cursor:grabbing}
+.atelier .dial{position:absolute;z-index:-1;left:50%;top:calc(50% - 32px);width:78%;aspect-ratio:1;border-radius:50%;border:1px solid #f1d5a330;transform:translate(-50%,-50%);outline:1px solid #f1d5a322;outline-offset:12px}
+.atelier .dial:before,.atelier .dial:after{content:'';position:absolute;inset:-11px;border-radius:inherit;background:repeating-conic-gradient(#f1d5a34a 0deg .42deg,transparent .5deg 5deg);mask:radial-gradient(closest-side,transparent 96%,black 96%)}
+.atelier .dial:after{inset:10%;border:1px solid #f1d5a31a;background:none}
+.atelier .perspectives{position:relative;width:min(88%,305px)}
+.atelier .inscription{align-self:center}
+.atelier .description>span{color:var(--stone)}
+#sheet .atelier .description h3{font:600 clamp(22px,2.5vw,33px)/1.18 Cinzel,serif;margin:12px 0}
+.atelier .description b{font:600 13px Inter;color:var(--gold)}
+#sheet .atelier .description p{font:400 14px/1.75 Inter;border-top:1px solid #c3ad7752;padding-top:19px;margin:19px 0 26px;color:#c7d5d3}
+#sheet .atelier button[data-equip]{display:block;width:100%;font:600 14px Inter;background:linear-gradient(#f8dc9f,#d6ae6d);color:#152125;padding:12px}
+#sheet .atelier button[data-equip]:enabled:hover{filter:brightness(1.13)}
+#sheet .atelier button[data-equip]:disabled{background:#22403d77;border-color:#75b6a873;color:#a7edcf;cursor:default}
+#sheet .atelier .inscription>small{margin-top:11px;text-align:center}
+@media(max-width:940px){
+ #sheet .atelier{grid-template-columns:29% 1fr}
+ .atelier .inscription{grid-column:1/-1;display:grid;grid-template-columns:1fr 175px;gap:6px 22px;align-items:center}
+ .atelier .description{grid-row:span 2}
+ #sheet .atelier .description p{padding:0;border:0;margin:7px 0 0}
+ #sheet .atelier .description h3{display:inline-block;margin:5px 12px 0 0}
+ .atelier .description>span{display:block}
+ #sheet .atelier .inscription>small{margin:0}
+ #sheet .atelier .display{min-height:380px}
+}
+@media(max-width:660px){
+ #sheet .atelier{display:flex;flex-direction:column;gap:10px}
+ #sheet .forgeTitle{height:55px}
+ #sheet .forgeTitle h2{font-size:21px}
+ .forgeTitle span{font-size:8px;letter-spacing:.06em}
+ .atelier .pieces{flex-direction:row;gap:2px}
+ #sheet .atelier .pieces button{justify-content:center;position:relative;gap:0;padding:3px}
+ .atelier .pieces img{width:min(10vw,48px)}
+ .atelier .pieces span{position:absolute;clip-path:inset(100%)}
+ .atelier .pieces .worn:after{position:absolute;right:1px;top:1px}
+ .atelier .inscription{display:block;width:100%}
+ #sheet .atelier .description p{font-size:13px;line-height:1.5;margin-bottom:12px}
+ #sheet .atelier .display{min-height:clamp(280px,44vh,430px)}
+}

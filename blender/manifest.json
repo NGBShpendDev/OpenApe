@@ -1,0 +1,17 @@
+{
+  "units": "metres",
+  "modules": {
+    "High Arch": 3672,
+    "Broken Arch": 2876,
+    "Fluted Pillar": 5020,
+    "Stepped Plinth": 1540,
+    "Crumbled Wall": 2288,
+    "Moss Slab": 1728,
+    "Scree": 308,
+    "Keep Drum": 3548,
+    "Crowned Spire": 2524,
+    "Pinnacle": 1788
+  },
+  "instances": 129,
+  "linked_meshes": 10
+}

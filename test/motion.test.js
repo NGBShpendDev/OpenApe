@@ -1,0 +1,161 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {registerHooks} from 'node:module'
+import {createTraversal,trainingLine} from '../parkour.js'
+
+// Mirror the game's import map without needing a DOM or a WebGL context.
+const hook=registerHooks({resolve(id,ctx,next){
+  return next(id==='three'?new URL('../vendor/three.module.js',import.meta.url).href:id,ctx)
+}})
+const T=await import('three')
+const {Rig}=await import('../art/hero/rig.js')
+const {heroMotion,castDuration,releaseTime}=await import('../hero-motion.js')
+hook.deregister()
+
+// Exercise the original bind transforms, including the arm and leg axes.
+const file=readFileSync(new URL('../art/hero/ape.glb',import.meta.url))
+const {nodes}=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)))
+function joint(index){
+  const n=nodes[index],bone=new T.Bone()
+  bone.name=n.name
+  if(n.translation)bone.position.fromArray(n.translation)
+  if(n.rotation)bone.quaternion.fromArray(n.rotation)
+  if(n.scale)bone.scale.fromArray(n.scale)
+  for(const child of n.children||[])bone.add(joint(child))
+  return bone
+}
+function player(){
+  const root=new T.Group(),body=new T.Group(),staff=new T.Group(),model=new T.Group()
+  root.add(body)
+  body.add(model,staff)
+  model.add(joint(nodes.findIndex(n=>n.name==='root')))
+  const rig=new Rig(model),noop=()=>{}
+  const animate=heroMotion(rig,root,body,staff,noop,noop,noop)
+  let t=0
+  return {
+    at:name=>rig.bones[name].getWorldPosition(new T.Vector3()),
+    shaft:y=>staff.localToWorld(new T.Vector3(-.026,y,0)),
+    step:(state,dt=1/120)=>animate(dt,t+=dt,state),
+    body
+  }
+}
+
+test('Sprint contacts track travel and keep the support boot planted',()=>{
+  for(const fps of [30,60,120]){
+    const p=player(),speed=8.525
+    let contacts=0
+    for(let i=0;i<fps*2;i++){
+      if(!p.step({speed},1/fps))continue
+      contacts++
+      const foot=contacts%2?'foot_r':'foot_l'
+      const a=p.at(foot)
+      assert.ok(Math.abs(a.y-.112)<.012)
+      assert.ok(p.shaft(-.905).y>0)
+      p.step({speed},1/fps)
+      i++
+      const b=p.at(foot)
+      assert.ok(Math.abs(b.z-a.z+speed/fps)<.015)
+    }
+    assert.equal(contacts,7)
+    for(let i=0;i<fps;i++)assert.equal(p.step({speed:0},1/fps),false)
+  }
+})
+
+test('Parkour plants the hands on stone and carries the feet into both landings',()=>{
+  const actor=player(),flat=()=>0,controller=createTraversal(flat),course=trainingLine(flat)
+  const p=actor.body.parent.position,v=new T.Vector3(),dt=1/60
+  p.z=12
+  let last,feet,plants=0,landings=0
+  for(let i=0;i<150;i++){
+    if(!controller.coast)v.lerp(new T.Vector3(0,0,8.525),1-Math.exp(-dt*12))
+    const r=controller.advance(dt,p,v,course,{x:0,z:1,sprint:true,enabled:true})
+    const m=r.pose
+    actor.step({speed:v.length(),parkour:m,airborne:r.airborne,vertical:r.dy,clearance:p.y-r.ground},dt)
+    if(m?.kind==='vault'&&m.u>.46&&m.u<.53){
+      const hand=actor.at('middle_01_l')
+      assert.ok(Math.abs(hand.y-m.top)<.075&&Math.abs(hand.z-m.a.z)<.06)
+      plants++
+    }
+    if(m?.kind==='hang'&&m.u>.8||m?.kind==='climb'&&m.u<.45){
+      for(const side of ['l','r']){
+        const hand=actor.at('middle_01_'+side)
+        assert.ok(Math.abs(hand.y-m.top)<.065&&hand.z>m.az&&hand.z<m.az+.14)
+      }
+      plants++
+    }
+    const next=['foot_l','foot_r'].map(actor.at)
+    if(!r.airborne&&(last==='vault'||last==='climb')){
+      for(let j=0;j<2;j++)assert.ok(next[j].distanceTo(feet[j])<.23)
+      landings++
+    }
+    last=m?.kind
+    feet=next
+  }
+  assert.ok(plants>12)
+  assert.equal(landings,2)
+})
+
+test('Locked side steps keep the boots apart in both directions',()=>{
+  const p=player()
+  for(const moveX of [1,-1]){
+    for(let i=0;i<180;i++){
+      p.step({speed:5.5,moveX,moveZ:0,locked:true})
+      assert.ok(p.at('foot_l').x-p.at('foot_r').x>.17)
+    }
+  }
+})
+
+test('Jump tucks, extends, absorbs impact once and recovers',()=>{
+  const p=player()
+  for(let i=0;i<90;i++){
+    const t=i/120
+    assert.equal(p.step({airborne:true,vertical:7.3-20*t,clearance:Math.max(0,7.3*t-10*t*t)}),false)
+    const height=Math.max(p.at('foot_l').y,p.at('foot_r').y)
+    if(i===43)assert.ok(height>.5)
+    if(i===88)assert.ok(height<.15)
+  }
+  for(let i=0;i<60;i++){
+    assert.equal(p.step({}),i===0)
+    assert.ok(p.shaft(-.905).y>0)
+    if(i===10)assert.ok(p.at('pelvis').y<.84)
+  }
+  assert.ok(p.at('pelvis').y>.97)
+})
+
+test('Staff reaches at release and each spell has a distinct follow-through',()=>{
+  const ends=[]
+  for(let spell=1;spell<=5;spell++){
+    const p=player()
+    for(const time of [releaseTime,releaseTime+.06,.23]){
+      p.step({cast:1-time/castDuration,spell})
+      const tip=p.shaft(1.157)
+      if(time===.23)ends.push(tip)
+      else assert.ok(spell===5?tip.y>2.5:tip.z>1.65)
+    }
+  }
+  for(const [i,a] of ends.entries())for(const b of ends.slice(i+1))assert.ok(a.distanceTo(b)>.25)
+})
+
+test('Directional rolls recover upright and leave root motion to the game',()=>{
+  const p=player()
+  for(const dodgeYaw of [0,Math.PI/2,-Math.PI/2,Math.PI]){
+    for(let i=0;i<=60;i++){
+      p.step({dodge:1-i/60,dodgeYaw})
+      assert.ok(Number.isFinite(p.at('head').y))
+      if(i===30)assert.ok(p.at('head').y<p.at('pelvis').y)
+    }
+    assert.ok(p.body.position.length()<1e-5)
+    assert.ok(p.body.quaternion.angleTo(new T.Quaternion())<1e-5)
+  }
+})
+
+test('A queued cast blends from the previous finish without missing release',()=>{
+  const p=player()
+  p.step({spell:2,cast:.55})
+  const previous=p.shaft(1.157)
+  p.step({spell:1,cast:1})
+  assert.ok(p.shaft(1.157).distanceTo(previous)<.01)
+  p.step({spell:1,cast:1-releaseTime/castDuration})
+  assert.ok(p.shaft(1.157).z>1.65)
+})

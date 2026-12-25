@@ -1,0 +1,62 @@
+import {terrainPatch} from './atlas.js'
+import {depthIndex,layout} from './depths.js'
+import {checkpoints} from './frontier.js'
+
+// North stays up. Cache a patch wider than the lens and redraw markers separately.
+const size=320,mid=size/2,tau=Math.PI*2
+export function createMinimap(canvas,p,enemies){
+ const ctx=canvas.getContext('2d')
+ let ox=Infinity,oz=Infinity,inside=-1,rooms,patch
+ const shade=ctx.createRadialGradient(mid,mid,70,mid,mid,mid)
+ shade.addColorStop(0,'#100d0b00');shade.addColorStop(1,'#080805c2')
+ function draw(yaw,gx,gz,pin){
+   if(canvas.closest('[hidden]'))return
+   const floor=depthIndex(p.x)
+   if(inside!==floor){inside=floor;rooms=inside<0?null:layout(inside)}
+   const k=inside<0?3:4.2
+   const X=x=>mid+(x-p.x)*k,Y=z=>mid+(z-p.z)*k
+   ctx.fillStyle='#151619';ctx.fillRect(0,0,size,size)
+   if(inside<0){
+     if(Math.abs(p.x-ox)>32||Math.abs(p.z-oz)>32){
+       ox=Math.round(p.x);oz=Math.round(p.z)
+       patch=terrainPatch(ox-90,oz-90,180)
+     }
+     ctx.drawImage(patch,X(ox-90),Y(oz-90),180*k,180*k)
+   }else{
+     for(const edge of [3,0]){
+       ctx.fillStyle=edge?'#be9c5e':'#484538'
+       for(const [x,z] of rooms.cells)ctx.fillRect(X(rooms.cx+x-6)-edge,Y(z-6)-edge,12*k+2*edge+.5,12*k+2*edge+.5)
+     }
+   }
+   ctx.fillStyle=shade;ctx.fillRect(0,0,size,size)
+   ctx.strokeStyle='#0f100f';ctx.lineWidth=3
+   function dot(x,z,color,r){
+     ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(x),Y(z),r,0,tau);ctx.fill();ctx.stroke()
+   }
+   for(const [,x,z] of checkpoints)dot(x,z,'#ffeac1',7)
+   for(const e of enemies){
+     if(!e.dead && Math.hypot(e.pos.x-p.x,e.pos.z-p.z)<mid/k)
+       dot(e.pos.x,e.pos.z,e.locked?'#fff5ce':'#fb5945',e.boss||e.seal?8:5.7)
+   }
+   ctx.save();ctx.translate(mid,mid)
+   function diamond(x,z,color){
+     const dx=X(x)-mid,dy=Y(z)-mid,s=Math.min(1,132/Math.hypot(dx,dy))
+     ctx.save();ctx.translate(dx*s,dy*s);ctx.rotate(Math.PI/4)
+     ctx.fillStyle=color;ctx.fillRect(-10,-10,20,20);ctx.strokeRect(-10,-10,20,20)
+     ctx.fillStyle='#282117';ctx.fillRect(-4,-4,8,8);ctx.restore()
+   }
+   diamond(gx,gz,'#ffc74e')
+   if(pin&&inside<0)diamond(...pin,'#5effec')
+   ctx.fillStyle='#f2d094aa'
+   for(let i=0;i<60;i++){
+     ctx.fillRect(-1.5,-160,3,i%5===0?13:6);ctx.rotate(tau/60)
+   }
+   ctx.rotate(yaw)
+   ctx.fillStyle='#ffe69744'
+   ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-28,-50);ctx.lineTo(28,-50);ctx.closePath();ctx.fill()
+   ctx.fillStyle='#fff6ce'
+   ctx.beginPath();ctx.moveTo(0,-21);ctx.lineTo(14,13);ctx.lineTo(0,7);ctx.lineTo(-14,13);ctx.closePath()
+   ctx.fill();ctx.stroke();ctx.restore()
+ }
+ return draw
+}
