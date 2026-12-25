@@ -38,7 +38,7 @@ function crescent(span,steps){
  return g
 }
 
-export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,reduced){
+export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,reduced,impacts){
  const low=new URLSearchParams(location.search).get('low')==='1'
  const active=[],short=crescent(PI*1.09,low?32:56),wide=crescent(tau*.99,low?44:64)
  // Reuse common trail materials and instance buffers across actions.
@@ -235,12 +235,39 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    if(a.branch||m.ultimate||f==='guard'){
      const n=low?4:7
      batch(glyph(a.id),c,n,d+.06,(q,u,i,b)=>{
-       const angle=yaw+b+(reduced()?0:u*.77),r=1.45-.56*u
-       q.position.copy(p)
-       q.position.x+=r*sin(angle);q.position.z+=r*cos(angle)
-       q.position.y+=.28+u*1.48
-       q.rotation.set(0,angle,0)
-       q.scale.setScalar(.55*fade(u))
+       const first=m.variant===18,calm=reduced()
+       let angle=yaw+b+(calm?0:u*.77),r=1.45-.56*u,h=.28+u*1.48,tilt=0
+       // Anticipation stays on the player's side of the arena. Leave
+       // the target-side glyphs free to communicate the impact footprint.
+       if(m.variant&&!calm){
+         const side=i%2?1:-1,k=(i+.5)/n
+         if(f==='wheel'){
+           angle=yaw+b+(first?4:-2)*u
+           h=first?.86+.35*sin(b+4*u):.23+2.18*u*u
+           tilt=first?PI/2:PI*u
+         }else if(f==='volcano'){
+           r=first?2.1-u:.7+.8*u
+           h=first?2.4-1.96*u:.15+u*u*(1+k)
+           tilt=first?-.72:.54
+         }else if(f==='dome'){
+           angle=yaw+(k-.5)*(first?3.5-2*u:1.6+3*u)
+           h=first?2.1-1.42*u:.39+1.91*u
+           r=first?1.12:1.1+.77*u
+         }else if(f==='comet'){
+           angle=yaw+PI+side*(first?1-u:.3+u)
+           r=.43+.94*k
+           h=.54+k+(first?1-u:u)
+           tilt=side*(first?.78:1.4)
+         }else if(f==='orrery'){
+           angle=yaw+b+(first?2.3:-2.3)*u
+           r=first?1.67-1.4*u:.37+u*1.22
+           h=first?.46+2.13*u:2.39-1.6*u
+           tilt=first?u:-u
+         }
+       }
+       q.position.set(p.x+r*sin(angle),p.y+h,p.z+r*cos(angle))
+       q.rotation.set(0,angle,tilt,'YXZ')
+       q.scale.setScalar((m.variant?.76:.55)*fade(u))
      },a)
    }
    if(a.id==='sky'){
@@ -299,6 +326,15 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    if(f==='volcano'&&!m.variant)c=[0x62dfff,0xff5921,0xffdf7b][beat]
    const yaw=atan2(dir.x,dir.z),height=a.remote?a.e.h*.46:1
    const center=up(at,height)
+   // Each pulse follows the same target snapshot and beat as damage.
+   const kind=f==='volcano'?(m.variant===18?'ice':m.variant===19?'fire':['ice','fire','storm'][beat]):
+     f==='orrery'?(m.variant===19?'ice':m.variant===18?'sun':'storm'):
+     ({flame:'fire',wave:'water',hail:'ice',fork:'storm',fault:'dust',toll:'ward',return:'ward',
+       bash:'ward',dome:'ward',comet:'wind',dive:'wind',rise:'wind',smash:'dust',wheel:'dust'})[f]
+   if(kind&&(ult||victims.length||a.remote)){
+     const hit=!ult&&!a.remote&&victims.length?up(victims[0].pos,victims[0].h*.4):center
+     impacts.burst(kind,hit,min(r||3,ult?7:4.6),ult||reacted)
+   }
    strokes.contact(a,at,r,victims)
    const spin=f==='spin'||f==='wheel'||f==='gale'||f==='cut'&&a.chain===2
    const reverse=(beat+a.chain)%2?-1:1
@@ -318,7 +354,6 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      for(let j=0;j<(reduced()||a.branch?1:ult?3:2);j++)arc(up(at,.43+j*.59),j===1?0xffedb4:c,(r||4)*(.53+.17*j),yaw,.24*(j-1),true,.48+.11*j)
    }
    if(f==='fault')spires(p,c,m.reach,1.13,dir)
-   if(f==='hail'||f==='volcano'&&(m.variant===18?beat===2:!m.variant&&beat===0))spires(at,c,r*.48,ult?2.48:1.08)
    if(f==='return'||f==='fork'||f==='volcano'&&!m.variant&&beat===2||f==='orrery'&&m.variant!==19){
      const from=f==='return'?hero.tip.getWorldPosition(V()):up(at,15)
      combat.lightning(from,center,c)
@@ -333,7 +368,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      })
    }
    if(!victims.length&&m.power&&!ult)return
-   if(ult||reacted||f==='smash')burst(center,c,r||4,ult?64:24)
+   if(!kind&&(ult||reacted))burst(center,c,r||4,ult?48:20)
    if(ult||victims.length)fx.flash(center,c,ult?4.5:1.5)
    const light=glow(reacted?0xb6ffff:c,1)
    light.position.copy(center)

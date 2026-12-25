@@ -84,14 +84,14 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  save.worldTime=readTime(save.worldTime)
  const almanac=$('almanac')
  await stage('Shaping the landscape',38)
- const [hero,world,forms,drake,breath,crests,kit,ornaments,shapes,dialModel]=await Promise.all([createHero(load,save.gear),createWorld(scene,load),load('combat-forms'),load(starter.model),load('dragon/starters/breath'),load('boss-forms'),load('crossing'),load('finishers'),load('strike-shapes'),load('chronicle/dial')])
+ const [hero,world,forms,drake,breath,crests,kit,ornaments,shapes,dialModel,echo]=await Promise.all([createHero(load,save.gear),createWorld(scene,load),load('combat-forms'),load(starter.model),load('dragon/starters/breath'),load('boss-forms'),load('crossing'),load('finishers'),load('strike-shapes'),load('chronicle/dial'),load('dragon/echo')])
  await stage('Gathering the realm',65)
  const realm=await furnish(scene,world,save),fx=effects(scene)
  const combat=createCombat(scene,fx,crests,()=>preferences.motion)
  const crowd=createCrowd()
  const ecology=createEcology(realm.enemies,world,floor)
  const wildlife=await createWildlife(scene,load,floor,fx,ecology.blocked)
- const spellFx=createSpellFx(scene,camera,hero,fx,breath)
+ const spellFx=createSpellFx(scene,camera,hero,fx,breath,()=>preferences.motion)
  await stage('Preparing the first view',90)
  let fallingStar=null,impactTime=0,buffered=null
  const {enemies,sites,mounts}=realm
@@ -136,10 +136,10 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    impactSound(weight,heavy)
    impactTime=max(strength,impactTime);quiet=5
  })
- const visual=createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,()=>preferences.motion)
+ const visual=createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,()=>preferences.motion,spellFx.impacts)
  const fighting=createFighting({
    save,book,p,aim,enemies,combat,spellFx,hit,fail,persist,blocked,target:enemyTarget,
-   visual,
+   visual,onFinisher:()=>dragon.link(),
    read:()=>({casting:!!queued,busy:!!work||!!traversal.active,ride:ride>=0,air:falling,
      full:hp>=maxHp(),recovery:max(0,dodge*.46,(parry-.36)*.55,(cast-.56)*castDuration),mana,stamina}),
    spend:(k,n)=>{if(k==='mana')mana-=n;else stamina-=n},
@@ -169,7 +169,10 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      fighting.press(i,manual)
    }
  }
- const dragon=createDragon({enemies,handle,model:drake,breath,scene,p,save,skills,heal:n=>{hp=min(maxHp(),hp+n)},hud,fx,persist,floor,aim,blocked,damage,reduced:()=>preferences.motion})
+ const dragon=createDragon({echo,impacts:spellFx.impacts,onRelease(variant,kind){
+   if(variant===19&&kind==='ice')iceShell=max(iceShell,t+6)
+   if(variant===19&&kind==='dark')mana=stamina=100
+ },enemies,handle,model:drake,breath,scene,p,save,skills,heal:n=>{hp=min(maxHp(),hp+n)},hud,fx,persist,floor,aim,blocked,damage,reduced:()=>preferences.motion})
  const flight=createFlight({dragon,aim,p,scene,camera,velocity,hero:hero.root,enemies,solids:world.solids,fx,hud,floor,damage,blocked,handle,reduced:()=>preferences.motion})
  const sky=flight.state
  const follow=chase(),convergence=v()
@@ -920,9 +923,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      return
    }
    if(code==='Digit6'){
-     const variant=dragon.castUltimate(ride===3?flight.target():enemyTarget())
-     if(variant===19&&dragon.kind==='ice')iceShell=max(iceShell,t+6)
-     if(variant===19&&dragon.kind==='dark')mana=stamina=100
+     dragon.castUltimate(ride===3?flight.target():enemyTarget())
      return
    }
    if(code==='KeyY'&&!fighting.action)return rideOn(3)

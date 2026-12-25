@@ -1,3 +1,4 @@
+import {castPose} from './dragon-cast.js'
 // Local Blender axes: X pitch, Y wing elevation, Z sweep. Values in radians.
 // This sampler also drives the Blender review scene. It has no renderer dependencies.
 const {sin,cos,PI,exp,min,max,abs}=Math
@@ -10,14 +11,14 @@ export function dragonMotion(kind='cinder'){
  const legacy=kind==='cinder',ice=kind==='ice',dark=kind==='dark'
  const cadence=ice?1.09:dark?.88:1
  let phase=.36,stride=0,lift=0,pace=0,power=0,bank=0,pitch=0,coil=0,tuck=0,fold=1,jaw=0,look=0
- let attention=0,droop=0,thrust=0,gaze=0
+ let strideRate=0,landing=0,attention=0,droop=0,thrust=0,gaze=0
  const angles={},scale={},tail=new Float32Array(7)
  const set=(name,x,y=0,z=0)=>{
    const v=angles[name]??=[0,0,0]
    v[0]=x;v[1]=y;v[2]=z
  }
  const out={angles,scale}
- return function sample(dt,t,speed,air,roll,nuzzle,fire,young,flight,resting=false,flinch=0){
+ return function sample(dt,t,speed,air,roll,nuzzle,fire,young,flight,resting=false,flinch=0,cast=null){
    const follow=(a,b,k)=>mix(a,b,1-exp(-k*dt))
    lift=follow(lift,air,air>lift?8:5)
    pace=follow(pace,min(1,speed*.45),9)
@@ -28,13 +29,16 @@ export function dragonMotion(kind='cinder'){
    pitch=follow(pitch,(.34*climb-.53*dive-.083*boost+.048*glide*(1-dive))*lift,6)
    const old=phase
    phase+=dt*cadence*(3.4+power*2.22+young*4.1+1.42*boost+climb*1.6)
-   stride+=dt*min(13,speed*3.1)
+   strideRate=follow(strideRate,min(13,speed*(dark?2.7:ice?3.35:3.1)),12)
+   stride+=dt*strideRate
    const clock=t*cadence*(1+.18*young)
    const walk=pace*(1-lift),breath=sin(2.14*clock+.35*sin(clock*.83)),wag=1+2*nuzzle
    // The shoulder leads the wrist. The power stroke is faster than recovery.
    const stroke=phase+.28*(1-cos(phase)),beat=cos(stroke)
    const ground=flight?.touch||0
-   coil=follow(coil,ground,15)
+   // Absorb a touchdown over several frames, even for the unmounted companion.
+   landing=follow(landing,max(ground,max(0,lift-air)*pace),ground>landing?24:8)
+   coil=follow(coil,max(ground,landing),15)
    tuck=follow(tuck,lift*(.28+.72*ease(speed,1,13)),6)
    fold=follow(fold,1-lift,air>.5?12:5)
    jaw=follow(jaw,fire,fire>jaw?24:10)
@@ -88,6 +92,14 @@ export function dragonMotion(kind='cinder'){
        set(leg+'Shin',(front?1:-1)*(.46*flexion+.43*lift+.12*tuck+.56*coil))
        set(leg+'Paw',-.3*swing-.72*lift+.25*tuck)
      }
+   }
+   if(cast)castPose(angles,kind,t,cast)
+   else if(jaw>.001){
+     // The normal breaths keep their own accents even while flying.
+     angles.Neck[0]+=jaw*(ice?-.082:dark?.036:.068)
+     angles.Nape[2]+=jaw*(dark?.14*sin(8*t):ice?0:.055*sin(16*t))
+     angles.Skull[1]+=(dark?-.14:ice?.043:.092)*jaw
+     angles.Withers[0]+=(ice?-.04:.052)*(jaw-thrust)
    }
    return out
  }

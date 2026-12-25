@@ -129,6 +129,18 @@ export function techniquePose(a){
      pose.left+=.46*settle
      pose.roll+=.59*hit
    }
+   if(f==='return'){
+     // Catch on the left, unwind the backhand with the right shoulder.
+     pose.left-=.41*load
+     pose.twist+=.51*hit-.36*load
+     pose.pitch-=.82*hit
+     pose.roll+=.6*settle
+   }else if(f==='heal'){
+     pose.open+=.46*load
+     pose.bank-=.22*load
+     pose.lean-=.39*hit
+     pose.left-=.45*settle
+   }
    if(f==='toll'||f==='dome'){
      pose.open+=.39*settle
      pose.pitch+=.44*settle
@@ -159,6 +171,30 @@ export function techniquePose(a){
    }else if(f==='volcano'){
      pose.twist+=.52*(stroke(.9)-finish)
      pose.left-=.42*finish
+   }
+   if(f==='wave'){
+     // Low, crossing palm. The weight follows the water to the lead foot.
+     pose.hipX+=.12*hit-.06*load
+     pose.roll-=.57*hit
+     pose.sink+=.062*load
+     pose.left+=.45*settle
+   }else if(f==='flame'){
+     pose.right-=.52*load
+     pose.twist+=.36*load
+     pose.pitch-=.81*hit
+     pose.lean+=.18*hit-.15*settle
+     pose.reach+=.24*hit
+   }else if(f==='fork'){
+     pose.left+=.76*load
+     pose.roll+=.64*(load-hit)
+     pose.bank-=.22*hit
+     pose.twist+=.32*settle
+   }else if(f==='hail'){
+     pose.open+=.56*load
+     pose.lean-=.31*load
+     pose.left-=.55*hit
+     pose.pitch+=.66*settle
+     pose.sink+=.083*settle
    }
    pose.sink+=.053*finish*emphasis
    pose.reach+=.18*finish

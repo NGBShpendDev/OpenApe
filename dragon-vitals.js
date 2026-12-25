@@ -44,12 +44,15 @@ export function dragonGauge(element,life,skills,cast){
  button.onclick=()=>{button.blur();cast()}
  const foot=document.getElementById('battleDock')
  let stamp='',until=0
- function update(t,riding,ultimate,charge){
-   const label=ultimate?'6 · '+ultimate[0]+'  '+charge+'%':''
+ function update(t,riding,ultimate,charge,remaining,ritual){
+   const label=ritual?ritual.move[0]+(ritual.hit?' · Recovering':' · Casting'):
+     !ultimate?'':remaining>0?'6 · Concord '+Math.ceil(remaining)+'s · '+(charge===100?'+20%':charge+'%'):
+     '6 · '+ultimate[0]+'  '+charge+'%'
    if(button.textContent!==label){
      button.hidden=!ultimate
      button.textContent=label
-     button.title=ultimate?.[2]||''
+     button.title=remaining>0?'Cast while linked for 20% more damage':ultimate?.[2]||''
+     button.disabled=!!ritual
      button.classList.toggle('charged',charge===100)
    }
    const dock=riding?document.getElementById('flightBar'):foot

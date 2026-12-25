@@ -49,7 +49,7 @@ export function steeringWeight(a){
 // Each action commits a direction on entry. Travel is fed to the regular
 // collision solver. Damage samples the resulting position on the contact frame.
 export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hit,fail,
-  target,blocked,strike,read,spend,restore,launch,notify,persist,resetCast}){
+  target,blocked,strike,read,spend,restore,launch,notify,persist,resetCast,onFinisher}){
  const links=createLinks(),charge={},ready={}
  for(const id of schools){charge[id]=0;ready[id]=Array(5).fill(0)}
  let tide=0
@@ -248,6 +248,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    if(a.landed)return
    a.landed=true
    if(m.ultimate){
+     onFinisher?.()
      if(f==='orrery'&&right)restore('mana',40)
      if(f==='comet'&&right){restore('stamina',50);ready.sky.fill(0)}
      return

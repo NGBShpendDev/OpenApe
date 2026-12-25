@@ -187,6 +187,10 @@ The two small bars beside your health show dragon health in red and XP toward th
 
 [Inspect Cinder in 3D](previews/cinder.html) with the game server running. Drag to orbit and scroll to zoom. The [editable rig](blender/dragon/Cinder.blend) and [Blender builder](blender/dragon/cinder.py) include 35 bones, the rider and mouth sockets, a sculpted brow and textured scutes. Run `sh blender/dragon/build.sh --render` to regenerate the model and Cycles studies. The game animates the skeleton in `dragon.js`.
 
+### Concord
+
+Train and equip a dragon ultimate in **K**. Dragon hits fill the meter beside your health. Landing a fighting style ultimate (**Z**) adds 25 charge and starts a five-second Concord window. Cast **6** at full charge during that window to summon a spectral dragon and deal 20% more damage. Each cast follows the target until shortly before impact. A dragon forced to rest during the windup keeps its charge.
+
 ## Dragon flight
 
 Try [Cinder](http://127.0.0.1:4173/?flight=fire), [Rime](http://127.0.0.1:4173/?flight=ice) or [Umbra](http://127.0.0.1:4173/?flight=dark) with the local server running. Free flight starts above Lantern Mire with a grown dragon and leaves your journey slots untouched. Use **Esc** to return to the title.

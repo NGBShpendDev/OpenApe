@@ -42,7 +42,7 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
  }
  function fire(manual=true){
    if(dragon.life.resting){if(manual)hud.toast(dragon.element.name+' is resting · '+dragon.life.wait+'s');return}
-   if(f.plunge)return
+   if(f.plunge||dragon.casting)return
    if(f.alt>44){if(manual)hud.toast('Descend below 44 m to attack');return}
    if(time<nextFire){if(manual)hud.toast(dragon.element.attack+' ready in '+Math.ceil(nextFire-time)+'s');return}
    const e=target()
@@ -54,6 +54,7 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    sound('breath')
  }
  function strike(){
+   if(dragon.casting)return
    if(dragon.life.resting)return hud.toast(dragon.element.name+' is resting · '+dragon.life.wait+'s')
    if(f.alt<4)return hud.toast('Climb to 4 m for a dive strike')
    if(nextDive>time)return hud.toast('Dive strike ready in '+Math.ceil(nextDive-time)+'s')

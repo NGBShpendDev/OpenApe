@@ -1,3 +1,4 @@
+import {createImpacts,elementalSurface} from './impact-fx.js'
 import {elements} from './dragon-elements.js'
 import {bolt} from './dragon-fx.js'
 import * as T from 'three'
@@ -65,25 +66,32 @@ function strands(camera,color,count){
   return {mesh,update}
 }
 
-export function createSpellFx(scene,camera,hero,fx,forms){
+export function createSpellFx(scene,camera,hero,fx,forms,reduced=()=>false){
   const active=new Set()
   const low=new URLSearchParams(location.search).get('low')==='1'
   // Projectile cores share their static Blender geometry. Only the trail,
   // transform and lifetime belong to an individual cast.
   const cores=[],shared=new Set()
+  const impacts=createImpacts(scene,low,reduced)
+  let elapsed=0
   function projectile(i){
     if(!cores[i]){
       const element=[null,elements.fire,elements.dark,elements.ice][i]
       const core=element&&forms?bolt(forms,element,[0,1.08,1.32,.84][i]):new T.Mesh(
         new T.OctahedronGeometry(.13),new T.MeshBasicMaterial({color:0xfff8eb,toneMapped:false}))
       if(!element)core.scale.set(.74,.74,2.5)
+      if(forms&&(i===1||i===3)){
+        core.material.dispose()
+        core.material=elementalSurface(impacts.atlas,i===3)
+      }
       cores[i]=core
       shared.add(core.geometry)
     }
     return cores[i].clone()
   }
   const loader=new T.TextureLoader()
-  const sheets=spells.map(s=>{
+  const sheets=spells.map((s,i)=>{
+    if(i===1||i===3)return null
     const map=loader.load('art/x_'+s.icon+'.jpg')
     map.colorSpace=T.SRGBColorSpace
     return map
@@ -103,6 +111,9 @@ export function createSpellFx(scene,camera,hero,fx,forms){
     run(0)
   }
   function tick(dt){
+    impacts.tick(dt)
+    elapsed+=dt
+    if(cores[1]?.material.uniforms)cores[1].material.uniforms.time.value=elapsed
     for(const a of active){
       a.age+=dt
       if(a.age>=a.duration||a.run(a.age/a.duration)===false){
@@ -112,6 +123,7 @@ export function createSpellFx(scene,camera,hero,fx,forms){
     }
   }
   function clear(){
+    impacts.clear()
     for(const a of active)release(a.root)
     active.clear()
   }
@@ -228,20 +240,10 @@ export function createSpellFx(scene,camera,hero,fx,forms){
   // A single draw for an entire ice crown. Tint the facets from deep blue
   // at the base to a bright edge so they stay legible against a bright sky.
   function ice(enemy,duration,broken=false){
-    const geo=forms&&!broken?forms.getObjectByName('glacier').geometry.clone().scale(5.5,2,6):new T.OctahedronGeometry(1)
-    const {position,normal}=geo.attributes
-    const colors=[],tint=new T.Color()
-    for(let j=0;j<position.count;j++){
-      const y=position.getY(j)
-      tint.setHex(y>0?0xdeffff:y<0?0x0a3983:0x3886d4)
-      tint.multiplyScalar(.88+.6*normal.getX(j)+.33*normal.getZ(j))
-      colors.push(tint.r,tint.g,tint.b)
-    }
-    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    const count=broken?46:21
-    const mesh=new T.InstancedMesh(geo,new T.MeshBasicMaterial({
-      vertexColors:true,transparent:true,opacity:.91,toneMapped:false
-    }),count)
+    const geo=forms?forms.getObjectByName('glacier').geometry.clone():new T.OctahedronGeometry(.5)
+    // Leave the broad base of each cluster just above the terrain.
+    const count=broken?(low?10:18):(low?8:13)
+    const mesh=new T.InstancedMesh(geo,elementalSurface(impacts.atlas,true),count)
     mesh.frustumCulled=false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     const transform=new T.Object3D(),center=enemy.pos.clone()
@@ -253,22 +255,24 @@ export function createSpellFx(scene,camera,hero,fx,forms){
       return {x,z,a,h:.45+Math.random()*.58,speed:Math.random()*2+1,
         base:ground(center.x+x,center.z+z)-center.y}
     })
+    if(broken)impacts.burst('shatter',center.clone().addScaledVector(up,radius*.6),radius*2)
     const until=enemy.frozen
     after(mesh,duration,u=>{
       if(!broken&&(enemy.dead||enemy.frozen!==until))return false
       mesh.position.copy(broken?center:enemy.pos)
-      mesh.material.opacity=.93*min(1,(1-u)*5)
+      mesh.material.uniforms.fade.value=min(1,(1-u)*5)
       shards.forEach(({a,x,z,h,speed,base},j)=>{
         if(broken){
           const k=u*(2-u)*speed
           transform.position.set(x*(.54+k),base+h+u*(speed*2.4-6*u),z*(.54+k))
           transform.rotation.set(a+u*9,speed*u*3,a-u*6)
-          transform.scale.set(.095,h*.41,.11).multiplyScalar(1-u)
+          transform.scale.set(.69,h*.67,.71).multiplyScalar(1-u)
         }else{
           const size=T.MathUtils.smoothstep(u*duration,.017*(j%4),.21)*min(1,(1-u)*6)
-          transform.position.set(x,base+.19*size-.27,z)
-          transform.rotation.set(.32+.13*sin(5*a),a,.16*cos(a*7),'YXZ')
-          transform.scale.set(.29,min(2.7,enemy.h*.64)*h,.31).multiplyScalar(size)
+          const length=min(3.2,enemy.h*.81)*h*size
+          transform.position.set(x,base+.396*length,z)
+          transform.rotation.set(.29+.14*sin(5*a),a,.16*cos(a*7),'YXZ')
+          transform.scale.set(1.36*length,length,1.65*length)
         }
         transform.updateMatrix()
         mesh.setMatrixAt(j,transform.matrix)
@@ -283,7 +287,8 @@ export function createSpellFx(scene,camera,hero,fx,forms){
     // Put the contact flash on the near surface instead of inside a large foe.
     const contact=at.clone()
     if(target)contact.lerp(camera.position,min(.32,target.h*.29/max(.1,at.distanceTo(camera.position))))
-    bloom(contact,i,[2.6,detonated?8:6,3.7,5.6,5][i],i===0?.36:.58)
+    impacts.burst(['storm','fire','soul','ice','storm'][i],contact,[2,detonated?6:4.6,3.3,4.4,5][i],detonated)
+    if(sheets[i])bloom(contact,i,[2.6,0,3.7,0,4.3][i],i===0?.36:.46)
   }
 
   function meteor(at){
@@ -302,8 +307,8 @@ export function createSpellFx(scene,camera,hero,fx,forms){
   }
   function land(at){
     wave(at,starfall.radius,0xffdf8a,.68)
-    bloom(at,1,8,.68)
+    impacts.burst('fire',at,6,true)
     fx.emit(at,0xffbf4f,4,24)
   }
-  return {launch,impact,meteor,land,ice,siphon,tick,clear}
+  return {launch,impact,meteor,land,ice,siphon,tick,clear,impacts}
 }

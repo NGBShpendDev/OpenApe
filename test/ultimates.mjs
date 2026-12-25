@@ -15,6 +15,7 @@ test('All sixteen specializations can train, equip and hit in game',{
    args:['--enable-unsafe-swiftshader','--no-first-run','--no-default-browser-check']})
  try{
    const page=await browser.newPage(),errors=[]
+   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
    page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
    await page.setViewport({width:1440,height:900})
    const source=await readFile(new URL('../main.js',import.meta.url),'utf8')
@@ -30,24 +31,62 @@ test('All sixteen specializations can train, equip and hit in game',{
           else book.train(id,i)
         }
       },
-      run(id){
+      interrupt(){
+        const e=enemies.find(e=>e.seal===1)
+        for(let i=0;i<80;i++)advance(.025)
+        e.burn=null
+        for(let i=0;i<4;i++)damage(e,8,1,{amount:1,color:starter.tint})
+        e.burn=null
+        const before=e.hp
+        handle('Digit6')
+        if(!dragon.casting)throw Error('unable to begin interruption check')
+        dragon.hurt(999)
+        for(let i=0;i<50;i++)advance(.025)
+        return [dragon.casting,dragon.charge,e.hp===before,dragon.life.resting]
+      },
+      run(id,n){
         const e=enemies.find(e=>e.seal===1)
         teleport(e.x,e.z)
         resetEnemy(e);e.hp=e.max=5000;e.cd=100;e.stunned=t+60
-        yaw=0;p.set(e.x,floor(e.x,e.z+3),e.z+3);lock(e)
+        yaw=0;p.set(e.x,floor(e.x,e.z+(id==='dragon'?6:3)),e.z+(id==='dragon'?6:3));lock(e)
         hp=50;quiet=100;mana=stamina=100
         save.dragonManual=true
         if(id!=='dragon')fighting.equip(id)
         const tick=n=>{for(let i=0;i<n;i++)advance(.025)}
         tick(24)
         if(id==='dragon'){
-          for(let i=0;i<4;i++)damage(e,8,1,{amount:1,color:starter.tint})
+          for(let i=0;i<3;i++)damage(e,8,1,{amount:1,color:starter.tint})
+          if(n===18){
+            fighting.equip('magic')
+            for(let i=0;i<5;i++)fighting.credit('magic')
+            handle('KeyZ');tick(92)
+            if(!document.querySelector('.dgUltimate').textContent.includes('Concord'))throw Error('missed combo')
+          }else damage(e,8,1,{amount:1,color:starter.tint})
           if(dragon.charge!==100)throw Error('missing dragon charge')
         }else for(let i=0;i<5;i++)fighting.credit(id)
+        e.burn=null
         const before=e.hp
         handle(id==='dragon'?'Digit6':'KeyZ')
         const name=id==='dragon'?dragon.ultimate[0]:fighting.action?.m.name
         if(id!=='dragon')tick(88)
+        else{
+          tick(13)
+          if(before!==e.hp||!dragon.casting||dragon.charge)throw Error('bad windup '+[before,e.hp,dragon.casting,dragon.charge])
+          const times=[]
+          renderer.info.autoReset=false
+          const snap=()=>{
+            renderer.info.reset()
+            const start=performance.now()
+            draw(t,p)
+            times.push(performance.now()-start)
+          }
+          let steps=0
+          while(e.hp===before&&steps++<40)tick(1)
+          tick(8)
+          for(let i=0;i<3;i++){snap();tick(1)}
+          window.qa.perf=[renderer.info.render.calls,times.sort((a,b)=>a-b)[1]]
+          renderer.info.autoReset=true
+        }
         return {name,dealt:before-e.hp,charge:id==='dragon'?dragon.charge:fighting.charge,
           freeze:e.frozen>t,burn:!!e.burn,hp,mana,stamina,ward:iceShell>t}
       }
@@ -81,11 +120,23 @@ test('All sixteen specializations can train, equip and hit in game',{
            document.querySelector('[data-ult="'+n+'"]').click()
          },{id,n})
          if(n===18)await shot('tree-'+key)
+         if(id==='dragon'&&n===19){
+           const original=await page.evaluate(()=>JSON.stringify(qa.save.skills.dragon))
+           await page.click('[data-line="'+(line==='ice'?'dark':'ice')+'"]')
+           await page.click('[data-knot="18"]')
+           assert.equal(await page.$('.inspector button'),null)
+           assert.equal(await page.evaluate(()=>JSON.stringify(qa.save.skills.dragon)),original)
+         }
          await page.keyboard.press('Escape')
-         const result=await page.evaluate(id=>qa.run(id),id)
+         const result=await page.evaluate(({id,n})=>qa.run(id,n),{id,n})
+         if(id==='dragon'){
+           await shot('concord-'+line+'-'+n)
+           console.log('calls, CPU ms',await page.evaluate(()=>qa.perf))
+         }
          console.log(key,n,result.name,result.dealt)
          assert.equal(result.name,ultimates[key][n-18][0])
          assert(result.dealt>0&&result.charge===0)
+         if(n===19&&id==='dragon')assert.deepEqual(await page.evaluate(()=>qa.interrupt()),[false,100,true,true])
          if(key==='fire')assert(result.burn)
          if(key==='ice')assert(result.freeze)
          if(key==='ice'&&n===19)assert(result.ward)
