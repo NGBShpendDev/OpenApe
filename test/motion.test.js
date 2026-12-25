@@ -159,3 +159,38 @@ test('A queued cast blends from the previous finish without missing release',()=
   p.step({spell:1,cast:1-releaseTime/castDuration})
   assert.ok(p.shaft(1.157).z>1.65)
 })
+
+test('Aimed casting shifts weight over planted boots and clears the head and knees on recovery',()=>{
+  const p=player(),state={locked:true,aimWeight:1}
+  for(let j=0;j<80;j++)p.step(state)
+  const anchors=['foot_l','foot_r'].map(p.at)
+  for(let spell=1;spell<=5;spell++){
+    let minX=0,maxX=0
+    for(let j=0;j<=66;j++){
+      p.step({...state,spell,cast:1-j/66})
+      const hip=p.at('pelvis')
+      minX=Math.min(minX,hip.x)
+      maxX=Math.max(maxX,hip.x)
+      for(const [i,foot] of ['foot_l','foot_r'].entries())assert.ok(p.at(foot).distanceTo(anchors[i])<.003)
+      const shaft=new T.Line3(p.shaft(-.905),p.shaft(1.157))
+      for(const bone of ['calf_r','calf_l','head','spine_03']){
+        const joint=p.at(bone)
+        assert.ok(shaft.closestPointToPoint(joint,true,new T.Vector3()).distanceTo(joint)>.16,spell+' '+bone+' '+j)
+      }
+    }
+    assert.ok(maxX-minX>.09)
+  }
+})
+
+test('A sideways dodge absorbs momentum on the lead leg and settles back into guard',()=>{
+  for(const direction of [-1,1]){
+    const p=player(),step=dodge=>p.step({dodge,dodgeYaw:direction*Math.PI/2,locked:true},1/60)
+    for(let j=0;j<40;j++)step(0)
+    const guard=p.at('pelvis')
+    for(let j=0;j<=28;j++)step(Math.max(0,1-j/(60*.46)))
+    assert.ok(p.at('pelvis').x*direction>.07)
+    assert.ok(guard.y-p.at('pelvis').y>.09)
+    for(let j=0;j<15;j++)step(0)
+    assert.ok(p.at('pelvis').distanceTo(guard)<.002)
+  }
+})

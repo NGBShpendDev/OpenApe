@@ -126,7 +126,7 @@ test('Patrol routes, wildlife and vault enemies update without relying on render
 })
 test('Gameplay imports and assembled realm preserve villagers, encounters and separate save flags',async()=>{
  globalThis.document.getElementById=()=>({addEventListener(){}})
- globalThis.document.body=globalThis.document.documentElement={classList:{toggle(){}}}
+ globalThis.document.body=globalThis.document.documentElement={classList:{toggle(){},contains(){return false}}}
  const game=await import('../main.js')
  assert.equal(typeof game.start,'function')
  const {furnish}=await import('../realm.js')

@@ -1,4 +1,4 @@
-import {orchardGallery} from './arcade.js'
+import {orchidGallery} from './arcade.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {fit} from './scene.js'
@@ -298,7 +298,7 @@ export async function buildVillages({scene,world,load,site}){
       inn(1,-9);market(-1,-7.7)
       tower(-10.24,7.68,13.44);tower(13.57,10.87,11.5)
     }
-    if(i===2)animations.push(orchardGallery(town,models.get('world/arcade'),solid,fire,scene,low))
+    if(i===2)animations.push(orchidGallery(town,models.get('world/arcade'),solid,fire,scene,low))
     assemble()
     if(i===0){
       animations.push(mill(town,12.38,2.12,-11.22))

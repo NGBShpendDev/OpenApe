@@ -58,7 +58,7 @@ kbd{font:600 12px Inter;display:inline-grid;place-items:center;min-width:24px;pa
 
 /* Hide the interface without suspending the simulation. */
 #overlay.scenic>*:not(#spellSight){visibility:hidden}
-#overlay.focusShot :is(#quest,#actions,#gearShortcut,#provisions,#radar,#progressCard):not(:hover,:focus-visible){opacity:.18}
+#overlay.focusShot :is(#quest,#actions,#gearShortcut,#provisions,#radar,#progressCard,#prompt,#compass){visibility:hidden}
 #spellSight{position:absolute;width:38px;height:38px;pointer-events:none;color:#fff5da;filter:drop-shadow(0 1px 2px #080e17)}
 #spellSight.acquired{color:#82fff3;filter:drop-shadow(0 0 3px #07887e) drop-shadow(0 1px 1px #041611)}
 #spellSight.hit{color:#ffe291}

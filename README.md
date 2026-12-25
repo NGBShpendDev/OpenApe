@@ -51,7 +51,23 @@ The [Blender armor](previews/heron-armor.png) follows six sockets on the existin
 
 ## The Mudwater Armory
 
-Open **I → Gear workshop** or **U → Workshop**. Filter the [collection](previews/riders-workshop.jpg) by ownership, gear slot or recipe. Select a piece to see how wearing it changes your stats. **Save worn** records your current weapon and outfit together in one of two loadouts. **Wear** equips that pair. Both loadouts belong to the current save.
+Open **U** for the [nine-slot armory](previews/guild-armor.jpg). Keep a weapon and outfit, then add a helmet, cuirass, gloves, boots, two different rings and an amulet. **Detail** lets you rotate an [individual piece](previews/guild-detail.jpg). The [full set preview](previews/guild-ice.jpg) shows the combined stat changes and any power you would lose. Return to a single piece to equip it. Select a worn armor piece or jewel to remove it. A helmet takes priority over the wizard hat or royal crown until removed.
+
+Visit **Maela** west of the Lantern Mire starting point, or use **I → River Guild**. You start with 65 gold. Ordinary enemies award 6 gold, elites and dungeon enemies award 14, and guardians, bosses and vault wardens award 60. A village market discounts its local set by 15%, rounded up to whole gold. The [merchant](previews/guild-shop.jpg) buys unequipped gear and supplies. Worn pieces, bound items and saved loadouts are protected. Buy back recent gear at its sale price with reinforcement intact. The ledger holds eight sales.
+
+Each regional set contains a weapon, four armor pieces, a ring and a pendant. The two-piece and six-piece bonuses stack. The four-piece power triggers on a hero hit with an independent eight-second cooldown. Watch the indicator above the gear shortcut. The Nightfall cuirass, pendant and Void crescent are exclusive to drops.
+
+| Set | Hunting grounds | 2 pieces | 4 pieces | 6 pieces |
+| --- | --- | --- | --- | --- |
+| Hartguard | Lantern Mire | +8 HP | Second wind restores 9 HP | +3% resistance |
+| Petalwing | Lumenwild | +2 mana/s | Nectar restores 16 mana and stamina | +3 stamina/s |
+| Emberhorn | Ashen Caldera | +4% damage | Flare adds 24 damage | +5% damage |
+| Icebound | Frostveil | +3% resistance | Ice shell reduces damage by 30% for 3 seconds | +18 HP |
+| Nightfall | Eclipse Reach | +5% damage | Soul harvest drains 15 HP | +3 mana/s |
+
+Run `blender -b --factory-startup --python-exit-code 1 -P blender/tide_armaments.py` from the game root to rebuild the joint-local meshes. With the local game running, use `node blender/tide_portraits.mjs` to render the 35 item portraits. Run `node --test test/guild.test.js` and `node test/guild.mjs` with the menu test browser setup to check trading, armor, presets and combat.
+
+Open **I → Gear workshop** or **U → Workshop**. Filter the [collection](previews/riders-workshop.jpg) by ownership, gear slot or recipe. Select a piece to see how wearing it changes your stats. **Save worn** records every slot in one of two loadouts. **Wear** restores that entire loadout. Both loadouts belong to the current save.
 
 | Craftable gear | Level to equip | Materials |
 | --- | --- | --- |
@@ -59,17 +75,17 @@ Open **I → Gear workshop** or **U → Workshop**. Filter the [collection](prev
 | [Duskflight](previews/riders-lineup.png), rider’s mantle | 4 | 2 logs, 6 herbs, 2 meals |
 | [Stormbell](previews/riders-stormbell.jpg), war hammer | 5 | 6 logs, 4 herbs, 1 camp ward |
 
-Duskflight with Tideglass grants **Moonrise** (+2 mana and +2 stamina per second). With Stormbell it grants **Thunderhead** (+5% damage and +3% resistance). Reinforce any owned weapon for +2% damage per rank or outfit for +4 maximum health per rank, up to +3. The workshop shows the material cost before you spend it. Crafting does not equip an item automatically.
+Duskflight with Tideglass grants **Moonrise** (+2 mana and +2 stamina per second). With Stormbell it grants **Thunderhead** (+5% damage and +3% resistance). Reinforce any owned weapon for +2% damage per rank or any other piece for +4 maximum health per rank, up to +3. The workshop shows the material cost before you spend it. Crafting does not equip an item automatically.
 
 The [Blender rider study](blender/armory/Riders.blend) checks both grips, the embroidered mantle and the casting pose. Run `sh blender/armory/riders.sh` to regenerate the study from game geometry. Run `node --test test/riders.test.js` for route and equipment checks and `node test/workshop.mjs` for the isolated browser playthrough.
 
 ![The first five weapons and three outfits](previews/mudwater-armory.jpg)
 
-Open the [armory](previews/armory.html) with **U**, the gear icons at the lower right, or **I → Armory**. Use **← / →** to browse and **↑ / ↓** to switch between weapons and outfits. Drag the model to rotate, scroll to zoom and double-click to reset. Hold **C** or press and hold the comparison button to see the equipped piece from the same angle. Press **Enter** on a selected piece to equip it.
+Open the [armory](previews/armory.html) with **U**, the gear icons at the lower right, or **I → Armory**. Use **← / →** to browse and **↑ / ↓** to move between slots. Drag the model to rotate, scroll to zoom and double-click to reset. Hold **C** or press and hold the comparison button to see the equipped piece from the same angle. Press **Enter** on a selected piece to equip it.
 
 During play, **[** and **]** switch weapons immediately. Hold **Shift** with either key to cycle outfits. Quick changes skip uncollected pieces and those above your hero level. Each save has its own collection. Older saves retain their equipped pieces with the level requirement waived and get credit for bosses already beaten.
 
-New heroes start with Common **Mirekeeper** and **Wayfarer**. The first ordinary kill drops Uncommon **Siltbloom**. After that, ordinary enemies have a 25% gear chance and elites and dungeon enemies have a 55% chance. Four consecutive misses guarantee a drop on the next eligible kill. Guardians, regional bosses and vault wardens always drop a specific Rare, Epic or Legendary piece. Select a missing item in the [armory](previews/mudtopia-loot-comparison.jpg) to find its source.
+New heroes start with Common **Mirekeeper** and **Wayfarer**. The first ordinary kill drops Uncommon **Siltbloom** unless already acquired. After that, ordinary enemies have a 25% gear chance and elites and dungeon enemies have a 55% chance. Four consecutive misses guarantee a drop on the next eligible kill. Guardians, regional bosses and vault wardens always drop a specific Rare, Epic or Legendary piece and a regional item. Regional rolls favor missing pieces until the whole set is collected. Select a missing item in the [armory](previews/mudtopia-loot-comparison.jpg) to find its source.
 
 [Crystals](previews/mudtopia-loot-drop.jpg) fly to you when you approach or after a few seconds. Click the [pickup card](previews/mudtopia-loot-pickup.jpg) or press **U** to compare the piece with your current gear. Gear can change hero damage, maximum health, damage resistance, and mana and stamina recovery. Level any skill to raise hero level. Duplicates reinforce the piece up to +3, adding two percentage points of weapon damage or four maximum health per rank. Further copies grant one camp ward each.
 
@@ -80,6 +96,12 @@ The [standalone viewer](http://127.0.0.1:4173/previews/armory.html) lets you mix
 The [Blender scale study](blender/armory/Armory.blend) contains all five weapons and static snapshots of the idle, casting and running poses. Inspect the [lineup](previews/armory-blender.png), [grip](previews/armory-grip.png), [clasps](previews/armory-clasps.png) and [gameplay view](previews/armory-game.jpg). The [editable clasps](blender/armory/WingClasps.blend) use beveled plates and vertex weights for three outfit colors. Their paired [GLB](art/armory/clasps.glb) attaches to the upper spine. Run `sh blender/armory/build.sh` to regenerate both Blender files, the GLB and grip checks. Preserve any manual changes before rebuilding. The script prints the temporary directory containing the new renders.
 
 ## Ape movement
+
+[Watch the 14-second gameplay preview](previews/flow/mudtopia-flow.mp4). The recording shows the game canvas without the HTML overlay. Follow the south road into Glowcap Hollow to see the [Firefly Arcade](previews/flow/sprint.jpg). The hanging rings and glass bays come from [Blender](blender/arcade.py). The paving shader approximates chandelier reflections using the view angle and spacing of the arches.
+
+On foot, hold **right-click** or **C** for [shoulder aim](previews/flow/aim.jpg). Fire with **left-click** or **1**. The ring follows the spell's assisted target. Tap the right button or press **T** to toggle lock. The view widens when a monster closes in, during a roll, or when sprinting. Reduced motion disables changes to the field of view and camera inertia. Press **Backquote** to toggle the travel HUD while keeping the aiming ring.
+
+Run **node test/flow.mjs** against the local server with puppeteer-core installed or set PUPPETEER_CORE to its entry point. QA_LOW=1 selects performance mode. QA_SHOTS and QA_REEL accept existing output directories. The test stages the Rootbound in an isolated Chrome profile with extra health and an initial stun to make the casting sequence repeatable.
 
 Try the [parkour sequence](previews/ape-parkour.webp). From the original Lantern Mire start, hold **Shift + S** with the starting camera, or face south and hold **Shift + W**. Follow the glowing marks over the sill, along the wall and onto the high platform. Keep moving to pull up automatically. Release direction as the ape catches to hang. **Space** kicks off a wall or climbs from a hang. **C** or moving away drops from a ledge. The in-game guide has a Parkour tab.
 
@@ -192,7 +214,9 @@ The [Blender flight study](blender/flight/Flight.blend) uses the same [pose samp
 | Aim, orbit and zoom | Drag or arrow keys, scroll wheel |
 | Arc bolt, fireburst, siphon | Click or hold 1, 2, 3 |
 | Glacial Lock and Stormcall | 4, 5 |
-| Lock or release target | T or right-click |
+| Lock or release target | T or tap right-click |
+| Shoulder aim on foot | Hold right-click or C |
+| Toggle HUD | Backquote |
 | Dodge, parry and eat | F, X, Q |
 | Quest journal and fast travel | J |
 | Interact or cancel work | E, Escape or move |
@@ -218,6 +242,22 @@ Press **B** to cycle styles or **Shift + B** to go back. Use **K → Fighting st
 | Warden | Catch a blow with **2** or parry with **X**. Use **3** for triple damage or **4** for double healing within three seconds. | Cathedral |
 | Sky | **2 → 1 → 3 → 4** launches, extends airtime and spends air hits on a dive. | Heavenfall |
 | Arcane | **1 → 2 → 3 → 5** marks, detonates, siphons and releases empowered lightning. | Astral Crown |
+
+### Branching finishers
+
+Land the two opening hits in order, then pick one of the highlighted keys. Each step gives you 2.4 seconds. The narrow bar above each key shows the time left. Taking damage, changing styles or travelling breaks the sequence. Standard attacks and the original chains still work.
+
+| Style | Opening | First choice | Second choice |
+|---|---|---|---|
+| Arcane | **1 → 4** | **2** Starfire adds 25% to Fireburst, including shatters. | **3** Moonwell restores 18 extra mana and halves the remaining Glacial Lock cooldown. |
+| Staff | **2 → 1** | **4** Iron Root boosts the slam and primes Thresh on **3**. | **5** Scissor Cut hits 25% harder and restores 8 stamina per strike. |
+| Elements | **1 → 2** | **3** Stormglass freezes dry foes and refreshes Forked Sky. | **5** Fulgurite widens Fault Line to 6 m and adds 30% damage. |
+| Warden | **Block or X parry → 3** | **1** Mercy heals 15 HP on hit. | **5** Belfry extends Toll to 8 m and grants 1.6 seconds of guard. |
+| Sky | **2 → 1**, airborne | **4** Osprey expands the dive to 8 m and refreshes Updraft. | **5** Tailspin adds 30% damage and lifts you again on the second hit. |
+
+[Watch the five styles in combat](previews/combo-finishers.mp4). This silent in-game capture uses an extra-health guardian with scripted attacks and replaces the HUD with input captions. The preview is separate from the game load.
+
+Run `node test/links.mjs` and `FULL=1 node test/links.mjs` with the local server and Puppeteer configuration below. Rebuild the five instanced ornaments with Blender in background mode using `-P blender/finishers.py`. To inspect the ten contact poses, run `node blender/exchange-sample.mjs --links` and then Blender with `-P blender/exchange-audit.py -- --links`.
 
 All five kits are immediately playable. Arcane uses your existing Magic XP and talents. The other four [skill trees](previews/fighting-styles-tree.jpg) each have six talents. Earn one point at 45, 110, 200, 320, 470 and 660 XP. Each connected technique grants 15 XP or 24 for a combo bonus or counter. Complete both branches to unlock the sixth talent.
 

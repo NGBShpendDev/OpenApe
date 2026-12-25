@@ -7,7 +7,7 @@ try{
  const page=await browser.newPage()
  await page.goto('http://127.0.0.1:'+(process.env.PORT||4173)+'/previews/armory.html')
  await page.evaluate(async()=>{
-   const T=await import('three'),{kitPart}=await import('./art/armory/tide.js'),{load}=await import('./scene.js')
+   const T=await import('three'),{displayPart}=await import('./art/armory/tide.js'),{load}=await import('./scene.js')
    const kit=await load('armory/tide')
    const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
    renderer.setSize(256,256)
@@ -17,20 +17,9 @@ try{
      const light=new T.DirectionalLight(color,p);light.position.set(x,y,z);scene.add(light)
    }
    cam.position.z=5
-   window.portrait=({id,slot,set})=>{
-     const pivot=new T.Group(),part=kitPart(kit,id)
-     pivot.add(part)
-     if(slot==='chest')for(const sign of [1,-1]){
-       const shoulder=kitPart(kit,set+'-shoulder')
-       shoulder.position.set(.051*sign,.076,-.018);shoulder.scale.x=sign;pivot.add(shoulder)
-     }
-     if(slot==='gloves'){
-       const hand=kitPart(kit,set+'-hand')
-       hand.position.set(.269,0,.029);pivot.add(hand)
-     }
+   window.portrait=({id,slot})=>{
+     const pivot=displayPart(kit,id),part=pivot.children[0]
      if(slot==='weapon'){part.position.y=-.75;part.rotation.z=-.7;part.position.set(0,-.88,0).applyQuaternion(part.quaternion)}
-     if(slot==='gloves')pivot.rotation.z=.88
-     if(slot==='amulet')pivot.rotation.z=Math.PI
      pivot.rotation.x=.26;pivot.rotation.y=slot==='boots'?-.88:-.36
      const bounds=new T.Box3().setFromObject(pivot,true),size=bounds.getSize(new T.Vector3())
      pivot.position.sub(bounds.getCenter(new T.Vector3()))

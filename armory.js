@@ -1,4 +1,4 @@
-import {slotNames,baseSlot,sockets,targetSlot,formatStats,orderByKey} from './tide.js'
+import {slotNames,baseSlot,sockets,targetSlot,orderByKey,setsFor} from './tide.js'
 import {setPanel} from './market.js'
 import {loadout} from './art/armory/catalog.js'
 import {studio} from './art/armory/studio.js'
@@ -57,7 +57,7 @@ export function gearHud(save,apply,equipment){
   }
 }
 
-export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,manage,shop,baseHealth=100,manaRate=9}){
+export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,manage,shop,region=0,baseHealth=100,manaRate=9}){
   let slot=gearCatalog[inspect]?targetSlot(gear,gearCatalog[inspect]):'weapon',view='front',preview
   const equipped=ids(gear)
   let selected={...equipped}
@@ -83,7 +83,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
       <div class="switch perspectives">
         ${button('view','front','Front')}${button('view','figure','Back')}
         ${button('view','detail','Detail')}${button('view','whole','Full length')}
-        ${button('view','cloak','Embroidery')}
+        ${button('view','cloak','Embroidery')}${button('view','piece','Detail')}
       </div>
       <small>Drag to rotate &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Double-click to reset</small>
     </div>
@@ -98,12 +98,23 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
   const find=sel=>root.querySelector(sel)
   const stage=find('.model')
   const compare=find('.compare')
-  const selection=()=>apply?{...equipped,[slot]:selected[slot]}:selected
+  let fullSet=false
+  function selection(){
+    const data=apply?{...equipped,[slot]:selected[slot]}:{...selected}
+    if(fullSet){
+      const set=gearCatalog[selected[slot]].set
+      for(const k of ['helmet','chest','gloves','boots','ring','amulet','weapon'])data[k]=set+'-'+k
+      if(data.ring2===data.ring)delete data.ring2
+    }else if(data.ring&&data.ring===data.ring2){
+      delete data[slot==='ring'?'ring2':'ring']
+    }
+    return data
+  }
   function compareWithWorn(held){
     if(compare.hidden||held===(compare.getAttribute('aria-pressed')==='true'))return
     compare.setAttribute('aria-pressed',held)
     compare.textContent=held?'Showing equipped':'Hold C to compare'
-    preview?.show(held?equipped:selection(),view,crowned)
+    preview?.show(held?equipped:selection(),view,crowned,0,slot)
   }
   function draw(step=0){
     const data=selection()
@@ -119,7 +130,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
     }).join('')
     frame.style.setProperty('--stone',item.rarity.color)
     frame.style.setProperty('--vista','url(art/regions/'+item.land.toLowerCase().replaceAll(' ','-')+'.webp)')
-    find('.position').textContent=String(index+1).padStart(2,'0')+' / '+String(items.length).padStart(2,'0')
+    find('.position').textContent=fullSet?'Full set':String(index+1).padStart(2,'0')+' / '+String(items.length).padStart(2,'0')
     frame.dataset.figure=['front','figure'].includes(view)
     for(const key of ['slot','view','item']){
       for(const el of frame.querySelectorAll('[data-'+key+']')){
@@ -127,7 +138,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
         if(key==='item')el.classList.toggle('worn',!!apply&&el.dataset.item===equipped[slot])
         if(key==='view'){
           const mode=el.dataset.view
-          el.hidden=mode==='cloak'?slot!=='outfit':['detail','whole'].includes(mode)&&slot!=='weapon'
+          el.hidden=mode==='piece'?!sockets.includes(slot):mode==='cloak'?slot!=='outfit':['detail','whole'].includes(mode)&&slot!=='weapon'
         }
       }
     }
@@ -136,49 +147,61 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
     const required=equipment?.required(item.id)??item.level
     const owned=!apply||Object.hasOwn(equipment.owned,item.id)
     const locked=apply&&required>equipment.level()
+    const broken=apply?equipment.active.filter(s=>!setsFor(data).some(n=>n.key===s.key&&n.count>=4)):[]
     const clash=item.slot==='ring'&&equipped[slot==='ring'?'ring2':'ring']===item.id
     if(apply)find('.wearing').innerHTML=!worn?'<div class="bare">Empty slot &nbsp; · &nbsp; Hero level '+equipment.level()+'</div>':`<button data-worn="${slot}" style="--worn:${worn.rarity.color}">
         ${portrait(worn)}<span><small>Equipped · ${worn.rarity.name}</small>${worn.name}${suffix(worn.id)}</span></button>`
     find('.description').innerHTML=`<div class="provenance"><b>${item.rarity.name}</b><span class="${locked?'need':''}">Lv. ${required}</span></div>
-      <h3>${item.name}${suffix(item.id)}</h3><div class="origin">${item.kind} · ${item.land}</div>
+      <h3>${fullSet?orderByKey[item.set].name:item.name+suffix(item.id)}</h3><div class="origin">${fullSet?'Full set preview':item.kind} · ${item.land}</div>
       ${apply?compareStats(equipment.stats,equipment.totals(data),slot,baseHealth,manaRate):''}
       ${item.set?setPanel(item,data):'<p>'+item.lore+'</p>'}
-      ${apply&&item.set?'<button data-try>Preview '+orderByKey[item.set].name+' set</button>':''}`
+      ${broken.length?'<div class="lostPower">Loses '+broken.map(s=>s.power).join(' · ')+'</div>':''}
+      ${item.set?'<button data-try aria-pressed="'+fullSet+'">'+(fullSet?'Return to single item':'Preview '+orderByKey[item.set].name+' set')+'</button>':''}`
     if(apply){
       const equip=find('[data-equip]')
       const same=equipped[slot]===item.id
       const remove=same&&sockets.includes(slot)
-      equip.disabled=clash||same&&!remove||!equipment.canWear(item.id)
+      equip.disabled=fullSet||clash||same&&!remove||!equipment.canWear(item.id)
       compare.setAttribute('aria-pressed',false)
       compare.textContent='Hold C to compare'
-      compare.hidden=same
-      equip.textContent=clash?'Worn on other hand':remove?'Unequip':same?'✓  Equipped':!owned?'Not collected':locked?'Requires level '+required:'Equip '+baseSlot(slot)
+      compare.hidden=same&&!fullSet
+      equip.textContent=fullSet?'Preview only':clash?'Worn on other hand':remove?'Unequip':same?'✓  Equipped':!owned?'Not collected':locked?'Requires level '+required:'Equip '+baseSlot(slot)
       const source=item.source.startsWith('Craft ')?item.source:'Drops from '+item.source
       const info=find('.commit small')
       info.textContent=!owned?source:locked?'Collected · Hero level '+equipment.level():
         required!==item.level?'Legacy gear · Level requirement waived':item.tier===0?item.source:
         rank===maxForge?'Fully reinforced · Extras grant a ward':'Reinforcement '+rank+' / '+maxForge+' · Upgrade in the workshop'
-      if(!owned&&shop&&item.price){
+      if(fullSet)info.textContent='Return to a single item to equip or buy it.'
+      if(!fullSet&&!owned&&shop&&item.price){
         const buy=document.createElement('button')
         buy.dataset.purchase=item.id
-        buy.textContent='Visit merchant · '+item.price+' gold'
+        buy.textContent='Visit merchant · '+equipment.price(item.id,region)+' gold'
         info.append(buy)
       }
     }
     const active=find('.pieces [aria-pressed=true]'),scroller=find('.pieces')
+    if(active&&scroller.scrollWidth>scroller.clientWidth){
+      const d=active.getBoundingClientRect().left-scroller.getBoundingClientRect().left
+      if(d<0)scroller.scrollLeft+=d
+      else if(d+active.offsetWidth>scroller.clientWidth)scroller.scrollLeft+=d+active.offsetWidth-scroller.clientWidth
+    }
     if(active&&scroller.scrollHeight>scroller.clientHeight){
       const d=active.getBoundingClientRect().top-scroller.getBoundingClientRect().top
       if(d<0)scroller.scrollTop+=d
       else if(d+active.offsetHeight>scroller.clientHeight)scroller.scrollTop+=d+active.offsetHeight-scroller.clientHeight
     }
-    preview?.show(data,view,crowned,step)
+    preview?.show(data,view,crowned,step,slot)
   }
   function suffix(id){
     return equipment?.owned[id]?' +'+equipment.owned[id]:''
   }
   function choose(category){
+    fullSet=false
     slot=category
-    if(!selected[slot])selected[slot]=list[slot].find(it=>equipment?.canWear(it.id)&&!Object.values(equipped).includes(it.id))?.id||list[slot][0].id
+    if(!selected[slot]){
+      const free=it=>!Object.values(equipped).includes(it.id)
+      selected[slot]=list[slot].find(it=>equipment?.canWear(it.id)&&free(it))?.id||list[slot].find(free)?.id||list[slot][0].id
+    }
     if(!['front','figure'].includes(view))view=slot==='outfit'?'figure':'front'
     find('.pieces').innerHTML=list[slot].map(({id})=>{
       const item=gearCatalog[id],color=item.rarity.color
@@ -192,7 +215,9 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
     draw()
   }
   function step(direction){
-    selected=cycleGear(selected,slot,direction)
+    fullSet=false
+    const i=list[slot].findIndex(it=>it.id===selected[slot])
+    selected[slot]=list[slot][(i+direction+list[slot].length)%list[slot].length].id
     draw(direction)
   }
   function wear(){
@@ -222,19 +247,15 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
     const {slot:category,item,step:delta,view:mode,worn}=b.dataset
     if(b.dataset.purchase)return shop(b.dataset.purchase)
     if(b.hasAttribute('data-try')){
-      const set=gearCatalog[selected[slot]].set
-      if(b.getAttribute('aria-pressed')==='true'){draw();return}
-      const full={...selection()}
-      for(const k of ['helmet','chest','gloves','boots','ring','amulet','weapon'])full[k]=set+'-'+k
-      delete full.ring2
-      b.setAttribute('aria-pressed','true')
-      b.textContent='Return to single item'
-      preview?.show(full,'front',crowned,1)
+      fullSet=!fullSet
+      if(!['front','figure'].includes(view))view='front'
+      draw(1)
       return
     }
     if(category)choose(category)
     if(worn){selected[worn]=equipped[worn];choose(worn)}
-    if(item&&item!==selected[slot]){
+    if(item&&(fullSet||item!==selected[slot])){
+      fullSet=false
       const dir=list[slot].findIndex(it=>it.id===item)-list[slot].findIndex(it=>it.id===selected[slot])
       selected[slot]=item
       draw(Math.sign(dir))

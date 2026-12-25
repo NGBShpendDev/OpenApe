@@ -1,3 +1,4 @@
+import {tiers,homeCost} from './homestead.js'
 import {roost} from './roost.js'
 import {elementOf} from './dragon-elements.js'
 import {styles,schools} from './styles.js'
@@ -23,9 +24,9 @@ const actions=[
 ]
 const supplies=[['logs','Cypress logs','Cut cypresses'],['herbs','Marsh herbs','Pick blue mushrooms'],['fish','Fresh fish','Fish by the skiff'],['meals','Cooked meals','Eat with Q'],['ward','Camp wards','Absorb one hit'],['pearls','River pearls','Trade with Ivo’s lamps'],['kills','Enemies slain','Lifetime total']]
 const portrait=key=>key==='pearls'?icon('skills'):key==='kills'?icon('play'):'<img alt="" src="art/hud/'+key+'.png">'
-export function createHud(save,skills,p,handle,equip,book,enemies=[]){
+export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[]){
  const dial=$('dial').getContext('2d')
- const map=createMinimap($('minimap'),p,enemies)
+ const map=createMinimap($('minimap'),p,enemies,sites.filter(s=>s.type==='merchant'))
  const gear=gearHud(save,equip,skills.equipment)
  let inspection
  const stock=supplies.filter(([key])=>key!=='kills'&&key!=='meals'&&key!=='pearls')
@@ -167,12 +168,13 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
   })
  }
  function open(code,dragon){
+  const local=sites.find(s=>s.type==='merchant'&&s.region&&dist(p,s.x,s.z)<s.range)?.region||0
   const wasOpen=panel.open&&current===code
   if(panel.open)panel.close()
   if(wasOpen)return
   current=code
   if(code==='Market'){
-    market(sheet,save,skills.equipment,id=>{inspection=id;open('KeyU')},dragon,inspection)
+    market(sheet,save,skills.equipment,id=>{inspection=id;open('KeyU')},dragon??local,inspection)
     inspection=null
     bookNav(panel,'KeyI')
     panel.showModal()
@@ -195,7 +197,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
     return
   }
   if(code==='KeyU'){
-    armory(sheet,{gear:save.gear,crowned:save.crowned,apply:gear.apply,back:()=>open('KeyI'),
+    armory(sheet,{region:local,gear:save.gear,crowned:save.crowned,apply:gear.apply,back:()=>open('KeyI'),
       shop:id=>{inspection=id;open('Market')},
       manage:id=>{inspection=id;open('Workshop')},
       equipment:skills.equipment,inspect:inspection,baseHealth:Math.round(100*skills.power('vitality'))-skills.equipment.stats.health,
@@ -218,9 +220,10 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
      const label=owned?(save.selected===i?'Selected · R':'Summon'):Math.min(save[b.food],cost)+' / '+cost+' '+b.food
      return '<button data-beast="'+i+'" '+(owned?'':'disabled')+'><span>'+b.name+'<small>'+b.mode+' · '+['Lantern Mire','Fisher’s Bend','Owlwatch'][i]+'</small></span><b>'+label+'</b></button>'
    }).join('')
-   const cost=Math.max(1,[3,5,8,2][save.house]-Number(skills.has('construction')))
+   const cost=homeCost(save.house,skills.has('construction'))
    sheet.innerHTML+='<div class="supplies">'+stock+'</div><h3 class="eyebrow">Companions · '+save.tamed.length+' / 3</h3><div class="mountList">'+mounts+'</div>'+
-   '<div class="homestead">'+icon('home')+'<span>Cypress Rise · '+['Unbuilt','Shack','Lodge','Lookout lodge'][save.house]+'<small>'+['Build a shack','Upgrade to a lodge','Build a lookout','Craft a ward'][save.house]+'</small></span><b>'+save.logs+' / '+cost+' logs</b></div>'
+   '<button class="homestead">'+icon('home')+'<span>Cypress Rise · '+tiers[save.house]+'<small>House plans & yard · Shift H</small></span><b>'+save.logs+' / '+cost+' logs ›</b></button>'
+   sheet.querySelector('.homestead').onclick=()=>{panel.close();handle('Home')}
    const {weapon,outfit}=loadout(save.gear)
    sheet.querySelector('h2').insertAdjacentHTML('afterend',`<button class="openForge"><img src="art/armory/icon-${weapon.id}.webp" alt="">
      <span>Armory &nbsp; <kbd>U</kbd><small>${weapon.name} · ${outfit.name}</small></span><b>›</b></button>`)
@@ -251,5 +254,18 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
   panel.showModal()
   panel.scrollTop=0
  }
- return {open,toast,stats,reveal,prompt,target,compass,cycleGear:gear.cycle,inspectDrop:id=>inspection=id}
+ const powers=document.createElement('div')
+ powers.id='setPowers'
+ $('overlay').append(powers)
+ let lastPowers=''
+ function setPowers(t,ready,shield){
+   const content=skills.equipment.active.map(set=>{
+     const wait=Math.ceil((ready.get(set.key)||0)-t)
+     const shell=set.key==='rime'&&shield>t
+     const label=shell?'Shield · '+Math.ceil(shield-t)+'s':wait>0?wait+'s':'Ready'
+     return `<span style="--aura:#${set.color.toString(16).padStart(6,'0')}">${set.power}<b>${label}</b></span>`
+   }).join('')
+   if(content!==lastPowers){powers.innerHTML=content;lastPowers=content}
+ }
+ return {pinHome:()=>{pin=[0,32]},setPowers,open,toast,stats,reveal,prompt,target,compass,cycleGear:gear.cycle,inspectDrop:id=>inspection=id}
 }

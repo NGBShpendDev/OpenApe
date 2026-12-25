@@ -1,0 +1,53 @@
+#sheet button.homestead{width:100%;text-align:left;cursor:pointer}
+#sheet button.homestead:hover{border-color:var(--gold)}
+#system:has(.estate){width:min(94vw,980px);padding:25px 30px;text-align:left}
+#system:has(.estate) h2{margin-bottom:12px}
+.estate button,.den button,.echo button{border:1px solid var(--line);background:#113539;color:var(--cream);font:600 13px Inter,sans-serif;cursor:pointer;padding:12px 16px}
+.estate button:disabled,.den button:disabled{cursor:default;color:#c0cdc9}
+.estate button:enabled:hover,.den button:enabled:hover,.echo button:enabled:hover{border-color:var(--gold);background:#244846}
+.estate .sitePlan{display:flex;align-items:center;gap:18px;padding:0 19px 0 10px;background:linear-gradient(100deg,#2d504a99,#18333a55);border-block:1px solid var(--line)}
+.estate .sitePlan img{width:128px;height:110px;object-fit:contain}
+.estate h3{margin:0;font:600 22px var(--serif);color:var(--gold)}
+#system .estate p{font-size:13px;line-height:1.5;margin:6px 0}
+.sitePlan button{flex:none;margin-left:auto}
+.sitePlan button:enabled,.den button:enabled,.echo [data-repeat]{background:#e7c484;color:#172320}
+.sitePlan button:enabled:hover,.den button:enabled:hover,.echo [data-repeat]:hover{background:#ffe5ac}
+.materials,.estate footer{display:flex;justify-content:space-between;gap:9px;color:#b3cbca;font-size:12px;padding:14px 0;flex-wrap:wrap}
+.materials span{color:var(--gold)}
+.estate footer{padding-bottom:0}
+.estate nav{display:flex;gap:6px;margin:0 0 12px}
+.estate nav button{flex:1;background:#0b1c21;color:#bdcdca;border-width:0 0 2px}
+.estate nav [aria-pressed=true]{color:var(--gold);border-color:currentColor;background:#27413e}
+.blueprints{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.estate .blueprint{display:flex;text-align:left;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(105deg,#193137,#081a21)}
+.blueprint img{width:24%;height:96px;object-fit:contain}
+.blueprint>span{flex:1}
+.blueprint strong{display:block;font:600 19px/1.15 var(--serif)}
+.blueprint small{display:block;margin:5px 0 8px;color:#b3cbca;font:400 12px/1.45 Inter,sans-serif}
+.blueprint:disabled img{opacity:.7;filter:saturate(.65)}
+.quote{display:flex;justify-content:space-between;align-items:center;gap:5px;color:var(--gold);font-size:11px}
+.quote b{color:var(--mint);text-align:right}
+:disabled .quote b{color:#a9b9b7}
+.den,.echo{display:grid;gap:14px}
+.den img{width:175px;margin:auto}
+#system .den p,#system .echo p{margin:0}
+.pads{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pads button{height:75px;border:1px solid var(--color);color:var(--color);background:color-mix(in srgb,var(--color) 12%,#09181c)}
+.pads button:disabled{cursor:default}
+[data-pad="0"]{--color:#ffa684}
+[data-pad="1"]{--color:#89d7ff}
+[data-pad="2"]{--color:#9de795}
+[data-pad="3"]{--color:#d2a7ff}
+.pads .lit,.pads button:enabled:active{background:var(--color);color:#06151c;box-shadow:0 0 18px color-mix(in srgb,var(--color) 40%,transparent)}
+@media(max-width:760px){
+ #system:has(.estate){padding:20px 15px}
+ .blueprints{grid-template-columns:1fr}
+ .estate .sitePlan{flex-wrap:wrap;padding:10px;gap:6px 12px}
+ .sitePlan div{flex:1}
+ .estate .sitePlan img{width:80px;height:90px}
+ .sitePlan button{width:100%}
+ .estate nav button{padding:10px 3px}
+ .blueprint img{height:82px}
+}
+.estate footer{align-items:center}
+.estate [data-survey]{padding:7px 13px;color:var(--gold)}

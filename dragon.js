@@ -252,7 +252,7 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
      if(training.trail>=60){training.trail-=60;train(15)}
    }
    lastAlt=ride===3?alt:0
-   const young=max(0,1-(grown.metres-1)/3),vault=p.x>800
+   const young=max(0,1-(grown.metres-1)/3),vault=p.x>800||root.userData.indoors
    const size=vault?min(.32,grown.metres/height):grown.metres/height
    let air=0,bank=0,speed=0
    if(intro){
@@ -286,6 +286,8 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
          if(vault&&occupied())goal.copy(p).addScaledVector(aim,-1.25)
        }
      }
+     const homeGoal=root.userData.homeGoal
+     if(homeGoal)goal.copy(homeGoal)
      const ground=floor(goal.x,goal.z)
      let distance=Math.hypot(goal.x-root.position.x,goal.z-root.position.z)
      if(reset||distance>13){
@@ -295,7 +297,7 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
      }
      walking=damp(walking,travel/dt>1.1||distance>1?1:0,6,dt)
      air=vault?0:max(smoothstep(p.y-ground,.43,1.6),walking*smoothstep(distance,.47,1.5))
-     goal.y=max(ground,p.y-.15)+nuzzle*max(0,1.05-2.09*size)+air*(.69+.1*sin(4*t))
+     goal.y=homeGoal?ground+.18:max(ground,p.y-.15)+nuzzle*max(0,1.05-2.09*size)+air*(.69+.1*sin(4*t))
      const dx=goal.x-root.position.x,dz=goal.z-root.position.z
      root.position.lerp(goal,1-Math.exp(-dt*(nuzzle?7:4)))
      root.position.y=max(root.position.y,floor(root.position.x,root.position.z))

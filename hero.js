@@ -1,3 +1,5 @@
+import {kingfisher,fur} from './art/hero/kingfisher.js'
+import {orderByKey} from './tide.js'
 import {dressKit,kitPart} from './art/armory/tide.js'
 import * as T from 'three'
 import { Rig } from './art/hero/rig.js'
@@ -21,13 +23,15 @@ function mesh(parent, geometry, material) {
 
 // Loft the irregular brim and the folded point as one continuous piece of felt.
 // Each section is radius, height, sideways bend, aft bend, wrinkle, edge tint.
-function millinery(head,weave) {
+function millinery(head,weave,plume) {
   const hat = new T.Group()
   hat.position.set(0,.237,.053)
   head.add(hat)
+  hat.add(plume)
+  let backStone
   const ink = 0x17161b, silk = 0x324041, gold = 0xbf9854, seam = 0x39251b
   const profile = [
-    [.135,.002,0,0,.002,ink], [.25,-.006,0,0,.014,ink], [.36,.016,0,0,.040,silk],
+    [.11,.002,0,0,.002,ink], [.25,-.006,0,0,.014,ink], [.36,.016,0,0,.040,silk],
     [.369,.018,0,0,.041,gold], [.37,.025,0,0,.041,gold], [.355,.027,0,0,.04,ink],
     [.29,.017,0,0,.023,silk], [.194,.019,0,0,.004,silk],
     [.185,.032,0,0,.004,gold], [.184,.046,0,0,.004,gold], [.182,.05,0,0,.004,seam],
@@ -43,7 +47,9 @@ function millinery(head,weave) {
   profile.forEach(([r,y,x,z,w,c],j)=>{
     for (let i=0;i<=48;i++) {
       const a=tau*i/48, ri=r*(1+.027*sin(a*3+.35*j))
-      pos.setXYZ(j*49+i, x+ri*sin(a), y+w*(sin(2*a+.2)+.45*cos(3*a)+.15*sin(7*a)), z+ri*cos(a))
+      // Taper the lining down to the nape while keeping the eyes clear.
+      const lining=j===0?.019*(1-cos(a)):0
+      pos.setXYZ(j*49+i, x+ri*sin(a), y-lining+w*(sin(2*a+.2)+.45*cos(3*a)+.15*sin(7*a)), z+ri*cos(a))
       colors.push(...new T.Color(c).multiplyScalar(.94+.13*cos(6*a+j*.22)).toArray())
     }
   })
@@ -53,6 +59,7 @@ function millinery(head,weave) {
   const jewel = new T.MeshStandardMaterial({color:0x6bffe6,emissive:0x1ec0ad,emissiveIntensity:.8})
   for(const side of [-1,1]) {
     const pin=mesh(hat,new T.OctahedronGeometry(.041),jewel)
+    if(side===-1)backStone=pin
     pin.position.set(0,.075,.178*side)
     pin.scale.set(.73,1.23,.42)
   }
@@ -83,6 +90,8 @@ function millinery(head,weave) {
   const original=dye.array.slice()
   const color=new T.Color()
   function tailor(item){
+    plume.visible=item.id==='wanderer'
+    backStone.visible=!plume.visible
     dye.array.set(original)
     jewel.color.setHex(item.id==='wanderer'?0x6bffe6:item.color)
     jewel.emissive.setHex(item.id==='wanderer'?0x1ec0ad:item.color)
@@ -99,7 +108,8 @@ function millinery(head,weave) {
 }
 
 function embroidery() {
-  const n=384
+  if(fabrics.has('wanderer'))return fabrics.get('wanderer')
+  const n=512
   const data=new Uint8Array(n*n*4)
   for(let i=0;i<n*n;i++){
     const u=abs((i%n)/(n-1)-.5)*2,v=1-Math.floor(i/n)/(n-1)
@@ -110,14 +120,25 @@ function embroidery() {
       abs(diamond-.44)<.019 || abs(diamond-.52)<.009 || crescent ||
       u<.019 && v>.51 && v<.72 || u+3*abs(v-.74)<.066 ||
       abs(moon-.296)<.008 && sin(Math.atan2((v-.34)*3,u)*32)>0
-    const fade=.85+.1*sin(2*i)+.085*sin(i*17.41)+.16*cos(v*PI)
-    const rgb=thread?[216,177,113]:border<.16?[24,26,27]:[33,63,63]
+    // Graduated feathers flank the crescent, echoed by dark jacquard.
+    const row=(v-.27)*15+u*2.36
+    const barb=abs(row-Math.round(row))
+    const wing=row>=1&&row<6&&u>.18&&u<.81-.021*row*row&&diamond>.56
+    const stitch=wing&&(barb<.077||u>.78-.021*row*row)
+    const star=abs(u-.69)+abs(v-.787)*2
+    const damask=cos(u*29)*cos(v*46)
+    const fade=.93+.08*sin(2*i)+.06*sin(i*17.41)+.095*cos(v*PI)
+    const rgb=thread||stitch||abs(star-.073)<.014?[218,177,103]:
+      border<.16?[24,26,27]:star<.039?[107,214,198]:wing?[33,102,102]:
+      damask>.3?[35,73,76]:[28,57,62]
     data[i*4]=min(255,rgb[0]*fade)
-    data[i*4+1]=rgb[1]*fade
+    data[i*4+1]=min(255,rgb[1]*fade)
     data[i*4+2]=rgb[2]*fade
     data[i*4+3]=255
   }
   const map=new T.DataTexture(data,n,n)
+  map.anisotropy=4
+  fabrics.set('wanderer',map)
   map.generateMipmaps=true
   map.minFilter=T.LinearMipmapLinearFilter
   map.magFilter=T.LinearFilter
@@ -144,9 +165,17 @@ function fabric(){
   return tex
 }
 const fabrics=new Map()
-function mantle(chest,weave,clasps) {
+function mantle(chest,weave,clasps,pins) {
   const drape = new T.PlaneGeometry(1,1,32,24)
   const cloth = new T.MeshStandardMaterial({map:embroidery(),side:T.DoubleSide, roughness:.87,bumpMap:weave,bumpScale:.0017})
+  cloth.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',`
+      #include <metalnessmap_fragment>
+      float brocade=smoothstep(.09,.38,diffuseColor.r-diffuseColor.b);
+      metalnessFactor+=.41*brocade;
+      roughnessFactor-=.43*brocade;
+    `)
+  }
   const cape=mesh(chest,drape,cloth)
   cape.frustumCulled=false
   const felt=new T.MeshStandardMaterial({color:0x334344,map:weave,bumpMap:weave,bumpScale:.003})
@@ -165,7 +194,6 @@ function mantle(chest,weave,clasps) {
   hood.scale.y=.88
   const chain=new T.InstancedMesh(new T.TorusGeometry(.019,.004,5,9),gold,13)
   const link=new T.Object3D()
-  const pins=new T.Group()
   chest.add(chain,pins,clasps)
   const wings=clasps.getObjectByName('WingClasps')
   // The paired clasp is one Blender mesh. RGB stores the weights for
@@ -177,9 +205,6 @@ function mantle(chest,weave,clasps) {
   wings.material=new T.MeshStandardMaterial({vertexColors:true,metalness:.48,roughness:.33})
   wings.castShadow=true
   for(const side of [-1,1]){
-    const boss=mesh(pins,new T.CylinderGeometry(.048,.054,.015,8),gold)
-    boss.position.set(.192*side,.121,-.157)
-    boss.rotation.set(-1.54,-.5*side,.69*side)
     for(let j=side>0?1:0;j<7;j++){
       link.position.set(.026*j*side,.018+.0021*j*j,-.218+.00048*j*j)
       link.rotation.x=j%2?.1:1.23
@@ -192,6 +217,7 @@ function mantle(chest,weave,clasps) {
   function tailor(item){
     style=item.id
     pins.visible=style==='wanderer'
+    chain.visible=!pins.visible
     clasps.visible=!pins.visible
     if(clasps.visible){
       const enamel=new T.Color(item.cloth),metal=new T.Color(item.metal)
@@ -328,7 +354,7 @@ function ward(body) {
 
 const weapons=new Map()
 export async function createHero(load,gear) {
-  const [model,stave,clasps,armor,kit] = await Promise.all([load('hero/ape'),load('hero/staff'),load('armory/clasps'),load('hero/heron'),load('armory/tide')])
+  const [model,stave,clasps,armor,kit,plumes] = await Promise.all([load('hero/ape'),load('hero/staff'),load('armory/clasps'),load('hero/heron'),load('armory/tide'),load('hero/kingfisher')])
   const root=new T.Group(), body=new T.Group(), staff=new T.Group()
   root.add(body)
   body.add(model,staff)
@@ -343,9 +369,11 @@ export async function createHero(load,gear) {
     o.material=o.material.clone()
     o.material.roughness=.76
     o.material.metalness=.04
+    if(o.name==='BAYC_Head_Cheetah_GEO')o.material.onBeforeCompile=fur
     if(o.name==='BAYC_Fur_Cheetah_GEO'){
       // Fit the original bare toes inside the wizard's leather lasts.
       o.material.onBeforeCompile=shader=>{
+        fur(shader)
         shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>
           float toe=(1.-smoothstep(.073,.145,position.y))*smoothstep(.022,.135,position.z);
@@ -373,11 +401,12 @@ export async function createHero(load,gear) {
     return mount
   }
   const armorKit=dressKit(kit,socket)
-  let helmet
+  let helmet,lastChest
   const weave=fabric()
   const enamel=heronArmor(armor,socket,weave)
-  const hat=millinery(socket('head'),weave)
-  const cloak=mantle(socket('spine_05'),weave,clasps)
+  const decorations=kingfisher(plumes)
+  const hat=millinery(socket('head'),weave,decorations.plume)
+  const cloak=mantle(socket('spine_05'),weave,clasps,decorations.pins)
   // The feet and forearm bracers move with the original flexion controls.
   const leather=new T.MeshStandardMaterial({color:0x4f362b,map:weave,roughness:.66})
   const brass=new T.MeshStandardMaterial({color:0xb88d53,metalness:.53,roughness:.46})
@@ -437,16 +466,22 @@ export async function createHero(load,gear) {
       hat.tailor(outfit)
       hat.trim.dress(outfit)
       cloak.tailor(outfit)
-      enamel(outfit)
+      // The outfit still determines the cloak and hat.
       brass.color.setHex(outfit.metal)
       leather.color.setHex(outfit.id==='wanderer'?0x4f362b:outfit.cloth)
       if(outfit.id!=='wanderer')leather.color.multiplyScalar(.34)
+    }
+    if(previous?.outfit!==outfit||lastChest!==data?.chest){
+      lastChest=data?.chest
+      enamel(lastChest?orderByKey[lastChest.split('-')[0]]:outfit)
     }
     previous=next
   }
   function update(dt,t,state) {
     hat.dress(state.crowned,helmet)
-    armorKit.animate(globalThis.document?.body?.classList.contains('reduced')?0:t)
+    const reduced=globalThis.document?.body?.classList.contains('reduced')
+    armorKit.animate(reduced?0:t)
+    decorations.update(dt,t,state,reduced)
     for(const pivot of orbits)pivot.rotation.z=t*pivot.userData.orbit
     return animate(dt,t,state)
   }

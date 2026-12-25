@@ -72,7 +72,7 @@ export function disciplinePage(panel,save,book,fighting,magic){
         <div class="sequence"><b>${s.chain}</b><p>${s.hint}</p></div>
         <div class="linkGuide"><b>${routes[id].open.join(' → ')} → Choose</b>
         ${routes[id].branches.map(b=>`<p><kbd>${b.key}</kbd> <strong>${b.name}</strong> · ${b.text}</p>`).join('')}
-        <small>Land each hit within ${windowSeconds}s. Taking damage breaks the chain.</small></div>
+        <small>Choose within ${windowSeconds}s of each hit. Taking damage breaks the chain.${id==='sky'?' Stay airborne.':id==='warden'?' A timed X parry also works.':''}</small></div>
         ${s.moves.map((m,i)=>`<div class="move"><kbd>${m.ultimate?'Z':i+1}</kbd><div><b>${m.name}</b>
         <p>${m.description||notes[i]}</p></div></div>`).join('')}
         <small>${id==='magic'?'Defeat enemies for Magic XP.':'Earn XP on hit. Each talent after the first adds 10% base damage and 4% ultimate damage.'} Combos and counters fill Z faster.</small>

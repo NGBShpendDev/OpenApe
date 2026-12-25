@@ -60,6 +60,7 @@ export async function sample(){
   for(let j=0;j<180;j++){
     const t=j/60
     hero.update(1/60,t,{speed:t<1?8.525:0,cast:t>1&&t<1.55?1-(t-1)/.55:0,spell:1,
+      aimWeight:t>1.55&&t<2?Math.min(1,(t-1.55)*10):0,locked:t>1.55&&t<2,
       dodge:t>2&&t<2.46?1-(t-2)/.46:0})
     if(j%6===0)rig.frame(j)
   }

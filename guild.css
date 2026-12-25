@@ -63,7 +63,9 @@
 #sheet .appraise small{text-transform:uppercase;letter-spacing:.09em}
 .itemPower,.tradeDelta{font:13px/1.45 Inter}
 .tradeDelta{font-size:12px;color:#d4c2a0}
-.minus{color:#ffa38e}
+.minus,.lostPower{color:#ffa38e}
+.lostPower{font:600 12px Inter;margin-top:7px}
+#sheet .atelier button[data-try][aria-pressed=true]{border-color:var(--stone);color:var(--stone)}
 .shopTools{margin-top:6px}
 #sheet .shopTools [data-trade]:enabled{background:linear-gradient(#f6da99,#ba8b42);color:#120e09}
 #sheet .shopTools [data-trade]:disabled{color:#cebc98}
@@ -113,3 +115,9 @@
  .gearKeys{display:flex}
  .gearKeys>span{display:none}
 }
+#setPowers{position:absolute;right:var(--edge);bottom:calc(var(--edge) + clamp(54px,4.5vw,79px));display:grid;gap:4px;pointer-events:none}
+#setPowers span{display:flex;align-items:center;gap:10px;justify-content:space-between;background:linear-gradient(90deg,#0f1010ba,#141215f2);border-right:2px solid var(--aura);padding:5px 8px;color:#ffe7bf;font:600 13px var(--serif)}
+#setPowers b{font:600 11px Inter;color:var(--aura)}
+.ridingDragon #setPowers,.watching #setPowers,#overlay:has(#gearNotice:not([hidden])) #setPowers{display:none}
+@media(max-width:830px),(max-height:560px){#setPowers{bottom:8px;right:6px}}
+@media(max-width:660px){#setPowers{display:none}}

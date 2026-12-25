@@ -16,13 +16,19 @@ function spellPose(u,spell,branch) {
   const strike=pulse(u,.036,releaseTime,.16,.44)
   const follow=pulse(u,.115,.22,.245,castDuration)
   const fire=spell===2, drain=spell===3, ice=spell===4, storm=spell===5
+  // Load the rear leg, drive the shoulder and then return the shaft in
+  // an arc. The last two accents begin after the 95–155 ms release hold.
+  const drive=pulse(u,.024,.103,.142,.325)
+  const check=pulse(u,.158,.232,.246,.36)
+  const returnArc=pulse(u,.221,.358,.376,.55)
+  const side=ice||drain?-1:1
   return {
-    wind,strike,follow,
+    wind,strike,follow,drive,check,returnArc,
     // The free hand guides each element while the right wrist holds the socket.
-    bank:(fire?-.21:drain?.19:ice?-.24:storm?.16:.09)*follow,
-    guide:(drain?.24:fire?-.47:ice?-.61:storm?-.86:-.25)*strike,
+    bank:(fire?-.21:drain?.19:ice?-.24:storm?.16:.09)*follow+.095*side*returnArc,
+    guide:(drain?.24:fire?-.47:ice?-.61:storm?-.86:-.25)*strike-.28*returnArc,
     recoil:(branch?.34:.19)*follow,
-    spiral:(fire?.44:drain?-.51:ice?.36:storm?-.39:.14)*follow,
+    spiral:(fire?.44:drain?-.51:ice?.36:storm?-.39:.14)*follow+(drain?.32:ice?-.29:storm?.29:-.14)*returnArc,
     lift:storm ? strike+.65*follow : 0,
     sweep:ice ? follow : 0,
     pull:drain ? follow : 0,
@@ -102,6 +108,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
   let reach=0,stroke=0,defense=0
   const axis=new Vector3(), pivot=new Vector3()
   let lastCast=0, lastBolt=-10, arc=0, previousSpell, interrupted
+  let catchAge=1,catchX=0,catchZ=0
 
   // In model space the thigh and shin start 0.046 and -0.108 radians
   // forward of vertical. Solve to the ankle, then cancel the parent's delta
@@ -162,13 +169,26 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     }
     previousSpell=spell
     lastCast=cast
-    const {wind,strike,follow,lift,sweep,pull,slam,combo}=spell
+    const evade=state.ride ? 0 : pulse(1-dodge,0,.24,.76,1)
+    // When a bolt is followed by a roll, fold in the casting arm after
+    // launch. Keep a clean history for the next chained spell.
+    const foldArms=evade*smoothstep(age,.155,.24)
+    const gesture=foldArms?{...spell}:spell
+    if(foldArms)for(const key in gesture)gesture[key]*=1-foldArms
+    const {wind,strike,follow,lift,sweep,pull,slam,combo,drive:thrust,check,returnArc}=gesture
     const ward=state.guarded?.74:0
     defense=damp(defense,state.technique?0:ward,22,dt)
     const guard=max(pulse(1-parry,0,.15,.58,1),defense)
     const flinch=pulse(1-hit,0,.16,.18,.94)
-    const evade=state.ride ? 0 : pulse(1-dodge,0,.24,.76,1)
     const dx=sin(state.dodgeYaw||0),dz=cos(state.dodgeYaw||0)
+    // Keep the landing direction through the recovery, even if the player
+    // pivots immediately. Leave root travel and the next input untouched.
+    if(dodge>0){
+      catchAge=-dodge*.46
+      catchX=dx;catchZ=dz
+    }else catchAge+=dt
+    if(!grounded||pk||state.technique||cast>.85||work)catchAge=1
+    const catchWeight=pulse(catchAge,-.076,.008,.028,.22)
     // Push off before folding the legs. Reach across the lead shoulder
     // on entry, then open the feet early enough to catch the exit.
     const fold=pulse(1-dodge,.11,.345,.665,.94)*(1-ride)
@@ -200,17 +220,24 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     const breath=sin(2.32*t)+.24*sin(4.64*t-.7)
     const shift=idle*sin(1.13*t+.45)
     const swing=gait*cos(stride+.36)
-    const sight=(state.aimWeight||0)*(1-evade)*(1-guard)*(1-stow)*(1-min(1,cast*2.7))*(state.technique?0:1)
+    // Carry the sighting stance into the first few frames of the cast.
+    const casting=cast?smoothstep(1-cast,0,.19)*smoothstep(cast,0,.38):0
+    const sight=(state.aimWeight||0)*(1-evade)*(1-guard)*(1-stow)*(1-casting)*(state.technique?0:1)
     const bank=turn*moving
     const push=drive*(1-air)*(1-ride)
     const lean=(state.dragonFlight?.air||0)*.18+(state.dragonFlight?.dive||0)*.16+act.lean+.045+(pk?.lean||0)+.32*gait*mz+.18*push+.13*ride+.39*tuck+.48*cushion+
+      .24*catchWeight-.082*wind-.073*check+.048*returnArc+
       1.25*evade+.1*ready+.15*strike+.17*slam-.15*lift-.22*flinch+.29*stroke+.016*breath
-    const twist=-.26*sight+act.twist+(pk?.twist||0)+.22*swing*mz+.17*lead*tuck+.14*wind+.42*strike-.26*pull+.39*sweep-.32*guard+
+    const twist=-.26*sight+act.twist+(pk?.twist||0)+.22*swing*mz+.17*lead*tuck-.09*wind+.42*strike-.26*pull+.39*sweep-.32*guard+
+      .12*check-.19*returnArc+.21*catchWeight*catchX+
       .19*evade+.25*flinch+.15*stroke+.06*shift+.54*combo
-    const tilt=act.bank+spell.bank+(pk?.tilt||0)-.3*bank-.18*mx*gait-.16*evade*dx-.14*flinch+.055*swing+.045*shift-.29*brace
-    const pelvisYaw=.11*sight+.24*act.twist-.115*swing*mz+.095*strike+.08*guard+.11*mx*gait
+    const tilt=act.bank+gesture.bank+(pk?.tilt||0)-.3*bank-.18*mx*gait-.16*evade*dx-.14*flinch+.055*swing+.045*shift-.29*brace-.18*catchWeight*catchX
+    const weight=(1-air)*(1-ride)*(1-evade)*(1-.75*gait)*free
+    const pelvisYaw=.11*sight+.24*act.twist-.115*swing*mz+.095*strike+.08*guard+.11*mx*gait+
+      weight*(act.hipTurn+.12*thrust-.11*wind-.07*returnArc)
     const pelvisQ=set('pelvis',0,pelvisYaw,.052*gait*sin(stride)-.04*shift-.09*bank)
-    const compression=act.sink+.24*spell.recoil+.031+.012*breath*idle+.04*ready+.036*guard+.041*strike+.052*slam+
+    const compression=act.sink+.24*gesture.recoil+.031+.012*breath*idle+.04*ready+.036*guard+.041*strike+.052*slam+
+      .104*catchWeight+.028*wind+.023*returnArc+
       .23*cushion+.31*evade+.105*reach+.055*stroke+.065*abs(push)+.07*flinch
     const lateral=abs(mx)*gait
     const stance=.71+.12*sprint-.34*lateral
@@ -220,6 +247,8 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     pelvis.position.y-=sink+(pk?.sink||0)
     pelvis.position.x+=(pk?.sway||0)+.044*shift+.035*gait*sin(stride)+.066*bank+.11*evade*dx+.055*guard
     pelvis.position.z+=.082*push+.082*strike-.04*wind+.09*evade*dz+.044*reach
+    pelvis.position.x+=weight*(act.hipX-.043*wind+.068*thrust-.029*returnArc+.084*catchX*catchWeight)
+    pelvis.position.z+=weight*(act.hipZ+.039*thrust-.07*check+.086*catchZ*catchWeight)
     // Rotate the tucked body about the axis perpendicular to the dodge,
     // leaving root travel, facing, and follow camera under game control.
     const angle=state.ride ? 0 : -tau*smoothstep(dodge,.075,.925)
@@ -252,7 +281,8 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       // A shuffle needs a wider base and a shorter contact than a sprint.
       const width=.145-.04*gait+.05*ready+.06*reach+.153*lateral
       let x=s*max(.087,width+s*offset*gait*mx)
-      let z=-.035+offset*gait*mz+s*(.054*idle+.095*ready+.115*strike+.09*reach)
+      // The hips shift above fixed ankles during a stationary cast.
+      let z=-.035+offset*gait*mz+s*(.054*idle+.095*ready+.09*reach)
       let y=.112+gait*((.105+.21*sprint)*heel+.12*kick)*(1-.55*lateral)
       let pitch=gait*(.82*kick-.13*pulse(u,.68,.84,.87,1))*mz
       y=max(y,.112*cos(pitch)+.312*sin(pitch))
@@ -307,13 +337,15 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       const balance=s*lead*tuck*(1-strike)
       const arm=right ? -.26+.32*pump+.22*wind-.67*strike-.78*lift+.56*pull-.42*stroke-.54*guard-.29*cushion :
         -.08+.79*pump+.47*strike-.61*wind-.78*reach-.82*guard-.52*ride-.65*slam
+      // Open the elbow on recovery so the shaft clears the rear knee and hat.
       const spread=.26+.05*breath*idle+.12*ready+.13*gait+.34*air+.28*descent+.21*evade-.36*brace+
-        (right?.18*wind+.34*sweep+.18*strike:.48*strike+.4*evade+.33*flinch)
+        (right?.18*wind+.34*sweep+.18*strike+.35*returnArc:.48*strike+.4*evade+.33*flinch)
       const reachUp=pk?1.82*pk.hands+.45*pk.pull:0
       const open=pk?.vault||0
-      set('upperarm_'+side,arm-sight*(right?.41:.91)+(right?act.right+spell.recoil:act.left+spell.guide)+.52*balance-.8*evade+.14*flinch+(right?0:.32*brace)-reachUp+(right?.99:.26)*open,
+      const catchArm=catchWeight*(.21*s*catchX-.23*catchZ)
+      set('upperarm_'+side,arm+catchArm-sight*(right?.41:.91)+(right?act.right+gesture.recoil:act.left+gesture.guide)+.52*balance-.8*evade+.14*flinch+(right?0:.32*brace)-reachUp+(right?.99:.26)*open,
         -s*(.16+.28*guard+.14*reach),-s*(PI/2-act.open-spread*free-.22*(1-free)-.83*(right?open:0)-.5*(pk?.wall||0)),'XYZ')
-      const elbow=right ? -.97+.68*strike-.25*wind-.48*pull+.23*stroke :
+      const elbow=right ? -.97+.68*strike-.25*wind-.48*pull+.23*stroke-.26*check-.21*returnArc :
         -.29-.77*gait+.24*pump-.38*ride-.51*guard+.09*reach-.43*tuck
       set('lowerarm_'+side,elbow+sight*(right?.24:-.3)+(right?act.reach:0)-.12*ready-.24*flinch-.76*evade+(right?0:.74*brace),-s*(right?.21+.36*guard:.31+.21*guard))
       set('hand_'+side,right?.13-.19*strike+.27*wind:.05+.18*pump,0,-s*(.09+.18*guard))
@@ -329,8 +361,8 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     const carry=.125*idle*(1-strike)*(1-guard)*(1-reach)*free
     staff.rotation.set(act.pitch+.05+.04*breath-.67*gait+.11*swing-.6*evade-.48*wind-.65*cushion+
       (.21*descent-.53*tuck-.31*rise*air)*(1-strike)+
-      (1.04+.63*gait)*strike+.38*follow-.95*lift-.68*pull+.49*slam+.81*stroke+.22*guard,
-      .07+.45*sweep+.31*combo,act.roll+spell.spiral+.16+carry+.11*swing+.18*wind-.34*strike-.65*sweep-.99*guard+.25*air+combo+.34*cushion,'ZXY')
+      (1.04+.63*gait)*strike+.38*follow-.95*lift-.68*pull+.49*slam+.81*stroke+.22*guard-.27*returnArc-.42*catchWeight,
+      .07+.45*sweep+.31*combo,act.roll+gesture.spiral+.16+carry+.11*swing+.18*wind-.34*strike-.65*sweep-.99*guard+.25*air+combo+.34*cushion+.24*catchWeight,'ZXY')
     // Turn the line across the knuckles toward the shaft. Limit wrist
     // deviation and let the existing forearm twist joints share the rotation.
     across.set(0,0,1)

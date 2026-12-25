@@ -7,7 +7,7 @@ export const branches={
  fishing:['Seastrike','Riptide','Full Nets','Pearl Diver','Catch one more fish per cast.'],
  cooking:['Hearthfire','Flash Fry','Second Plate','Head Chef','Produce an extra meal per fish.'],
  woodcutting:['Deep Cut','Sawyer','Heartwood Haul','Forester','Gather one more log per tree.'],
- construction:['Ironwood','Joinery','Twin Wards','Architect','Craft two wards at a time at the lookout.'],
+ construction:['Ironwood','Joinery','Twin Wards','Architect','Craft two wards at a time at the keep.'],
  foraging:['Wildcraft','Quick Pick','Hedgerow','Herbalist','Gather an extra herb from every patch.'],
  taming:['Wild Run','Whisperer','Pack Leader','Wildheart','Taming costs one less food, down to one.'],
  dragon:['Wildfire','Soul Link','Second Wind','Skywarden','Your companion can use breath every 3.5 seconds instead of 5.']

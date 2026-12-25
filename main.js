@@ -1,3 +1,6 @@
+import {footfalls} from './footfalls.js'
+import {tiers,homeCost as buildCost,complete,quote} from './homestead.js'
+import {homeLife} from './home-life.js'
 import {chase,rollRate,steeringRate} from './follow.js'
 import {elementOf} from './dragon-elements.js'
 import {dragonImpact,burnTick} from './dragon-abilities.js'
@@ -72,7 +75,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  save.worldTime=readTime(save.worldTime)
  const almanac=$('almanac')
  await stage('Shaping the landscape',38)
- const [hero,world,forms,drake,breath,crests,kit,ornaments]=await Promise.all([createHero(load,save.gear),createWorld(scene,load),load('combat-forms'),load(starter.model),load('dragon/starters/breath'),load('boss-forms'),load('crossing'),load('finishers')])
+ const [hero,world,forms,drake,breath,crests,kit,ornaments,shapes]=await Promise.all([createHero(load,save.gear),createWorld(scene,load),load('combat-forms'),load(starter.model),load('dragon/starters/breath'),load('boss-forms'),load('crossing'),load('finishers'),load('strike-shapes')])
  await stage('Gathering the realm',65)
  const realm=await furnish(scene,world,save),fx=effects(scene)
  const combat=createCombat(scene,fx,crests,()=>preferences.motion)
@@ -100,7 +103,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      const at=changed==='weapon'?hero.tip.getWorldPosition(v()):hero.root.position.clone()
      fx.emit(at,gearCatalog[save.gear[changed]]?.color??0xffdf91,.8,8)
    }
- },book,enemies)
+ },book,enemies,sites)
  const growth=createGrowth(save,skills,book,scene,hero.root,handle)
  const drops=createLoot(scene,p,equipment,fx,hud,persist,handle)
  const {min,max,abs,cos,sin,atan2,hypot,PI}=Math
@@ -115,6 +118,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  let locked=null,parry=0,parryReady=0,lastSpell=0,spellTicket=null,combo=0,comboEnd=0,frostUntil=0,queued=null
  let failedAt=0,lockWeight=0,iframe=0
  const traversal=createTraversal(floor)
+ const scatterStep=footfalls(scene)
  const footprints=groundContact(scene,hero,traversal.surface,sites,enemies)
  let jumpPressed=false
  const streak={hits:0,total:0,until:0}
@@ -122,7 +126,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    impactSound(weight,heavy)
    impactTime=max(strength,impactTime);quiet=5
  })
- const visual=createStyleFx(scene,hero,p,fx,combat,forms,ornaments,()=>preferences.motion)
+ const visual=createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,()=>preferences.motion)
  const fighting=createFighting({
    save,book,p,aim,enemies,combat,spellFx,hit,fail,persist,blocked,target:enemyTarget,
    visual,
@@ -158,9 +162,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  const dragon=createDragon({model:drake,breath,scene,p,save,skills,heal:n=>{hp=min(maxHp(),hp+n)},hud,fx,persist,floor,aim,blocked,damage,reduced:()=>preferences.motion})
  const flight=createFlight({dragon,aim,p,scene,camera,velocity,hero:hero.root,enemies,solids:world.solids,fx,hud,floor,damage,blocked,handle,reduced:()=>preferences.motion})
  const sky=flight.state
- const follow=chase()
+ const follow=chase(),convergence=v()
  function teleport(x,z){
-   follow.reset()
+   follow.reset();convergence.set(0,0,0)
    flight.setMounted(false,t)
    if(t>0)dragon.recall()
    traversal.reset();jumpPressed=false;fighting.reset();reactions.reset();streak.hits=0
@@ -221,23 +225,19 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(!silent&&msg)hud.toast(msg)
    if(save.skills[skill].xp===before)persist()
  }
- // The built footprint changes at each tier. Include it in camera collision.
- const home=sites.find(s=>s.type==='construction')
- function updateHome(){
-   for(let i=world.solids.length-1;i>=0;i--)if(world.solids[i].home)world.solids.splice(i,1)
-   const add=(x,z,r,h)=>world.solids.push({x,z,r,h,home:true})
-   if(save.house===1)add(0,35,1.95,4.5)
-   if(save.house>=2){
-     for(const x of [-1.25,1.25])for(const z of [34.7,37.3])add(x,z,1.98,7.4)
-   }
-   if(save.house===3){add(-5,36,1.9,10);add(4,32,.3,2.7)}
- }
- updateHome()
- const homeCost=()=>max(1,[3,5,8,2][save.house]-Number(skills.has('construction')))
+ const home=sites.find(s=>s.type==='construction'),estate=realm.estate
+ const homeCost=()=>buildCost(save.house,skills.has('construction'))
+ const local=()=>ride<0&&!work&&!falling&&!dodge&&dist(home)<5&&p.z<34
+ const life=homeLife({save,p,hud,skills,estate,dragon,rest,rideOn,persist,gain,homeCost,local,
+    clear(){keys.clear();drag=buffered=null},begin(item){if(local())action(home,item)},sound,fx})
  const tameCost=b=>max(1,b.cost-Number(skills.has('taming'))-Number(skills.has('taming',8)))
  function siteLabel(s){
    if(!s)return ''
-   if(s===home)return ['Build shack','Upgrade lodge','Build lookout','Craft camp ward'][save.house]+' · '+homeCost()+(homeCost()===1?' log':' logs')+(save.house?'    <kbd>G</kbd>Rest':'')
+   if(s.type==='estate'){
+     const seconds=life.remaining(s.key)
+     return s.label+(seconds>0&&s.key!=='Arcade'?' · '+seconds+'s':'')
+   }
+   if(s===home)return ['Build cottage','Build stone hall','Build crown keep','Craft ward'][save.house]+' · '+homeCost()+(homeCost()===1?' log':' logs')+'   <kbd>⇧ H</kbd> Plans'+(save.house?'    <kbd>G</kbd>Rest':'')
    if(s.beast)return s.label+' · '+tameCost(s.beast)+' '+s.beast.food
    if(s.type==='throne'&&save.crowned)return 'Rest on the throne'
    if(s.type==='cooking')return 'Cook a meal · 1 fish'
@@ -249,6 +249,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    hud.toast('Rested · health, mana and stamina restored')
  }
  function rideOn(i){
+   if(i>=0&&estate.interior(p))return hud.toast('Step outside to mount')
    if(p.x>800)return hud.toast('Companions wait above ground')
    if(traversal.active||traversal.supported)return hud.toast('Return to the ground to mount')
    if(ride===i)i=-1
@@ -312,7 +313,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      fx.emit(target,color,fishing?.8:.48,3)
    }
  }
- function action(s){
+ function action(s,project=null){
+   if(s.type==='estate'){if(!s.disabled)life.interact(s.key);return}
+   if(project&&quote(save,project,skills.has('construction')).reason)return
    const k=s.type,bag=save
    if(k==='merchant'){keys.clear();drag=null;return hud.open('Market',s.region)}
    if(k==='story'){keys.clear();drag=null;return saga.interact(s)}
@@ -320,24 +323,27 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     if(save.crowned)return rest()
     if(save.seals!==7)return hud.toast('Defeat both guardians and Gravemaw first')
     save.crowned=true;ceremony=t+3.8;persist();fx.emit(p,0xffdf63,7,72);hud.reveal('King Ape of Mudtopia')
-    hud.toast('The Mudwater Crown is yours · Your reign begins at the clubhouse')
+    hud.toast('The Mudwater Crown is yours · Royal regalia unlocked at Cypress Rise')
     return
    }
    const i=beasts.indexOf(s.beast)
    const specialty=Number(skills.has(k))
    const need=k==='construction'?homeCost():k==='taming'?tameCost(s.beast):1
-   const ingredient=k==='construction'?'logs':k==='cooking'?'fish':s.beast?.food
+   const ingredient=project?null:k==='construction'?'logs':k==='cooking'?'fish':s.beast?.food
    if(ingredient&&bag[ingredient]<need)return hud.toast('Need '+(need-bag[ingredient])+' more '+ingredient+' · '+({logs:'Cut cypresses nearby',fish:'Fish beside the skiff',herbs:'Gather glowing mushrooms',meals:'Cook fish at a campfire'})[ingredient])
    const duration={fishing:2.4,woodcutting:1.7,foraging:.9,cooking:1.5,construction:3.2,taming:1.7}[k]/skills.speed(k)/(k==='construction'?skills.power(k):1)
-   work={s,duration,age:0,target:workTarget(s),pulse:duration*.22,finish(){
+   work={s,project,duration,age:0,target:workTarget(s),pulse:duration*.22,finish(){
     if(ingredient&&bag[ingredient]<need)return hud.toast('Taming interrupted · Prepare more food')
     if(ingredient)bag[ingredient]-=need
     let msg
     if(k==='construction'){
-      if(save.house===3){save.ward+=skills.has('construction',8)?2:1;msg='Camp ward ready · '+save.ward+' stored'}
+      if(project){
+        if(!complete(save,project,skills.has('construction')))return hud.toast('Project interrupted · Check your materials')
+        realm.build();msg=project.name+' complete · Cypress Rise'
+      }else if(save.house===3){save.ward+=skills.has('construction',8)?2:1;msg='Camp ward ready · '+save.ward+' stored'}
       else {
-        save.house++;realm.build(save.house);updateHome()
-        msg=['','Shack built','Lodge built','Lookout complete'][save.house]
+        save.house++;realm.build()
+        msg=tiers[save.house]+' built · Shift H for house plans'
       }
     }else if(k==='taming'){
       save.tamed.push(i);save.selected=i;msg='Befriended '+s.beast.name+' · R to ride'
@@ -359,7 +365,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  function findSite(){
    let best=null,d=Infinity
    for(const s of sites){
-     if(s.ready>t||s.beast&&save.tamed.includes(beasts.indexOf(s.beast)))continue
+     if(s.disabled||s.ready>t||s.beast&&save.tamed.includes(beasts.indexOf(s.beast)))continue
      const gap=dist(s)
      if(gap<d&&gap<(s.range??(s.beast?4:s.type==='construction'?5:s.type==='story'?3.6:2.75))){d=gap;best=s}
    }
@@ -425,8 +431,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    const origin=hero.tip.getWorldPosition(v())
    const to=e?e.pos.clone():p.clone().addScaledVector(aim,28)
    to.y+=e?e.h*.53:.8
-   visual.castSpell(i,origin,aim,spells[i].color)
-   fx.seal(origin,spells[i].color,i===1?2.1:1.3,aim)
+   const direction=to.clone().sub(origin).normalize()
+   visual.castSpell(i,origin,direction,spells[i].color)
+   fx.seal(origin,spells[i].color,i===1?2.1:1.3,direction)
    missiles.push({i,e,to,empowered,ticket,shot:spellFx.launch(i,origin,to)})
  }
  const attuned=new Map()
@@ -516,6 +523,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
       return true
     }else if(e.seal){
       hud.reveal(e.seal===4?'The throne awaits':save.seals===3?'The gate to Gravemaw opens':'One guardian seal remains')
+      if(e.seal===4||e.seal===1||save.seals===3)hud.toast('Cypress Rise · New legacy plans available with Shift H')
       mana=100;hp=min(maxHp(),hp+25);save.meals++;loot=' · +1 meal'
     }else if(save.crowned&&e.name===bounties[save.hunt%bounties.length]){
       save.hunt++;save.ward++;save.meals++
@@ -666,7 +674,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
        teleport(...spawn())
        iframe=2;cool.fill(0)
        hp=maxHp();mana=stamina=100
-       hud.reveal(save.spawn?'Returned to the shrine':'Returned to Lantern Mire')
+       hud.reveal(save.spawn?.[0]===0&&save.spawn?.[1]===30?'Returned to Cypress Rise':save.spawn?'Returned to the shrine':'Returned to Lantern Mire')
      }
    }
  }
@@ -824,8 +832,10 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    }
  }
  function handle(code){
+   estate.stopSurvey()
    dragon.skip()
    if(['Escape','KeyF','KeyX','KeyE','KeyM','KeyK','KeyI','KeyH','KeyJ','KeyU','KeyO'].includes(code)){buffered=null;fighting.clearBuffer()}
+   if(code==='Home'){if(!muted())life.open();return}
    if(code==='KeyV'){hud.toast(toggleAudio()?'Sound on':'Sound off');return}
    if(code.startsWith('mount')){if(fighting.action)return;rideOn(Number(code.slice(5)));return}
    if(code==='Escape'||code==='Pause'){
@@ -909,6 +919,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  addEventListener('keydown',e=>{
    if(e.metaKey||e.ctrlKey||e.altKey||$('system').open||$('overlay').hidden)return
    if(director)return director.keydown(e)
+   if(e.code==='Home'||e.shiftKey&&e.code==='KeyH'){
+     e.preventDefault();if(!e.repeat)handle('Home');return
+   }
    if(e.code==='Backquote'&&!muted()&&!e.repeat){$('overlay').classList.toggle('scenic');return}
    if(!muted()&&(e.code==='BracketLeft'||e.code==='BracketRight')){
      e.preventDefault()
@@ -949,8 +962,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
  const held=k=>Number(keys.has(k))
  const closeSolids=[],probe=v()
  let arm=5.6,shoulder=1,bossFocus=0,tallTarget=0,crowdLift=0
- function motion(dt){
-   const sight=ride<0&&!work&&!traversal.active&&!director&&(held('KeyC')||drag?.button===2&&performance.now()-drag.started>=180)
+ function motion(dt,rollSpeed){
+   const sight=ride<0&&!work&&!traversal.active&&!director&&(held('KeyC')&&!falling||drag?.button===2&&performance.now()-drag.started>=180)
    if(locked&&(locked.dead||(locked.dungeon&&blocked(locked))||dist(locked.pos)>32||alt>2||held('ArrowLeft')||held('ArrowRight')))lock(null)
    lockWeight=damp(lockWeight,locked?1:0,8,dt)
    if(locked){
@@ -972,13 +985,13 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    const axis=held('KeyW')-held('KeyS'),side=held('KeyD')-held('KeyA')
    const dir=aim.clone().multiplyScalar(axis).addScaledVector(v(cos(yaw),0,sin(yaw)),side).normalize()
    if(course&&ride<0&&axis>0&&!locked)dir.set(course.x-p.x,0,course.z-p.z).normalize()
-   if(dir.lengthSq()){work=null;ceremony=0}
+   if(dir.lengthSq()){work=null;ceremony=0;estate.stopSurvey()}
    const tech=fighting.action
    const sprint=!tech&&(held('ShiftLeft')||held('ShiftRight'))&&stamina>1&&dir.lengthSq()
    const wet=height(p.x,p.z)<0
    const rate=(ride<0?(wet?2.8:5.5):[wet?4:10,wet?15:4.2,12,14][ride]*skills.power('taming'))*(frostUntil>t?.64:1)
    const input={x:dir.x,z:dir.z,jump:jumpPressed&&!tech,drop:held('KeyC'),sprint,
-     enabled:!tech&&!dodge&&!work&&cast<.25&&parry<.25,dash:dodge>0?dash.clone().multiplyScalar(rollRate(dodge,dt)):null}
+     enabled:!tech&&!dodge&&!work&&cast<.25&&parry<.25,dash:rollSpeed?dash.clone().multiplyScalar(rollSpeed):null}
    jumpPressed=false
    if(ride===3){
      const state=flight.move(dt,t,{forward:axis,turn:side,rise:held('Space')-held('KeyC'),
@@ -1005,6 +1018,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    for(const a of world.solids){
      if(abs(p.x-a.x)<a.r+17&&abs(p.z-a.z)<a.r+17)closeSolids.push(a)
    }
+   if(ride>=0&&abs(p.x)<32&&abs(p.z-40)<32)closeSolids.push(...estate.canFly)
    if(ride===3)alt=flight.skim(dt,closeSolids,held('KeyC'))
    const stride=dodge>0?12:velocity.length(),parts=max(1,Math.ceil(stride*dt/.52))
    let ground,parkour
@@ -1069,9 +1083,10 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    // Animate the distance left after collision resolution, in the ape's facing frame.
    const dx=p.x-fromX,dz=p.z-fromZ,travel=hypot(dx,dz),a=f.rotation.y
    if(ride===3)flight.update(dt,travel,turn)
+   estate.pet(dt,p,dragon,fx,sound)
    dragon.tick(dt,t,ride,alt,f,travel,turn,closeSolids,ride===3?sky:null)
    if(ride===3)flight.follow(dt)
-   const tracking=!!sight&&!tech&&!parkour&&!parry
+   const tracking=!!sight&&!tech&&!parkour&&!parry&&!work
    const cameraMotion=follow.tick(dt,{dx,dz,y:p.y,vertical:dy,air:falling,active:ride<0&&ceremony<=t&&!director,
      aim:tracking,range:e?dist(e.pos):30,sprint,roll:dodge,reduced:preferences.motion})
    const tight=cameraMotion.aim
@@ -1082,6 +1097,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
      strafe:locked||tracking?side:0,backwards:(!!locked||tracking)&&axis<0,combo})
    if(ride>=0&&!falling&&alt<1)step+=travel
    footprints(p,t,contact,ride>=0)
+   scatterStep(p,t,dx,dz,dy,falling,dodge,contact,ride<0&&!preferences.motion)
    if(ride>=0?step>=3:contact){
      step=0;sound(wet?'splash':'step')
      if(wet)fx.emit(v(p.x,.03,p.z),0x8adecd,1.1,3)
@@ -1104,10 +1120,10 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    const distance=T.MathUtils.lerp(wide-shoulder*.24+cameraMotion.run*.41+cameraMotion.roll*.87,2.58,tight)
    const incline=T.MathUtils.lerp(min(1.43,pitch+(ride===3?sky.incline:0)),.17-.13*bossFocus-.08*tallTarget,lockWeight)
    look.copy(p);look.y+=dolly*.56-high*.38+focus+.27*bossFocus+.22*lockWeight+min(1.03,max(0,arm*.34-focus-.49))*tallTarget
-   look.y=T.MathUtils.lerp(look.y,p.y+1.57,tight)+cameraMotion.y
+   look.y=T.MathUtils.lerp(look.y,p.y+1.39,tight)+cameraMotion.y
    look.x+=cameraMotion.x;look.z+=cameraMotion.z
    cameraGoal.copy(look).addScaledVector(aim,-distance*cos(incline))
-   cameraGoal.y+=distance*sin(incline)+.35*bossFocus+surge*.72
+   cameraGoal.y+=distance*sin(incline)+(.35*bossFocus+surge*.72)*(1-tight)
    // The two unequal offsets place the wizard to the left and converge on
    // the target at mid range. Fold the shoulder back in near obstacles.
    const sideX=cos(yaw),sideZ=sin(yaw)
@@ -1175,8 +1191,10 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(tight>.001&&align>0){
      probe.copy(mark.pos);probe.y+=mark.h*.53
      probe.lerpVectors(cameraGoal,probe,arm/(forward+arm))
-     look.lerp(probe,tight*align*(1-lift))
-   }
+     probe.y-=.12
+     convergence.lerp(probe.sub(look).multiplyScalar(align),1-Math.exp(-dt*18))
+   }else convergence.multiplyScalar(Math.exp(-dt*13))
+   look.addScaledVector(convergence,tight*(1-lift))
    stagger=max(0,stagger-dt)
    if(!preferences.motion)cameraGoal.y+=stagger*.6*sin(t*74)
    reactions.camera(dt,look,yaw)
@@ -1201,6 +1219,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    }
    $('overlay').classList.toggle('focusShot',tight>.2)
    lightHatch(dragon.camera(camera,look))
+   const buildJob=work?.s===home&&(work.project||save.house<3)?work:null
+   estate.tick(dt,t,p,camera,look,aim,buildJob,preferences.motion,fx)
    realm.training.cutaway(p,camera.position)
  }
  let director=null,course=null,handoff=null
@@ -1245,8 +1265,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    const running=director
    for(let i=0;i<steps&&director===running&&!director?.paused;i++)advance(duration/steps)
    if(director?.showHome){
-     camera.position.set(1.3,9.4,20)
-     camera.lookAt(save.house===3?-1.8:0,save.house===1?2:3.9,35)
+     camera.position.set(6,10,18)
+     camera.lookAt(0,save.house===3?6.5:4,40)
    }
    draw(t,p)
  }
@@ -1255,6 +1275,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    const beat=min(impactTime,elapsed)
    impactTime-=beat
    const dt=elapsed-(preferences.motion?0:beat*.77)
+   const rollSpeed=dodge>0?rollRate(dodge-dt/.46,dt):0
    t+=dt;quiet-=dt;hurt=max(0,hurt-dt);cast=max(0,cast-dt/castDuration);dodge=max(0,dodge-dt/.46)
    parry=max(0,parry-dt/.55);iframe=max(0,iframe-dt)
    if(t>comboEnd)combo=0
@@ -1262,7 +1283,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    mana=min(100,mana+dt*((save.story.moth?12:9)+equipment.stats.mana))
    cool.forEach((n,i)=>cool[i]=max(0,n-dt))
    fighting.advance(dt,t)
-   motion(dt)
+   motion(dt,rollSpeed)
    save.worldTime+=dt
    const front=forecast(save.worldTime,p.x,p.z)
    weather(p,t,front,preferences.motion)
@@ -1276,7 +1297,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    else if(keys.has('Digit1')&&!fighting.pending)attack(0,false)
    reactions.beforeAnimation()
    projectiles(dt);fighting.resolve(dt);monsters(dt);reactions.tick(dt)
-   combat.tick(dt,t,locked,camera);floatHits(dt);fx.tick(dt);realm.tick(t,p)
+   combat.tick(dt,t,$('spellSight').hidden?locked:null,camera);floatHits(dt);fx.tick(dt);realm.tick(t,p)
    saga.update(dt,t)
    world.update(dt,t,p)
    growth.tick(dt)
@@ -1284,6 +1305,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
    if(t>hudDue){
     growth.check()
     hudDue=t+.066
+    hud.setPowers(t,attuned,iceShell)
     hud.compass(yaw);hud.stats(hp/maxHp()*100,mana,stamina,cool.map((n,i)=>min(1,n/cooldown(skills,i))),combo,max(0,comboEnd-t)/chainWindow,cool,fighting)
     styleHud.update(buffered?.i,t<streak.until?streak:null)
     if(director&&!work)hud.prompt('')
@@ -1292,7 +1314,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false){
     else if(traversal.active)hud.prompt('')
     else if(work){
       const [lo,hi]=timingBand(work.duration)
-      const task=work.s===home&&save.house===3?'Crafting camp ward':work.s.label
+      const task=work.project?work.project.name:work.s===home&&save.house===3?'Crafting camp ward':work.s.label
       const hint=work.perfect==null?'Tap E in gold':work.perfect?'Perfect · River pearl':'Standard yield'
       const band='<span class="trade-band" style="--lo:'+lo*100+'%;--hi:'+hi*100+'%"></span>'
       hud.prompt(director?task:task+' · '+hint+band,work.age/work.duration,'Esc')

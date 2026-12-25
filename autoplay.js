@@ -69,7 +69,7 @@ function* journey(game,show){
  requireStep(save.tamed.includes(1),'Tame Tideback')
  const trees=[[-7,6],[-8,14],[7,14],[-5,27],[6,26],[-6,35],[7,36]]
  let tree=0
- for(const [tier,building] of ['Shack','Lodge','Lookout'].entries()){
+ for(const [tier,building] of ['Timber cottage','Stone hall','Crown keep'].entries()){
    const cost=game.homeCost()
    while(save.logs<cost){
      show('Cypress Rise',building+' · '+save.logs+' / '+cost+' logs',4+tier)
@@ -100,7 +100,7 @@ function* journey(game,show){
  for(const [i,seal] of [1,2,4].entries()){
    const enemy=game.enemies.find(e=>e.seal===seal)
    const name=enemy.name.split(',')[0]
-   show('Rest at the lookout','Replenish health and mana before '+name,8+i)
+   show('Rest at the keep','Replenish health and mana before '+name,8+i)
    home()
    game.showHome=true
    yield i?5.4:1.5
@@ -219,7 +219,7 @@ export function createAutoplay(game){
      show('Journey interrupted',error.message)
    }else{
      const level=document.getElementById('level').textContent
-     show('King Ape · Level '+level,'Lookout built · 3 mounts · 3 seals')
+     show('King Ape · Level '+level,'Crown keep built · 3 mounts · 3 seals')
      offerSave()
    }
  }

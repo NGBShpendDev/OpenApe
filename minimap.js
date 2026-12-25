@@ -4,7 +4,7 @@ import {checkpoints} from './frontier.js'
 
 // North stays up. Cache a patch wider than the lens and redraw markers separately.
 const size=320,mid=size/2,tau=Math.PI*2
-export function createMinimap(canvas,p,enemies){
+export function createMinimap(canvas,p,enemies,merchants=[]){
  const ctx=canvas.getContext('2d')
  let ox=Infinity,oz=Infinity,inside=-1,rooms,patch
  const shade=ctx.createRadialGradient(mid,mid,70,mid,mid,mid)
@@ -33,7 +33,18 @@ export function createMinimap(canvas,p,enemies){
    function dot(x,z,color,r){
      ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(x),Y(z),r,0,tau);ctx.fill();ctx.stroke()
    }
+   if(inside<0){
+     ctx.save();ctx.translate(X(0),Y(32))
+     ctx.fillStyle='#85dfca';ctx.beginPath();ctx.moveTo(-11,-1);ctx.lineTo(0,-11);ctx.lineTo(11,-1)
+     ctx.lineTo(8,-1);ctx.lineTo(8,8);ctx.lineTo(-8,8);ctx.lineTo(-8,-1);ctx.closePath();ctx.fill();ctx.stroke()
+     ctx.fillStyle='#133237';ctx.fillRect(-2,1,4,7);ctx.restore()
+   }
    for(const [,x,z] of checkpoints)dot(x,z,'#ffeac1',7)
+   if(inside<0)for(const {x,z} of merchants){
+     if(Math.hypot(x-p.x,z-p.z)*k<25||Math.hypot(x-p.x,z-p.z)*k>145)continue
+     dot(x,z,'#ffcb65',11)
+     ctx.fillStyle='#714324';ctx.fillRect(X(x)-3,Y(z)-6,6,12)
+   }
    for(const e of enemies){
      if(!e.dead && Math.hypot(e.pos.x-p.x,e.pos.z-p.z)<mid/k)
        dot(e.pos.x,e.pos.z,e.locked?'#fff5ce':'#fb5945',e.boss||e.seal?8:5.7)

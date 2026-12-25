@@ -31,7 +31,7 @@ export const icon=id=>`<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"
 export const menuKeys=[['KeyJ','Journal'],['KeyM','Map'],['KeyK','Skills'],['KeyO','Dragon'],['KeyI','Pack'],['KeyH','Guide'],['Pause','Menu']]
 export const menuButtons=()=>menuKeys.map(([key,label])=>`<button data-key="${key}">${icon(key==='Pause'?'pause':label.toLowerCase())}<span>${label}</span><kbd>${key==='Pause'?'Esc':key.slice(-1)}</kbd></button>`).join('')
 export const saveKey=slot=>slot===1?'openape.mudtopia.1':'openape.mudtopia.slot.'+slot
-export const returnPoint=save=>checkpoints.find(([,x,z])=>Math.hypot(x-save.spawn?.[0],z-save.spawn?.[1])<6)?.[0]||'Lantern Mire'
+export const returnPoint=save=>save.spawn?.[0]===0&&save.spawn?.[1]===30?'Cypress Rise':checkpoints.find(([,x,z])=>Math.hypot(x-save.spawn?.[0],z-save.spawn?.[1])<6)?.[0]||'Lantern Mire'
 export const preferences={sensitivity:100,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,compact:false,low:false}
 try{Object.assign(preferences,JSON.parse(localStorage.getItem('openape.interface')))}catch{}
 const url=new URL(location.href)
@@ -91,14 +91,14 @@ const topics=[
  ['Style / talents','B / K'],['Ultimate','Z'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or tap right-click'],['Aim on foot','Hold right-click or C'],['Toggle HUD','Backquote'],['Parry / dodge','X / F'],['Eat a meal','Q']
  ],'Press B to cycle styles. Train in K → Fighting styles. Hits and counters charge Z separately for each style. With Arcane, follow Arc Bolt with Fireburst for 50% extra damage, or shatter ice with fire for double damage. Land three hits to empower Stormcall. Parry just before impact.'],
  ['Camp & mounts',[
- ['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Dragon roost','O'],['Pet / feed dragon','P / N'],['Breath / ride','L / Y']
+ ['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['House plans & yard','Shift H or Home'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Dragon roost','O'],['Pet / feed dragon','P / N'],['Breath / ride','L / Y']
  ],'Open the roost with O to check bond, set combat behavior and train Dragon talents. Earn XP through care, travel and combat. At 30 bond it assists in combat. At 100 you can fly together. Gather blue mushrooms and feed the Mosshorn two herbs. Fish by the skiff east of camp. Cook at the campfire or save fish for the Tideback. Cut cypresses and bring three logs south to build your first home.'],
  ['Parkour',[
  ['Vault a low obstacle','Sprint straight at it'],['Wall run','Sprint alongside a wall'],['Kick off the wall','Space'],['Catch a ledge','Sprint or jump toward it'],['Hang','Release direction on catch'],['Pull up','Keep moving in or tap Space'],['Drop','C or move away']
  ],'Look south from the Lantern Mire starting point. Sprint straight over the stone marked with a glowing arrow and keep going. The ape will run along the wall, catch the far ledge and pull up.'],
  ['Gear',[
- ['Inspect a pickup','U or click its card'],['Browse gear','← / →'],['Switch slot','↑ / ↓'],['Compare appearance','Hold C'],['Equip selection','Enter'],['Cycle weapons','[ or ]'],['Cycle outfits','Shift + [ or ]']
- ],'Crystals fly to you after a few seconds. Bosses guarantee Rare or better gear. Train any skill to raise your hero level and unlock stored pieces. Check the green gains and red losses before equipping. Duplicates reinforce gear up to +3. Further copies grant a camp ward.'],
+ ['River Guild','I → River Guild'],['Merchant stalls','E by a gold coin'],['Inspect a pickup','U or click its card'],['Browse gear','← / →'],['Switch slot','↑ / ↓'],['Compare appearance','Hold C'],['Equip selection','Enter'],['Cycle weapons','[ or ]'],['Cycle outfits','Shift + [ or ]']
+ ],'Hunt for regional sets or trade gold with Maela west of spawn. Village stalls discount local gear by 15%. Equip two or six matching pieces for stats and four for a combat power. Rings must be different. Bosses drop a signature item and a regional piece. Crystals fly to you. Duplicates reinforce gear up to +3.'],
  ['Flight',[
  ['Ride at 100 bond / dismount','Y'],['Take off / climb','Space'],['Fly / bank','W / A or D'],['Surge','Shift'],['Brake to hover','S'],['Dive / land','C'],['Elemental shot','L or click'],['Dive strike from 4 m','F'],['Hide / show HUD','G']
  ],'Dive to build speed, then pull up with Space. Release the controls to coast and recover stamina. Face an enemy and watch for the targeting ring. A dive strike lands you in the fight.']

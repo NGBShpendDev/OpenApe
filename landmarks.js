@@ -91,8 +91,8 @@ export async function decorate({world,scene,site,load,save}){
    batch(g)
  }
  // Reuse the SwampMon actors with model-space arm, neck, breathing and greeting poses.
- await Promise.all([...territories,{npc:'Ivo',model:'t_dabney',color:0xffcd72}].map(async(r,i)=>{
-   const x=i===4?4.5:r.x*180,z=i===4?15.8:r.z*180
+ await Promise.all([...territories,{npc:'Ivo',model:'t_dabney',color:0xffcd72},{npc:'Maela',model:'t_granny'}].map(async(r,i)=>{
+   const x=i===5?-4.45:i===4?4.5:r.x*180,z=i===5?13.15:i===4?15.8:r.z*180
    const g=spawn(x,z,54)
    const person=new Person(await load('story/'+r.model),i===2?1.67:2.02)
    g.add(person.root)
@@ -104,8 +104,17 @@ export async function decorate({world,scene,site,load,save}){
       if(d>12)greeted=false
       person.update(dt)
    })
-   marker(g,2.65)
-   site('story',x,z,'Speak with '+r.npc,{kind:i===4?'guide':'keeper',number:i})
+   if(i===5){
+     const coin=add(g,new T.Group(),0,2.52,0)
+     wheel(coin,gold,.21,.022,0,0,0)
+     mesh(coin,gem,gold,0,0,0,.083,.151,.083)
+     add(coin,glow(0xffc362,1.5,.6))
+     track(g,(t,p)=>{coin.rotation.y=Math.atan2(p.x-x,p.z-z)})
+     site('merchant',x,z,'Trade with Maela · River Guild',{range:2.8,region:0})
+   }else{
+     marker(g,2.65)
+     site('story',x,z,'Speak with '+r.npc,{kind:i===4?'guide':'keeper',number:i})
+   }
    world.solids.push({x,z,r:.32,h:1.9,person:true})
    if(i<4){
      const gate=spawn(x+r.x*3,z+r.z*3,99)

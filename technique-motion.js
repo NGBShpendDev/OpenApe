@@ -1,7 +1,8 @@
 import {MathUtils} from 'three'
 const {smoothstep:s}=MathUtils
 const {sin,PI}=Math
-const rest={lean:0,twist:0,bank:0,sink:0,right:0,left:0,reach:0,open:0,pitch:0,roll:0,turn:0,flip:0,knee:0}
+const rest={lean:0,twist:0,bank:0,sink:0,right:0,left:0,reach:0,open:0,pitch:0,roll:0,turn:0,flip:0,knee:0,
+  hipX:0,hipZ:0,hipTurn:0}
 
 // Offsets in the skeleton's local frame. Each stroke passes the target at the
 // same time as its hit test. Rotations through full turns use unwrapped angles.
@@ -9,6 +10,7 @@ export function techniquePose(a){
  if(!a)return rest
  const {m,age:t,chain}=a,f=m.form,c=m.contact,d=m.duration
  const pose={...rest}
+ const spin=f==='spin'||f==='cut'&&chain===2
  const weight=s(t,0,c*.55)*(1-s(t,d*.76,d))
  const stroke=at=>s(t,at-Math.min(.19,c*.72),at+.045)*(1-s(t,at+.08,Math.min(d,at+.36)))
  const hit=stroke(c),wind=weight-hit
@@ -17,7 +19,6 @@ export function techniquePose(a){
    left:-.78*wind+.26*power,pitch:-1.18*wind+2.33*power,reach:.54*power,twist:.35*power-.21*wind})
  if(a.id==='staff'){
    const reverse=chain===1?-1:1
-   const spin=f==='spin'||f==='cut'&&chain===2
    const sweep=f==='cross'?hit-finish:hit*reverse
    Object.assign(pose,{twist:1.3*sweep-.64*weight*reverse,lean:.21*weight,bank:-.16*sweep,
      right:-.58*weight,left:.46*sweep-.33*wind,open:.56*weight,reach:.56*weight,
@@ -83,6 +84,17 @@ export function techniquePose(a){
  const settle=s(t,end,end+.10)*(1-s(t,end+.10,d))
  const load=s(t,0,c*.5)*(1-s(t,c*.5,c))
  const emphasis=a.branch?1.5:1
+ // Drive from the back foot just ahead of contact. Hips brake while the
+ // wrists are still travelling. These channels blend across buffered links.
+ if(a.id!=='sky'&&!spin&&f!=='wheel'&&!a.airborne){
+   const drive=s(t,c*.43,c)*(1-s(t,c+.025,Math.min(d,c+.245)))
+   const rear=a.id==='warden'?-1:1
+   const heavy=f==='smash'||f==='toll'||f==='fault'
+   pose.hipX=rear*(.055*drive-.058*load+.018*settle)
+   pose.hipZ=(f==='thrust'?.14:.082)*drive-.057*load-.025*settle
+   pose.hipTurn=rear*(.17*drive-.09*load-.07*settle)
+   pose.sink+=.037*load+(heavy?.037:.013)*settle
+ }
  if(a.id==='staff'){
    const side=f==='cross'?-1:chain===1?-1:1
    pose.bank+=side*(.14*load-.12*settle)*emphasis
@@ -97,6 +109,15 @@ export function techniquePose(a){
      pose.left+=.37*finish
      pose.roll+=.38*(hit-finish)*emphasis
      pose.bank+=.11*(finish-hit)
+   }
+   if(f==='cross'||f==='cut'&&!spin){
+     const leading=chain===1&&f!=='cross'?-1:1
+     const pass=leading*(hit-(f==='cross'?finish:0))
+     pose.hipX=leading*(-.066*load)+.073*pass
+     pose.hipTurn=.24*pass-.17*leading*load
+     pose.twist+=.32*pass
+     pose.reach+=.19*Math.abs(pass)
+     pose.left+=.18*pass
    }
  }else if(a.id==='warden'){
    const brace=f==='guard'||f==='bash'

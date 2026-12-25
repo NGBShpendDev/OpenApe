@@ -1,3 +1,4 @@
+import {viewDepth,shafts,contacts} from './airlight.js'
 import * as T from 'three'
 import {depthIndex,vaults} from './depths.js'
 import {weights} from './biomes.js'
@@ -73,7 +74,11 @@ void main(){
  vec3 front=mix(litEdge,storm,smoothstep(.23,1.45,loom))*mix(.95,.54,cover);
  front+=vec3(.48,.56,.76)*skyState.w*(.4+loom);
  c=mix(c,front,clamp(bank*(.22+.8*cover)+cover*.32,0.,1.));
- gl_FragColor=vec4(mix(fog,c,smoothstep(-.055,.19,d.y)),1.);
+ // Preserve a bright core through the thin twilight cloud layer.
+ vec3 sky=mix(fog,c,smoothstep(-.055,.19,d.y));
+ float transmission=(1.-darkness)*(1.-.94*cover)*smoothstep(-.05,.06,sun.y);
+ sky+=transmission*vec3(1.,.58,.26)*(.49*exp(-4.3*r)+twilight*(2.4*exp(-13.*r)+6.*(1.-smoothstep(.022,.025,r))));
+ gl_FragColor=vec4(sky,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`
@@ -121,7 +126,7 @@ export function climate(scene,sun,dir,skyTex,low,height){
  return (p,t,camera,front,reduced)=>{
    const {hours,night,twilight,cloudCover:cloud,mist,wetness,rain,wind}=front
    const flash=reduced?0:front.flash
-   Object.assign(scene.userData,{night,cloudCover:cloud,wetness,rain,wind})
+   Object.assign(scene.userData,{night,cloudCover:cloud,wetness,rain,wind,twilight,underground:front.underground})
    const angle=(hours-16.5)*Math.PI/12-.18
    const elevation=.78*Math.sin((hours-6)*Math.PI/12)
    const orient=(o,a,y)=>o.set(Math.sin(a),y,-Math.cos(a)).normalize()
@@ -171,39 +176,50 @@ export function climate(scene,sun,dir,skyTex,low,height){
 
 // Half-float scene color, a reduced light buffer, and one composite draw.
 // Tap the light buffer along the screen-space sun direction for occlusion rays.
-export function compositor(renderer,scene,camera,dir,low){
+export function compositor(renderer,scene,camera,dir,low,sun){
  if(low||!renderer.extensions.has('EXT_color_buffer_float'))return ()=>renderer.render(scene,camera)
- const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:2})
+ const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:2,depthTexture:new T.DepthTexture(1,1)})
  const glare=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
  const size=new T.Vector2(),light=new T.Vector3(),pix=new T.Vector2()
  const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
- const uniforms={source:{value:target.texture},soft:{value:glare.texture},pix:{value:pix},light:{value:light}}
+ const frustum=new T.Vector4(),toShadow=new T.Matrix4(),lightView=v(),haze=v()
+ const uniforms={sceneDepth:{value:target.depthTexture},sunDepth:{value:null},frustum:{value:frustum},
+   toShadow:{value:toShadow},lightView:{value:lightView},haze:{value:haze},source:{value:target.texture},soft:{value:glare.texture},pix:{value:pix},light:{value:light}}
  function pass(frag){
    const mesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,
     vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader:'uniform sampler2D source,soft;uniform vec2 pix;uniform vec3 light;varying vec2 v;\n'+frag}))
+    fragmentShader:'uniform sampler2D source,soft;uniform vec2 pix;uniform vec3 light;varying vec2 v;\n'+viewDepth+frag}))
    mesh.frustumCulled=false
    return mesh
  }
- const bright=pass(`
+ const bright=pass(shafts+`
   void main(){
     vec3 c=vec3(0.);
     for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
       vec3 s=texture2D(source,v+pix*1.36*vec2(float(i),float(j))).rgb;
       c+=max(vec3(0.),min(s,vec3(5.))-.77);
     }
-    gl_FragColor=vec4(c/9.,1.);
+    gl_FragColor=vec4(c/9.,illumination());
   }`)
- const finish=pass(`
+ const finish=pass(contacts+`
   void main(){
     vec3 c=texture2D(source,v).rgb;
+    float z=metres(v);
+    c*=obscurance(z);
     vec3 halo=vec3(0.);
+    float mist=0.;
     for(int i=0;i<12;i++){
       float f=float(i)+.5;
       vec2 stepV=vec2(sin(f*2.4),cos(f*2.4))*f;
-      halo+=texture2D(soft,v+pix*stepV*2.4).rgb;
+      vec4 sampleLight=texture2D(soft,v+pix*stepV*2.4);
+      halo+=sampleLight.rgb;
+      if(i<4)mist+=sampleLight.a;
     }
-    c+=halo*.032;
+    float fogLight=mix(mist*.25,texture2D(soft,v).a,.52);
+    vec3 tint=mix(vec3(1.,.76,.46),vec3(1.,.47,.17),haze.y);
+    tint=mix(tint,vec3(.29,.53,1.),haze.z);
+    c+=tint*haze.x*min(fogLight,1.-exp(-.055*z));
+    c+=halo*.038;
     if(light.z>0.){
      vec2 delta=light.xy-v;
      float rays=0.;
@@ -212,7 +228,7 @@ export function compositor(renderer,scene,camera,dir,low){
        rays+=dot(texture2D(soft,q).rgb,vec3(.32,.46,.22));
      }
      vec2 radius=delta*vec2(pix.y/pix.x,1.);
-     float scatter=rays*light.z;
+     float scatter=rays*light.z*(1.-.78*haze.z);
      c+=vec3(1.,.68,.32)*scatter*(.013*(1.-smoothstep(.05,.88,length(radius)))+.024*exp(-10.*length(radius)));
     }
     c*=vec3(1.01,1.006,1.);
@@ -232,6 +248,14 @@ export function compositor(renderer,scene,camera,dir,low){
      target.setSize(size.x,size.y);glare.setSize(Math.ceil(size.x/4),Math.ceil(size.y/4));pix.set(1/size.x,1/size.y)
    }
    renderer.setRenderTarget(target);renderer.render(scene,camera)
+   const {night=0,twilight=0,cloudCover=0,underground}=scene.userData
+   const tangent=Math.tan(camera.fov*Math.PI/360)
+   frustum.set(camera.near,camera.far,tangent*camera.aspect,tangent)
+   uniforms.sunDepth.value=sun.shadow.map?.depthTexture
+   toShadow.multiplyMatrices(sun.shadow.matrix,camera.matrixWorld)
+   lightView.copy(dir).transformDirection(camera.matrixWorldInverse)
+   const density=(.135+.19*twilight)*(1-.87*cloudCover)*(1-.66*night)
+   haze.set(underground||!uniforms.sunDepth.value?0:density,twilight,night)
    light.copy(camera.position).addScaledVector(dir,300).project(camera)
    const intensity=light.z<1?1-T.MathUtils.smoothstep(Math.max(Math.abs(light.x),Math.abs(light.y)),.89,1.21):0
    light.set(light.x*.5+.5,light.y*.5+.5,intensity)

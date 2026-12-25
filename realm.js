@@ -1,3 +1,5 @@
+import {procession} from './art/world/procession.js'
+import {createEstate} from './cypress.js'
 import {buildVillages} from './villages.js'
 import {dressProp,finish} from './art/world/detail.js'
 import {buildVillagers} from './villagers.js'
@@ -34,8 +36,8 @@ export const enemyDefs=[
 export const floor=(x,z)=>Math.max(-.52,height(x,z))
 export async function furnish(scene,world,save){
  const low=new URLSearchParams(location.search).get('low')==='1'
- const props=[],sites=[],enemies=[],lights=[],mounts=[],homes=[]
- const assets=['b_tower','b_lodge','b_shack','b_shrooms','b_skiff','b_camp','b_crystal','p_lantern','p_brazier','ruins/Abbey','kings-throne',...beasts.map(b=>b.id),...enemyDefs.map(e=>e[0])]
+ const props=[],sites=[],enemies=[],lights=[],mounts=[]
+ const assets=['world/procession','home/cypress','story/t_granny','b_shrooms','b_skiff','b_camp','p_lantern','p_brazier','ruins/Abbey','kings-throne',...beasts.map(b=>b.id),...enemyDefs.map(e=>e[0])]
  await Promise.all([...new Set(assets)].map(load))
  async function prop(id,x,z,h,yaw=0,r=0,y=height(x,z)-.07){
    const obj=fit(await load(id),h,yaw)
@@ -58,6 +60,7 @@ export async function furnish(scene,world,save){
  }
  // Blender exports metres in glTF axes. Batch linked stone by shared geometry.
  const abbey=await load('ruins/Abbey')
+ const processionTick=procession(scene,abbey,await load('world/procession'),low)
  const course=trainingLine(floor)
  world.solids.push(...course)
  const training=await buildCourse(course,load)
@@ -111,7 +114,7 @@ export async function furnish(scene,world,save){
    site('cooking',x,z,'Cook a meal')
  }
  for(const [x,z] of [[-7,6],[-8,14],[7,14],[-5,27],[6,26],[-6,35],[7,36],[-33,-15],[40,-19],[-69,62],[69,59]]){
-   const tree=world.tree(x,z,9+Math.abs(x)%4,x);world.solids.push({x,z,r:.62})
+   const tree=world.tree(x,z,z===35||z===36?5.2:z===26||z===27?5.3:9+Math.abs(x)%4,x);world.solids.push({x,z,r:.62})
    site('woodcutting',x,z,'Cut cypress',{tree})
  }
  for(const [x,z] of [[-3,9],[4,9],[-3,1],[5,19],[0,27],[36,-25],[-34,-16],[-70,60],[70,54],[12,-5]]){
@@ -128,15 +131,8 @@ export async function furnish(scene,world,save){
    halo(x-4,height(x-4,z-2)+.6,z-2,0x74ffbe,1.5)
  }
  site('construction',0,32,'Build at Cypress Rise')
- function build(level){
-   for(const obj of homes)scene.remove(obj)
-   homes.length=0
-   return Promise.all((level===0?[['b_crystal',0,32,1.4]]:level===1?[['b_shack',0,35,4.5]]:
-     [['b_lodge',0,36,7.4],...(level>2?[['b_tower',-5,36,10],['p_lantern',4,32,2.7]]:[])]).map(async ([id,x,z,h])=>{
-       const obj=await prop(id,x,z,h,0,0,1.18);homes.push(obj)
-     }))
- }
- await build(save.house)
+ const estate=await createEstate({scene,world,site,save,load,low})
+ const build=estate.refresh
  for(const b of beasts){
    const o=await prop(b.id,b.x,b.z,b.h,b.id==='turtle'?0:-Math.PI/2,0,Math.max(-.3,height(b.x,b.z)))
    mounts.push(o);site('taming',b.x,b.z,'Befriend '+b.name,{beast:b})
@@ -165,8 +161,8 @@ export async function furnish(scene,world,save){
    enemies.push({id,name,x,z,h,hp,max:hp,seal,boss,o,ring,dungeon,vault,guard,cd:1.3,wind:0,dead:o.visible?0:Infinity,pos:o.position})
  }
  let lastX=Infinity,lastZ=Infinity
- return {sites,enemies,mounts,build,training,tick(t,p){
-  scenery(t,p);villageTick(t,p);villagersTick(t,p);vaultTick(t,p)
+ return {estate,sites,enemies,mounts,build,training,tick(t,p){
+  processionTick(t,p);scenery(t,p);villageTick(t,p);villagersTick(t,p);vaultTick(t,p)
   if(p&&Math.hypot(p.x-lastX,p.z-lastZ)>4){
     lastX=p.x;lastZ=p.z
     for(const {batch,items} of nearby){

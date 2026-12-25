@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {height} from './world.js'
 import {glow} from './scene.js'
+import {strikeFx} from './strikefx.js'
 import {tint} from './styles.js'
 
 const {PI,sin,cos,max,min,atan2}=Math,tau=PI*2
@@ -13,10 +14,10 @@ const colorOf=a=>palette[a.m.form]??tint(a.id)
 
 // Tapered crescent with a flared leading edge and a softer trailing edge.
 // All attacks reuse the same two geometries, even during a multi-hit spin.
-function crescent(span){
+function crescent(span,steps){
  const g=new T.BufferGeometry(),pos=[],light=[],idx=[]
- for(let j=0;j<=64;j++){
-   const u=j/64,angle=(u-.5)*span,w=sin(PI*u)**.72
+ for(let j=0;j<=steps;j++){
+   const u=j/steps,angle=(u-.5)*span,w=sin(PI*u)**.72
    for(const [r,h,k] of [[1-.33*w,0,.015],[1-.045*w,.036*w,.5],[1,.052*w,1],[1+.024*w,0,.03]]){
      pos.push(sin(angle)*r,h,cos(angle)*r)
      light.push(k*w,k*w,k*w)
@@ -29,8 +30,12 @@ function crescent(span){
  return g
 }
 
-export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,reduced){
- const active=[],short=crescent(PI*1.09),wide=crescent(tau*.99)
+export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,reduced){
+ const low=new URLSearchParams(location.search).get('low')==='1'
+ const active=[],short=crescent(PI*1.09,low?32:56),wide=crescent(tau*.99,low?44:64)
+ // Reuse common trail materials and instance buffers across actions.
+ // Pool only a bounded number of idle batches, keyed by mesh and capacity.
+ const spare=new Map()
  const geo=name=>forms.getObjectByName(name).geometry
  const shard=new T.OctahedronGeometry(1),matrix=new T.Object3D()
  // Turn the Blender light mask into polished edges, with a bright spine.
@@ -85,11 +90,19 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,reduced){
    return o
  }
  function mesh(g,color,count=0){
+   const key=g.id+'/'+count
+   const cached=spare.get(key)?.pop()
+   if(cached){
+     cached.material.color.setHex(color)
+     cached.material.opacity=0
+     return cached
+   }
    const material=new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,
      vertexColors:!!g.attributes.color,blending:g===short||g===wide?T.AdditiveBlending:T.NormalBlending,side:T.DoubleSide})
    material.forceSinglePass=true
    const o=count?new T.InstancedMesh(g,material,count):new T.Mesh(g,material)
-   if(count)o.frustumCulled=false
+   if(count){o.frustumCulled=false;o.instanceMatrix.setUsage(T.DynamicDrawUsage)}
+   if(count||g===short||g===wide)o.userData.fxKey=key
    return o
  }
  function batch(g,c,n,d,pose,owner){
@@ -115,7 +128,6 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,reduced){
    })
  }
  // All simultaneous hit showers share a fixed buffer, including crowd hits.
- const low=new URLSearchParams(location.search).get('low')==='1'
  const capacity=low?72:150
  const debris=mesh(shard,0xffffff,capacity),dust=[],paint=new T.Color()
  debris.visible=false;scene.add(debris)
@@ -147,9 +159,11 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,reduced){
      debris.instanceColor.needsUpdate=true
    }
  }
+ const strokes=strikeFx(shapes,p,batch,low,reduced)
  const glyph=id=>ornaments.getObjectByName(id).geometry
  // A three-dimensional spell aperture expands away from the staff's socket.
  function castSpell(i,origin,dir,color){
+   strokes.lens(i,origin,dir)
    const yaw=atan2(dir.x,dir.z)
    const shape=i===3?'elements':i===1?'staff':'magic'
    const speed=reduced()?0:[1,1.6,-1.4,.4,2][i]
@@ -213,6 +227,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,reduced){
    })
  }
  function begin(a){
+   strokes.begin(a)
    const {m,dir}=a,f=m.form,c=colorOf(a),d=m.contact,yaw=atan2(dir.x,dir.z)
    const at=a.remote?a.center.clone():p.clone()
    const flame=glow(c,1.4)
@@ -272,6 +287,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,reduced){
    if(f==='volcano')c=[0x62dfff,0xff5921,0xffdf7b][beat]
    const yaw=atan2(dir.x,dir.z),height=a.remote?a.e.h*.46:1
    const center=up(at,height)
+   strokes.contact(a,at,r,victims)
    const spin=f==='spin'||f==='wheel'||f==='gale'||f==='cut'&&a.chain===2
    const reverse=(beat+a.chain)%2?-1:1
    if(a.id==='staff'||f==='wing'||f==='glide'||f==='gale'||f==='bash'){
@@ -281,7 +297,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,reduced){
      const size=f==='thrust'||f==='glide'?3:r
      arc(origin,c,size,yaw,tilt,spin||slam,.35,reverse)
      arc(up(origin,.18),0xfff5c8,size*.82,yaw,tilt*1.3,spin||slam,.23,reverse)
-     if(slam)spires(at,c,3,.74)
+     if(slam)fx.seal(at,c,r*1.6)
    }else if(f!=='return'&&f!=='fork'&&f!=='fault'){
      arc(up(at,.24),c,r||2,yaw,0,true,.52)
      if(ult||reacted||a.id==='warden')fx.seal(at,c,max(3,r*1.9))
@@ -290,7 +306,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,reduced){
      for(let j=0;j<(reduced()?1:a.branch?2:3);j++)arc(up(at,.43+j*.59),j===1?0xffedb4:c,(r||4)*(.53+.17*j),yaw,.24*(j-1),true,.48+.11*j)
    }
    if(f==='fault')spires(p,c,0,1.13,dir)
-   if(f==='hail'||f==='flame'||f==='volcano'&&beat<2)spires(at,c,r*.48,ult?2.48:1.08)
+   if(f==='hail'||f==='volcano'&&beat===0)spires(at,c,r*.48,ult?2.48:1.08)
    if(f==='return'||f==='fork'||f==='volcano'&&beat===2||f==='orrery'){
      const from=f==='return'?hero.tip.getWorldPosition(V()):up(at,15)
      combat.lightning(from,center,c)
@@ -304,10 +320,16 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,reduced){
        sun.scale.setScalar(r*ease(u)*.54);sun.material.opacity=fade(u)
      })
    }
+   if(!victims.length&&m.power&&!ult)return
    if(ult||reacted||f==='smash')burst(center,c,r||4,ult?64:24)
    if(ult||victims.length)fx.flash(center,c,ult?4.5:1.5)
    const light=glow(reacted?0xb6ffff:c,1)
    light.position.copy(center)
+   if(!a.remote&&!ult&&victims.length){
+     const target=victims.includes(a.e)?a.e:victims[0]
+     light.position.copy(target.pos).addScaledVector(dir,-min(.92,target.h*.22))
+     light.position.y+=target.h*.48
+   }
    add(light,.43,u=>{
      light.scale.setScalar((ult?6:3.2)*(1+u))
      light.material.opacity=.84*(1-u)
@@ -333,6 +355,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,reduced){
  }
  function reflect(e){
    const dir=e.pos.clone().sub(p).normalize()
+   strokes.reflect(dir)
    fx.seal(up(p,1.3).add(dir),0x7bffe1,3,dir)
    burst(up(p,1.4),0x90ffda,2)
  }
@@ -342,7 +365,14 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,reduced){
      const x=active[i],o=x.o
      x.age+=dt
      if(x.age>=x.d||x.owner&&x.owner!==a){
-       active.splice(i,1);scene.remove(o);o.material.dispose()
+       active.splice(i,1);scene.remove(o)
+       const key=o.userData.fxKey
+       if(key){
+         if(!spare.has(key))spare.set(key,[])
+         const bucket=spare.get(key)
+         if(bucket.length<(o.isInstancedMesh?1:4)){bucket.push(o);continue}
+       }
+       o.material.dispose()
        if(o.isInstancedMesh)o.dispose()
      }else x.run(x.age/x.d)
    }

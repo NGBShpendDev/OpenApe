@@ -63,7 +63,7 @@ export function market(root,save,bag,inspect,region=0,id){
    const preview=item?{...save.gear,[targetSlot(save.gear,item)]:id}:null
    const diff={}
    if(item){
-     for(const [key,n] of Object.entries(bag.totals(preview))){
+     for(const [key,n] of Object.entries(bag.totals(preview,id,rank(id)))){
        const change=n-bag.stats[key]
        if(change)diff[key]=change
      }
@@ -71,7 +71,7 @@ export function market(root,save,bag,inspect,region=0,id){
    panel.innerHTML=`<div class="gemstone">${image(id)}</div>
      <small>${item?item.rarity.name+' · '+item.kind+' · Level '+bag.required(id):'Trade goods'}</small>
      <h3>${title(id)}</h3>
-     ${item?'<div class="itemPower">'+(formatStats(bag.itemStats(id))||'Standard issue')+'</div>'+
+     ${item?'<div class="itemPower">'+(formatStats(bag.itemStats(id,rank(id)))||'Standard issue')+'</div>'+
       (Object.keys(diff).length?'<div class="tradeDelta">On swap &nbsp; '+Object.entries(diff).map(([k,n])=>'<span class="'+(n>0?'plus':'minus')+'">'+formatStats({[k]:n})+'</span>').join(' · ')+'</div>':'')+
       setPanel(item,preview):'<p>In your pack · '+save[id]+'</p>'}
      <div class="shopTools">${item?'<button data-look>Inspect</button>':''}

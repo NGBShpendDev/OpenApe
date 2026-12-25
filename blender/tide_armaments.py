@@ -93,7 +93,17 @@ for style,key in enumerate(['reed','pyre','rime','bloom','eclipse']):
     crest(.296,1.541,-.032,1,.71)
     cut(.26,1.5,.147,.041,.061)
     cut(.26,1.5,-.184,.041,.061)
+    for a in [-1,1]:
+        for j in range(3):
+            plate(.29+j*.038,1.49,.11*a-.018,.023,.058,.012,gold,.021)
     finish(key+'-shoulder','clavicle_l')
+    # A layered thigh guard follows the stride, independent of the torso.
+    for i in range(3):
+        y=.986-.075*i
+        plate(.136,y,.115,.113,.136,.037,gold,.018)
+        plate(.136,y+.006,.122,.101,.124,.039,ink if i%2 else cloth,.018)
+    cut(.135,.899,.156,.04,.064)
+    finish(key+'-tasset','thigh_l')
     # Gloves and articulated wrist plates
     for off,r,z in [(.602,.073,.723),(.709,.078,.777)]:
         pipe((off,1.504,-.022),(z,1.504,-.012),r,r-.004,cloth,12)
@@ -107,13 +117,24 @@ for style,key in enumerate(['reed','pyre','rime','bloom','eclipse']):
     cut(.851,1.558,.001,.035,.032)
     finish(key+'-hand','hand_l')
     # Plated sabatons with a raised toe and inset greave
-    for h,r,d,c in [(.008,.128,.219,brass),(.033,.129,.22,gold),(.05,.127,.217,cloth),(.095,.12,.182,ink)]:
-        band(.124,h,.085,r,d,.022 if c==gold else .05,c)
+    def toe(h,r,d,z):
+        return [(.121+.11*(z+d*cos(a))+r*sin(a)*(1-.20*max(0,cos(a))),h,z+cos(a)*d) for a in (i*tau/18 for i in range(18))]
+    rows([toe(.004,.117,.205,.088),toe(.038,.127,.213,.088),toe(.055,.123,.209,.088)],18,brass)
+    rows([toe(.041,.129,.215,.088),toe(.056,.125,.211,.088)],18,gold)
+    rows([toe(.053,.123,.208,.088),toe(.094,.119,.198,.081),toe(.137,.11,.151,.047),toe(.168,.102,.11,.019)],18,cloth)
     for i in range(3):
-        pipe((.025,.112+.011*i,.248-.041*i),(.227,.112+.011*i,.248-.041*i),.009,.009,gold)
-    for h,r,d,c in [(.115,.103,.204,cloth),(.144,.111,.022,gold),(.294,.114,.03,gold)]:
+        z=.221-.048*i
+        for s in (-1,1):
+            pipe((.121+.11*z,.122+.019*i,z+.042),(.121+.11*z+.096*s,.085+.009*i,z),.009,.007,gold)
+    for h,r,d,c in [(.115,.099,.16,ink),(.145,.105,.017,gold),(.233,.104,.017,gold)]:
         band(.109,h,.001,r,r,d,c,14)
-    cut(.11,.252,.11,.048,.096)
+    for s in (-1,1):
+        plate(.107+s*.054,.22,.076,.049,.122,.038,gold,s*.03)
+        plate(.107+s*.054,.22,.082,.041,.105,.038,cloth,s*.03)
+    cut(.11,.23,.115,.044,.078)
+    for j in (-1,1):
+        for i in range(3):
+            plate(.113+j*.102,.176+i*.026,-.026,.013,.043,.051,brass if i==1 else gold)
     finish(key+'-boots','foot_l')
     for slot,r in [('ring',.024),('amulet',.061)]:
         for i in range(20):
@@ -140,4 +161,4 @@ for style,key in enumerate(['reed','pyre','rime','bloom','eclipse']):
     cut(0,1.012,.046,.088,.135)
     finish(key+'-weapon')
 for ob in kit:ob.select_set(True)
-bpy.ops.export_scene.gltf(filepath=str(root/'art/armory/tide.glb'),use_selection=True,export_vertex_color='ACTIVE',export_materials='NONE',export_all_vertex_colors=True,export_animations=False)
+bpy.ops.export_scene.gltf(filepath=str(root/'art/armory/tide.glb'),use_selection=True,export_normals=False,export_vertex_color='ACTIVE',export_materials='NONE',export_all_vertex_colors=True,export_animations=False)

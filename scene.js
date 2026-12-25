@@ -73,7 +73,10 @@ export function atmosphere(canvas,height){
  scene.add(sun,sun.target)
  const rim=new T.PointLight(0x87e7ff,3.8,4.8);scene.add(rim)
  const rimOffset=v(),dayRim=rim.color.clone(),emberRim=new T.Color(0xffc68c)
+ const twilightRim=new T.Color(0xffcb87),moonRim=new T.Color(0x95bcff),right=v(),back=v()
+ let hatch=0
  function lightHatch(f){
+   hatch=f
    rim.color.copy(dayRim).lerp(emberRim,f)
    rim.intensity=3.8+f*4.7
    rimOffset.set(1.2-.82*f,2.4-1.01*f,.62*f)
@@ -81,20 +84,38 @@ export function atmosphere(canvas,height){
  lightHatch(0)
  const dir=v(-.184,.276,-1).normalize(),skyTex=new T.TextureLoader().load('art/sky2.jpg')
  skyTex.colorSpace=T.SRGBColorSpace;skyTex.wrapS=T.RepeatWrapping
- const weather=climate(scene,sun,dir,skyTex,low,height),render=compositor(renderer,scene,camera,dir,low)
+ const weather=climate(scene,sun,dir,skyTex,low,height),render=compositor(renderer,scene,camera,dir,low,sun)
  const lights=new T.BufferGeometry(),coords=Float32Array.from({length:900},()=>Math.random()-.5)
  lights.setAttribute('position',new T.BufferAttribute(coords,3))
  const dust=new T.Points(lights,new T.ShaderMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,
-  uniforms:{t:{value:0}},vertexShader:`uniform float t;varying float a;void main(){
+  uniforms:{t:{value:0},centre:{value:v()},gust:{value:0}},vertexShader:`uniform float t,gust;uniform vec3 centre;varying float a;void main(){
    vec3 q=position*vec3(40.,7.,40.);q.x+=sin(t*.42+q.z);q.y+=sin(q.x+t*.55)*.52;
-   vec4 mv=modelViewMatrix*vec4(q,1.);a=(.5+.5*sin(t*1.7+q.x*12.))*smoothstep(0.,4.,-mv.z);
+   q.xz+=vec2(.22,.07)*t*(1.+gust);
+   vec3 cell=vec3(40.,7.,40.);
+   q=mod(q-centre+.5*cell,cell)-.5*cell;
+   vec4 mv=modelViewMatrix*vec4(q,1.);
+   a=(.5+.5*sin(t*1.7+position.x*432.))*smoothstep(0.,4.,-mv.z);
+   a*=1.-smoothstep(.36,.5,max(abs(q.y)/7.,length(q.xz)/40.));
    gl_Position=projectionMatrix*mv;gl_PointSize=clamp(88./-mv.z,2.,27.);
   }`,fragmentShader:`varying float a;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.87,.37,a*(.65*exp(-9.*r)+.95*(1.-smoothstep(.03,.13,r))));}`}))
  dust.frustumCulled=false;scene.add(dust)
  function draw(t,p){
    dust.visible=scene.userData.rain<.18
    dust.position.copy(p);dust.position.y+=2;dust.material.uniforms.t.value=t
-   rim.position.copy(rimOffset).add(p);sun.target.position.copy(p);sun.position.copy(p).addScaledVector(dir,53)
+   dust.material.uniforms.centre.value.copy(dust.position)
+   dust.material.uniforms.gust.value=scene.userData.wind||0
+   // Reuse the hatch light as a soft key for dark cloth. Follow the
+   // camera azimuth so orbiting between sun and shade keeps the edge lit.
+   const {night=0,twilight=0,underground}=scene.userData
+   const glow=1-T.MathUtils.smoothstep(Math.max(Math.abs(p.x)*1.8,Math.abs(p.z-180)),11,24)
+   const amber=Math.max(.74*twilight,glow)
+   right.set(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize()
+   back.set(-right.z,0,right.x)
+   rim.color.copy(dayRim).lerp(moonRim,night).lerp(twilightRim,amber).lerp(emberRim,hatch)
+   rim.intensity=T.MathUtils.lerp(4.25+3.6*night+2.5*glow+(underground?1.5:0),8.5,hatch)
+   right.multiplyScalar(1.41).addScaledVector(back,.72);right.y=2.64
+   rim.position.copy(right).lerp(rimOffset,hatch).add(p)
+   sun.target.position.copy(p);sun.position.copy(p).addScaledVector(dir,53)
    rim.position.y+=2.2*T.MathUtils.smoothstep(scene.userData.flightHeight||0,0,3)
    render()
  }

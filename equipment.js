@@ -85,7 +85,8 @@ export function createEquipment(save,skills,persist=()=>true){
   const pending=Array.isArray(previous?.pending)?previous.pending.filter(valid):[]
   if(!Number.isSafeInteger(save.gold)||save.gold<0)save.gold=65
   const buyback=Array.isArray(previous?.buyback)?previous.buyback.filter(o=>valid(o?.id)&&Number.isInteger(o.rank)&&o.rank>=0&&o.rank<=maxForge).slice(0,8):[]
-  const state=save.equipment={owned,inherited,pending,buyback,misses:Math.min(4,Math.max(0,previous?.misses|0))}
+  const firstDrop=!!previous?.firstDrop||Object.hasOwn(owned,'lotus')||pending.includes('lotus')
+  const state=save.equipment={owned,inherited,pending,buyback,firstDrop,misses:Math.min(4,Math.max(0,previous?.misses|0))}
   // Switching companions must never lock equipment earned with another dragon.
   const stableLevels=Object.values(save.dragonStable??{}).reduce((n,d)=>n+levelForXP(d.xp)-1,0)
   const level=()=>1+stableLevels+skillNames.reduce((n,key)=>n+skills.level(key)-1,0)
@@ -107,21 +108,22 @@ export function createEquipment(save,skills,persist=()=>true){
     return true
   }
 
-  function itemStats(id){
+  function itemStats(id,rank=owned[id]){
     const item=gearCatalog[id],bonus={...item.stats}
-    if(owned[id]){
-      if(item.slot==='weapon')bonus.damage=(bonus.damage||0)+owned[id]*2
-      else bonus.health=(bonus.health||0)+owned[id]*4
+    if(rank){
+      if(item.slot==='weapon')bonus.damage=(bonus.damage||0)+rank*2
+      else bonus.health=(bonus.health||0)+rank*4
     }
     return bonus
   }
-  function totals(gear){
+  function totals(gear,previewId,previewRank){
     const result={damage:0,health:0,guard:0,mana:0,stamina:0}
-    for(const id of Object.values(ids(gear))){
-      for(const [key,n] of Object.entries(itemStats(id)))result[key]+=n
+    const checked=ids(gear)
+    for(const id of Object.values(checked)){
+      for(const [key,n] of Object.entries(itemStats(id,id===previewId?previewRank:owned[id])))result[key]+=n
     }
     for(const [key,n] of Object.entries(synergy(gear)?.stats||{}))result[key]+=n
-    for(const s of setsFor(ids(gear))){
+    for(const s of setsFor(checked)){
       for(const bonus of [s.count>=2&&s.pair,s.count>=6&&s.full]){
         if(bonus)for(const [k,n] of Object.entries(bonus))result[k]+=n
       }
@@ -178,7 +180,7 @@ export function createEquipment(save,skills,persist=()=>true){
   function price(id,region){
     const item=gearCatalog[id]
     const discount=region>0&&item?.set===regionFor({boss:region}).key
-    return Math.ceil((item?.price||0)*(discount?.85:1))
+    return Math.ceil((item?.price||0)*(discount ? .85 : 1))
   }
   function trade(mode,id,region){
     if(mode==='supplies'){
@@ -199,6 +201,7 @@ export function createEquipment(save,skills,persist=()=>true){
       if(!amount||save.gold<amount)return false
       save.gold-=amount
       owned[id]=mode==='recover'?row.rank:0
+      if(id==='lotus')state.firstDrop=true
       if(mode==='recover')buyback.splice(index,1)
     }
     persist()
@@ -227,13 +230,14 @@ export function createEquipment(save,skills,persist=()=>true){
     let id=signature(e)
     if(!id){
       const elite=e.max>=180||e.dungeon
-      if(!('lotus' in owned)&&!pending.includes('lotus'))id='lotus'
+      if(!state.firstDrop&&!held('lotus'))id='lotus'
       else if(state.misses<4&&random()>=(elite ? .55 : .25)){state.misses++;return null}
       else{
         const r=random()
         id=r<.71?regional(e,random):r<.76?['ember','frost','ash'][Math.floor(random()*3)]:
           r<.89?['silk','snow','moth'][Math.floor(random()*3)]:'lotus'
       }
+      state.firstDrop=true
       state.misses=0
     }
     pending.push(id)

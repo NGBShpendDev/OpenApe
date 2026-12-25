@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {hour} from '../calendar.js'
+import {flowReel} from './flow-reel.js'
 test('Follow, shoulder cast and dodge',{
  skip:process.env.NODE_TEST_CONTEXT?'Run with node test/flow.mjs':false,timeout:240000
 },async()=>{
@@ -21,9 +21,10 @@ test('Follow, shoulder cast and dodge',{
    const samples=[]
    window.checkFlow={
      pose(){return {x:p.x,z:p.z,arm,fov:camera.fov,t,lock:!!locked,dodge,cast,hp:locked?.hp}},
+     engage(){locked.stunned=0;locked.angry=20},
      stage(d=15){
        const e=enemies.find(o=>o.seal===1)
-       teleport(e.x,e.z);resetEnemy(e);e.hp=e.max=5000;e.stunned=t+60
+       teleport(e.x,e.z);resetEnemy(e);cool.fill(0);mana=stamina=100;e.hp=e.max=5000;e.stunned=t+60
        yaw=-Math.PI/6;pitch=.07;zoom=arm=5.6;save.worldTime=17.5*40
        const x=e.x-d*sin(yaw),z=e.z+d*cos(yaw)
        p.set(x,floor(x,z),z);lock(e);hero.root.rotation.y=Math.PI-yaw
@@ -76,16 +77,17 @@ test('Follow, shoulder cast and dodge',{
  await page.waitForFunction(()=>checkFlow.pose().fov<47)
  await frames(7);await log('aim');await shot('aim')
  assert.equal(await page.$eval('#spellSight',e=>e.hidden),false)
- await page.keyboard.down('Digit1');await frames(5);await page.keyboard.up('Digit1')
+ await page.mouse.down({button:'left'});await page.mouse.up({button:'left'});await frames(6)
  await shot('cast')
  await page.keyboard.down('KeyD');await page.keyboard.press('KeyF')
  await page.waitForFunction(()=>checkFlow.pose().dodge>0&&checkFlow.pose().fov>53)
  await log('roll');await shot('roll')
  await page.keyboard.up('KeyD');await page.mouse.up({button:'right'})
- await frames(20);await log('release')
+ await page.waitForFunction(()=>!checkFlow.pose().dodge&&Math.abs(checkFlow.pose().fov-54)<.35);await frames(12);await log('release')
  assert.ok((await pose()).hp<5000)
  assert.equal((await pose()).lock,true)
  assert.ok(Math.abs((await pose()).fov-54)<.5)
+ if(process.env.QA_REEL)await flowReel(page,process.env.QA_REEL)
  assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })

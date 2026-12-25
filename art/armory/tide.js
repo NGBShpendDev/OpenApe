@@ -3,7 +3,7 @@ import {orderByKey,setsFor} from '../../tide.js'
 
 // Cache immutable geometry by style and mirror instances across paired bones.
 const library=new Map()
-const surface=new T.MeshStandardMaterial({vertexColors:true,metalness:.48,roughness:.34,side:T.DoubleSide})
+const surface=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,metalness:.48,roughness:.34,side:T.DoubleSide})
 export function kitPart(kit,id){
  if(!library.has(id)){
    const g=kit.getObjectByName(id).geometry.clone(),a=g.attributes.color
@@ -22,6 +22,27 @@ export function kitPart(kit,id){
  part.name=id;part.castShadow=true
  return part
 }
+// Reconstruct the same rigid joints in a neutral pose for the turntable.
+export function displayPart(kit,id){
+ const [set,slot]=id.split('-')
+ const pivot=new T.Group(),part=kitPart(kit,id)
+ pivot.add(part)
+ if(slot==='chest')for(const sign of [1,-1]){
+   const shoulder=kitPart(kit,set+'-shoulder')
+   shoulder.position.set(.051*sign,.076,-.018)
+   shoulder.scale.x=sign
+   pivot.add(shoulder)
+ }
+ if(slot==='gloves'){
+   const hand=kitPart(kit,set+'-hand')
+   hand.position.set(.269,0,.029)
+   pivot.add(hand)
+   pivot.rotation.z=.88
+ }
+ if(slot==='amulet')pivot.rotation.z=Math.PI
+ return pivot
+}
+
 export function dressKit(kit,socket){
  const anchors=new Map(),worn={}
  const at=name=>{
@@ -33,13 +54,16 @@ export function dressKit(kit,socket){
  const light=new T.MeshBasicMaterial({transparent:true,opacity:.68,depthWrite:false})
  const ring=new T.Mesh(new T.TorusGeometry(.405,.004,4,48),light)
  aura.add(ring)
- const facet=new T.OctahedronGeometry(.032)
+ const gems=new T.InstancedMesh(new T.OctahedronGeometry(.032),light,6)
+ const gem=new T.Object3D()
  for(let i=0;i<6;i++){
-   const gem=new T.Mesh(facet,light),a=i*Math.PI/3
+   const a=i*Math.PI/3
    gem.position.set(.405*Math.cos(a),.405*Math.sin(a),0)
    gem.rotation.z=a;gem.scale.x=1.8
-   aura.add(gem)
+   gem.updateMatrix()
+   gems.setMatrixAt(i,gem.matrix)
  }
+ aura.add(gems)
  aura.position.set(0,.126,-.36)
  function dress(gear){
    for(const slot of ['helmet','chest','gloves','boots','amulet','ring','ring2']){
@@ -68,7 +92,10 @@ export function dressKit(kit,socket){
      }
      for(const side of ['l','r']){
        const mirror=side==='r',set=id.split('-')[0]
-       if(slot==='chest')add('clavicle_'+side,set+'-shoulder',mirror)
+       if(slot==='chest'){
+         add('clavicle_'+side,set+'-shoulder',mirror)
+         add('thigh_'+side,set+'-tasset',mirror)
+       }
        if(slot==='gloves'){
          add('lowerarm_'+side,id,mirror)
          add('hand_'+side,set+'-hand',mirror)

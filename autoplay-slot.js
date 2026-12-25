@@ -114,7 +114,7 @@ export function* playSlot(game,show,{requireStep}){
      }
    }
    while(save.house<3){
-     const tier=save.house,building=['Shack','Lodge','Lookout'][tier]
+     const tier=save.house,building=['Timber cottage','Stone hall','Crown keep'][tier]
      while(save.logs<game.homeCost()){
        show('Cypress Rise',building+'  ·  '+save.logs+' / '+game.homeCost()+' logs',4+tier)
        yield* gather('woodcutting')
