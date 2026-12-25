@@ -12,6 +12,7 @@ const anchors=[
 ]
 const cadence=[1.3,3.9,1.4,1.8,2.4,2.3,2,1.42]
 const rest=[1,1,3,3,0,0,1,1]
+const patrol=[4,2,3,2.7,2.5,3,4.2,3.6]
 export function dressWarden({e,d,source,gear,save,hud,p,low}){
  const {i}=d,kind=e.form.toLowerCase()
  const near=source.getObjectByName(kind),far=source.getObjectByName('Simple'+kind)
@@ -49,7 +50,7 @@ export function dressWarden({e,d,source,gear,save,hud,p,low}){
    // and AI so a change of watch cannot pull a fighting boss out of combat.
    if(passive){
      const a=save.worldTime*.096+i
-     const radius=phase===rest[i]?.3:[4,2,3,2.7,2.5,3,4.2,3.6][i]
+     const radius=phase===rest[i]?.3:patrol[i]
      e.x=startX+radius*sin(a);e.z=startZ+radius*.58*cos(a*2)
    }
    if(e.chasing&&!greeted){
@@ -73,6 +74,8 @@ export function dressWarden({e,d,source,gear,save,hud,p,low}){
    quiet=T.MathUtils.damp(quiet,+(!e.chasing&&shift(save.worldTime,i,3)===rest[i]),3,dt)
    if(dying)dead+=dt
    const fall=ease(dead,0,1.23),rage=(e.phase-1)/2
+   // A short gesture on each round. Blend away immediately when combat starts.
+   const salute=quiet*.15+(!e.chasing&&!dying?(1-quiet)*ease(sin(t*.79),.52,1):0)
    const wave=sin(t*cadence[i]*(1+.17*rage)),pulse=sin(t*2.1)
    material.emissiveIntensity=(kind==='crab'||kind==='ray'?.81:.34)+.13*pulse+.75*charge+.33*rage
    aura.material.opacity=.34+.13*wave+.37*charge
@@ -90,7 +93,14 @@ export function dressWarden({e,d,source,gear,save,hud,p,low}){
      bones.Tail.rotation.y=.29*sin(t*1.95)
      bones.Barb.rotation.y=.54*sin(t*1.95-1.05)
      bones.Barb.rotation.x=.43*charge
-     if(!i)crown.rotation.z=t*.39
+     if(!i){
+       crown.rotation.z=t*.39
+       pivot.rotation.x-=.25*salute
+     }else{
+       const echo=sin(t*6)*(.23*salute+.28*charge)
+       bones.Barb.rotation.y+=echo
+       pivot.rotation.z+=echo
+     }
    }else if(kind==='moth'){
      pivot.position.y+=(.91+.21*pulse+.42*charge-.48*quiet)*(1-fall)
      pivot.rotation.z+=.088*wave
@@ -101,6 +111,14 @@ export function dressWarden({e,d,source,gear,save,hud,p,low}){
      }
      bones.Silk.rotation.x=.17*wave+.25*charge
      crown.rotation.z=(i===4?.45:.1)*wave
+     if(i===4){
+       pivot.rotation.y+=.49*salute+.36*charge*wave
+       crown.rotation.x=.37*charge
+     }else{
+       bones.Silk.rotation.x+=.46*salute
+       bones.FinL.rotation.y+=.24*salute
+       bones.FinR.rotation.y-=.24*salute
+     }
    }else{
      // Legs swing in diagonal pairs with flexion on the recovery stride.
      for(const [k,s] of sides){
@@ -120,11 +138,21 @@ export function dressWarden({e,d,source,gear,save,hud,p,low}){
          bones['Arm'+k].rotation.z=s*(.084*wave-.31*charge+.13*recoil)
          bones['Claw'+k].rotation.x=.14*pulse+.61*recoil-.34*charge
          bones['Claw'+k].rotation.z=s*(.08*sin(t*3+s)-.18*charge)
+         // Nix pumps alternating valves. Krag locks both pincers together.
+         const pump=i===5?s*sin(t*5)*(.28*salute+.37*charge):.25*salute
+         bones['Arm'+k].rotation.x=pump
+         bones['Claw'+k].rotation.y=-s*(i===2?.33*charge:.14*pump)
        }
      }
      if(kind==='stag'){
        bones.Neck.rotation.set(.06*wave+.72*quiet-.22*charge+.51*recoil,.19*sin(.9*t),.078*pulse)
-       if(i===3)crown.rotation.z=.27*t
+       if(i===3){
+         crown.rotation.z=.27*t
+         bones.Neck.rotation.x-=.26*salute
+       }else{
+         bones.Neck.rotation.y+=.55*salute*wave+.32*charge
+         bones.Neck.rotation.x+=.22*charge
+       }
      }else crown.rotation.y=.11*wave
    }
  }

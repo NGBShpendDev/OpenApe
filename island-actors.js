@@ -1,4 +1,3 @@
-import * as T from 'three'
 import {Person} from './art/story/person.js'
 import {K} from './art/story/anim.js'
 import {fittings} from './island-fittings.js'
@@ -73,7 +72,7 @@ export function resident({source,i,j,event,gear,low}){
  o.rotation.y=-i*PI/4+(j===1?side:-side)*1.35
  const collider={x:event.x,z:event.z,r:.29,h,person:true,islander:true}
  let first=true,near=false,delay=.8+j*1.38,clock=0,phase=-1
- const label=event.label
+ const label=event.baseLabel??=event.label
  function update(t,dt,time,p,helped){
    const m=shift(time,i,j)
    if(phase!==m){
@@ -102,9 +101,12 @@ export function resident({source,i,j,event,gear,low}){
    else{
      const [a,b]=at(r+(j===2?(r>457?-8:8):2),j===1&&m===1?-8.3*side:0)
      person.face(a,b,Math.min(1,dt*4))
+   }
+   if(!walk){
      delay-=dt
      if(delay<0&&!person.anim.action){
-       const action=j===0?(event.activity.startsWith('Resting')?'rest':crafts[i]):j===1?'count':m>1?'signal':'salute'
+       const keeper=event.activity.startsWith('Resting')?'rest':m===0?'wave':m===2?'signal':crafts[i]
+       const action=j===0?keeper:j===1?(m===0?'test':'count'):m>1?'signal':'salute'
        person.play(action,action==='rest'?5:2.67+.16*i)
        delay=4.6+((i*7+j*3)%5)*.41
      }

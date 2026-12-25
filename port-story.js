@@ -14,6 +14,16 @@ const wardenHints=[
  'Eid strikes twice around a quiet band. Keep a few steps from the centre.',
  'Aro sweeps the clearing. Stay close and step out of his charge.'
 ]
+const aftermath=[
+ 'Last night two of my compasses pointed to the same star. I think Orro left it there for us.',
+ 'We found a cocoon tucked inside each shutter. When they hatch, we’ll light the road with blue silk.',
+ 'The sea read out the names at low tide. I heard my sister’s laugh between the bells.',
+ 'The kiln finally went cold. The children scratched their names inside before we lit it again.',
+ 'The roots have stopped singing in unison. Now each tree seems to know a different tune.',
+ 'We put the boiler whistle on the mill. Every shift ends with a long, ridiculous squeak.',
+ 'A voice came out of the fog yesterday and asked for directions. First time I ever got the last word.',
+ 'There were two sets of hoofprints on the boundary this morning. I’m glad Aro had company at the end.'
+]
 export function portStory({renderer,camera,save,setTrack,realm,scene,world,coast,skills,hud,p,talk,finish,close,teleport,persist}){
  const log=save.ports??={}
  const state=i=>log[i]??={}
@@ -65,8 +75,8 @@ export function portStory({renderer,camera,save,setTrack,realm,scene,world,coast
        s.helped=true;save.ward+=2;transact(save,60,d.village+' · Errand');skills.award('vitality',100)
        if(s.taken&&log.pick===d.i)next()
        persist();hud.reveal(d.quest+' · Complete')
-       talk(d.village,d.npc,[d.ending,'+60 Mudmarks · 2 wards · 100 vitality XP'],[...s.taken?[]:[['Track '+d.name,()=>follow(d.i,'hall')]],leave])
-     },!!item&&(save[item]||0)<n],leave])
+       talk(d.village,d.npc,[d.ending,'+60 Mudmarks · 2 wards · 100 vitality XP'],[...s.taken?[]:[['Track '+d.name,()=>follow(d.i,'hall')]],leave],d.i*3)
+     },!!item&&(save[item]||0)<n],leave],d.i*3)
  }
  function survey(d,s,j){
    const [type,a,b]=d.job,field=j?'two':'one'
@@ -92,6 +102,9 @@ export function portStory({renderer,camera,save,setTrack,realm,scene,world,coast
          transact(save,-cost,d.village+' · '+label);save[goods]+=2;finish('Bought 2 '+label)
        },save.gold<price-(s.helped?2:0)],leave])
    }
+   if(part==='scout'&&(s.fallen&4))return speak(d,2,d.village+' · Pathfinder',d.scout,
+     [aftermath[i],s.taken?'Keep the '+d.relic+' safe.':'The '+d.relic+' is still inside.'],
+     [...s.taken?[]:[['Mark the gate',()=>follow(i,'hall')]],['View the village record',()=>page(d)],leave])
    if(part==='scout')return speak(d,2,d.village+' · Pathfinder',d.scout,['Past the market lies '+d.name+'. The sentries guard two seals. Listen to the old verse before you choose the first one.',d.clue],[
      ['Mark the gate',()=>follow(i,'hall')],['Ask about the reward',()=>page(d)],leave])
    if(part==='door'){

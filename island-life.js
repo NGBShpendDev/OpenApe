@@ -90,7 +90,7 @@ const stations=[
 export function station(time,i,j){
  const phase=shift(time,i,j),[r,u]=stations[j][phase]
  if(j!==2)return [r+(i%3-1)*.42,u]
- const h=readTime(time)/hour
+ const h=readTime(time)/hour%24
  // Pause at each end to read the trail, with a longer night patrol.
  const cycle=(h*1.87+i*.37)%1
  return [cycle<.5?r:phase===3?448:phase===1?453.6:463,cycle<.5?u:3.4]

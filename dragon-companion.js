@@ -53,12 +53,6 @@ export function companionFlight(){
      gx+=aim.x*size*1.65;gz+=aim.z*size*1.65
      if(vault&&blocked(gx,gz,r,solids)){gx=p.x-aim.x*1.25;gz=p.z-aim.z*1.25}
    }
-   // Leave the space between a guild resident and the player open when
-   // they stop to talk. The companion waits just behind the free shoulder.
-   if(free&&nuzzle<.08&&pace<1.6&&solids.some(a=>a.islander&&hypot(a.x-p.x,a.z-p.z)<4.25)){
-     gx=p.x-sx*.83-aim.x*.52;gz=p.z-sz*.83-aim.z*.52
-     if(blocked(gx,gz,r,solids)){gx=p.x-aim.x*(1.12+size);gz=p.z-aim.z*(1.12+size)}
-   }
    if(home){gx=home.x;gz=home.z}
    if(start){position.x=gx;position.z=gz;position.y=floor(gx,gz)}
    const gap=hypot(gx-position.x,gz-position.z)

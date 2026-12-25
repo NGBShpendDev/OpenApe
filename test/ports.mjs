@@ -40,7 +40,7 @@ test('Island guilds · all 8 errands, halls, merchants, relics and persistence',
       scene,combat,
       portrait(i){
         const s=sites.find(s=>s.kind==='port'&&s.port===i&&s.part==='chief')
-        const a=i*Math.PI/4
+        const a=i*Math.PI/4+(i===5?1.05:0)
         teleport(s.x-Math.sin(a)*2.85,s.z+Math.cos(a)*2.85)
         yaw=a-.58;pitch=.068;zoom=3.1
         const r=this.step(1.61,true);zoom=5.6;return r
@@ -87,6 +87,21 @@ test('Island guilds · all 8 errands, halls, merchants, relics and persistence',
     b.click()
   },id)
   const step=(s=.3,r=false)=>page.evaluate((s,r)=>qa.step(s,r),s,r)
+  // Sample actual draws under the browser's animation clock, outside screenshots.
+  const sample=async label=>{
+    if(!process.env.QA_FRAMES)return
+    console.log(label+' frame intervals (ms)',await page.evaluate(async()=>{
+      const frames=[]
+      let last=await new Promise(requestAnimationFrame)
+      for(let n=0;n<16;n++){
+        qa.step(1/30,true)
+        const now=await new Promise(requestAnimationFrame)
+        if(n>2)frames.push(Math.round(now-last))
+        last=now
+      }
+      return frames
+    }))
+  }
   const key=code=>page.evaluate(k=>qa.handle(k),code)
   const defeat=(i,j)=>page.evaluate((i,j)=>qa.defeat(i,j),i,j)
   console.log('Mire',await step(.6,true))
@@ -111,10 +126,29 @@ test('Island guilds · all 8 errands, halls, merchants, relics and persistence',
         await page.evaluate(()=>qa.look(...shores[5].at(469,-3),5*Math.PI/4-1.45,-.12))
         await shot('Shipyard')
       }
+      if(!i)await sample('Village')
       if(!i)console.log('Village warm CPU submission (ms)',await page.evaluate(()=>Array.from({length:5},()=>qa.step(.035,true).submitMs)))
     }
     const people=await page.evaluate(i=>qa.sites.filter(s=>s.kind==='port'&&s.port===i&&['chief','scout','trader'].includes(s.part)).map(s=>s.activity),i)
     assert.equal(people.filter(Boolean).length,3)
+    if(!i){
+      const moved=await page.evaluate(async()=>{
+        const {portGoal}=await import('/ports.js')
+        const old=qa.save.worldTime
+        const c=qa.sites.find(s=>s.kind==='port'&&s.port===0&&s.part==='chief')
+        const check=h=>{
+          qa.save.worldTime=h*40;qa.step(6)
+          const [,x,z]=portGoal(qa.save)
+          return {activity:c.activity,tracking:x===c.x&&z===c.z,x:c.x,z:c.z}
+        }
+        const result=[check(7),check(23)]
+        qa.save.worldTime=old;qa.step(6)
+        return result
+      })
+      assert.ok(moved.every(v=>v.tracking))
+      assert.notEqual(moved[0].activity,moved[1].activity)
+      assert.ok(Math.hypot(moved[0].x-moved[1].x,moved[0].z-moved[1].z)>1)
+    }
     if(process.env.QA_SHOTS){
       await page.evaluate(i=>qa.portrait(i),i)
       await shot('Resident'+i)
@@ -152,6 +186,11 @@ test('Island guilds · all 8 errands, halls, merchants, relics and persistence',
       console.log('Repeated entry',await step(.1,true))
       await key('KeyM');await shot('HallMap');await key('Escape')
     }
+    const distant=await page.evaluate(i=>{
+      const e=qa.enemies.find(e=>e.hall===i&&e.guard===2)
+      return e.o.getObjectByName(e.form.toLowerCase()).geometry.index.count/3
+    },i)
+    assert.ok(distant<10000)
     assert.ok(await page.evaluate(cx=>qa.crossGate(cx),d.cx)>-42,'Grate blocks the central aisle')
     if(!i){
       // A bad order cannot open the grate. Leaving preserves the defeat
@@ -179,10 +218,12 @@ test('Island guilds · all 8 errands, halls, merchants, relics and persistence',
       const body=e.o.getObjectByName(e.form.toLowerCase())
       const bone=body.skeleton.bones[1],before=bone.quaternion.clone()
       const metric=qa.look(e.pos.x-1.1,e.pos.z+5.3,-.29,-.098)
-      return [body.isSkinnedMesh,before.angleTo(bone.quaternion),metric]
+      return [body.isSkinnedMesh,before.angleTo(bone.quaternion),metric,body.geometry.index.count/3]
     },i)
     assert.ok(pose[0]&&pose[1]>0,'Live warden skeleton '+d.warden)
+    assert.ok(pose[3]>28000&&pose[3]<33000)
     await shot('Warden'+i)
+    if(!i)await sample('Warden')
     const tell=await page.evaluate(i=>{
       const e=qa.enemies.find(e=>e.hall===i&&e.guard===2)
       const move=qa.combat.plan({...e,turn:0},{x:e.x,z:e.z+3})
@@ -201,6 +242,12 @@ test('Island guilds · all 8 errands, halls, merchants, relics and persistence',
     await go(i,'exit');await step()
     assert.equal(await page.evaluate(()=>qa.enemies.some(e=>e.hall!=null)),false)
     assert.ok((await read()).ports[i].taken)
+    await page.evaluate(i=>{qa.teleport(...shores[i].at(448));qa.step(.45)},i)
+    await page.waitForFunction(name=>!!qa.scene.getObjectByName(name),{timeout:12000},d.village)
+    await go(i,'scout')
+    assert.ok((await page.$eval('#saga',o=>o.innerText)).includes(d.relic))
+    await act(1)
+    assert.equal(await page.evaluate(i=>qa.sites.find(s=>s.port===i&&s.part==='scout').label.split(' · ').length,i),2)
   }
   assert.ok(!(await read()).coast.guardian)
   await page.reload({waitUntil:'domcontentloaded'});await ready()

@@ -39,7 +39,8 @@ def bind(o,i):
         def split(name,child,f,t):
             w[name]=f*(1-t);w[child]=f*t
         if i<2:
-            f=ramp(a,.44,.99) if i==0 else ramp(a,.39,.72)*ramp(h,4.48,3.98 if a<.89 else 5.3) if a<.89 else 1
+            f=ramp(a,.44,.99)
+            if i==1:f=1 if a>=.89 else ramp(a,.39,.72)*ramp(h,4.48,3.98)
             split('Fin'+k,'Tip'+k,f,ramp(a,1.4,2.7) if not i else ramp(a,.96,2.1))
             if i==0:split('Tail','Barb',(1-f)*ramp(z,.27,-.89),ramp(z,-1.36,-2.5))
             else:w['Silk']=(1-f)*ramp(h,2.19,1.25)

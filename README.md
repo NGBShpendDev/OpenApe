@@ -134,6 +134,10 @@ Underground, use **M** to find the two shrine wings. Defeat each sentinel and pr
 
 Open **J → Keepers of the Coast** to [choose a village](previews/island-journal.jpg). Follow an errand or mark its dungeon directly. Each island's coastal log unlocks a return trip. Villagers offer discounts after an errand. The halls remain open during free roam and seals stay lit if you leave.
 
+Visit at different hours to see [Nell](previews/islanders/openResident0.jpg), [Bram](previews/islanders/openResident5.jpg) and the other guild members change shifts. The map and quest arrow follow the villagers. You can still trade or turn in a job during the night watch. Talk to the pathfinder again after defeating the warden to hear what changed.
+
+The [eight wardens](blender/islanders/README.md) patrol or rest according to the local clock. Their movements telegraph attacks. At the gate you can read a hint about the opening strike before entering.
+
 | Island | Village and contact | Dungeon | Permanent relic |
 | --- | --- | --- | --- |
 | Starfall | [Aster Quay](previews/island-aster-quay.jpg) · Nell | [Sidereal Well](previews/island-sidereal-well.jpg) | Northstar Eye · +8% magic power |
@@ -147,7 +151,7 @@ Open **J → Keepers of the Coast** to [choose a village](previews/island-journa
 
 Use **M** inside a hall for its floor plan. Read the clue at the gate, defeat both sentries, wake the seals in order and challenge the warden. Interact with the relic to claim it. Active bonuses appear in the [travel pack](previews/island-collection.jpg) under **I**.
 
-The [landmarks](previews/island-landmarks.jpg) use Higgsfield concepts and Meshy models archived in `blender/island_sources`. Rebuild their near and distant meshes with `blender -b --factory-startup -P blender/island_landmarks.py`. Rebuild the modular buildings, chambers and relic portraits with `blender -b --factory-startup -P blender/island_ports.py -- --icons`. The game streams only the exports under `art/ports`.
+The [landmarks](previews/island-landmarks.jpg) use Higgsfield concepts and Meshy models archived in `blender/island_sources`. Rebuild their near and distant meshes with `blender -b --factory-startup -P blender/island_landmarks.py`. Rebuild the modular buildings, chambers and relic portraits with `blender -b --factory-startup -P blender/island_ports.py -- --icons`. The game streams the village exports from `art/ports` and character assets from `art/islanders`.
 
 With the local server and Puppeteer configured, run `node test/ports.mjs` for low graphics and `FULL=1 node test/ports.mjs` for full graphics. The test uses travel and damage shortcuts, exercises the locks with normal movement and checks save persistence after a reload.
 

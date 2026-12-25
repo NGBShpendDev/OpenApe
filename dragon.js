@@ -345,7 +345,10 @@ export function createDragon({enemies,handle,model,breath,echo,concordModel,conc
      if(training.trail>=60){training.trail-=60;train(15)}
    }
    lastAlt=ride===3?alt:0
-   const young=max(0,1-(grown.metres-1)/3),vault=p.x>800||root.userData.indoors
+   // Fold the wings on a village visit, as in interiors. Mounted travel stays full size.
+   const radius2=p.x*p.x+p.z*p.z
+   const visiting=ride<0&&radius2>438**2&&radius2<482**2&&solids.some(a=>a.islander&&(a.x-p.x)**2+(a.z-p.z)**2<49)
+   const young=max(0,1-(grown.metres-1)/3),vault=p.x>800||root.userData.indoors||visiting
    const size=vault?min(.32,grown.metres/height):grown.metres/height
    let air=0,bank=0,speed=0
    if(intro){
