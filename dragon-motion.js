@@ -10,13 +10,14 @@ export function dragonMotion(kind='cinder'){
  const legacy=kind==='cinder',ice=kind==='ice',dark=kind==='dark'
  const cadence=ice?1.09:dark?.88:1
  let phase=.36,stride=0,lift=0,pace=0,power=0,bank=0,pitch=0,coil=0,tuck=0,fold=1,jaw=0,look=0
+ let attention=0,droop=0,thrust=0,gaze=0
  const angles={},scale={},tail=new Float32Array(7)
  const set=(name,x,y=0,z=0)=>{
    const v=angles[name]??=[0,0,0]
    v[0]=x;v[1]=y;v[2]=z
  }
  const out={angles,scale}
- return function sample(dt,t,speed,air,roll,nuzzle,fire,young,flight){
+ return function sample(dt,t,speed,air,roll,nuzzle,fire,young,flight,resting=false,flinch=0){
    const follow=(a,b,k)=>mix(a,b,1-exp(-k*dt))
    lift=follow(lift,air,air>lift?8:5)
    pace=follow(pace,min(1,speed*.45),9)
@@ -28,7 +29,8 @@ export function dragonMotion(kind='cinder'){
    const old=phase
    phase+=dt*cadence*(3.4+power*2.22+young*4.1+1.42*boost+climb*1.6)
    stride+=dt*min(13,speed*3.1)
-   const walk=pace*(1-lift),breath=sin(2.6*t),wag=1+2*nuzzle
+   const clock=t*cadence*(1+.18*young)
+   const walk=pace*(1-lift),breath=sin(2.14*clock+.35*sin(clock*.83)),wag=1+2*nuzzle
    // The shoulder leads the wrist. The power stroke is faster than recovery.
    const stroke=phase+.28*(1-cos(phase)),beat=cos(stroke)
    const ground=flight?.touch||0
@@ -38,34 +40,45 @@ export function dragonMotion(kind='cinder'){
    jaw=follow(jaw,fire,fire>jaw?24:10)
    // Track the turn with the head first, then let the chest and tail catch up.
    look=follow(look,roll,13)
-   const watch=(1-jaw)*(1-tuck)*(1-pace)
+   // Hold each glance, let the muzzle lead, then ease the neck after it.
+   // Separate clocks keep the blinks and wing resettling out of phase.
+   attention=follow(attention,(1-jaw)*(1-lift)*(1-pace)*(1-nuzzle),fire?18:4)
+   droop=follow(droop,resting?1:0,5)
+   thrust=follow(thrust,jaw,7)
+   const watch=attention*(1-droop)
+   const glance=Math.tanh(2.8*sin(clock*.77+.73*sin(clock*.39)))*(.72+.28*cos(.51*clock))
+   gaze=follow(gaze,glance,3)
+   const sniff=ease(cos(clock*1.08+.58*sin(clock*.37)),.52,.99)*watch
+   const shift=watch*sin(.93*clock+.32*sin(clock*.7))
+   const recoil=.083*(jaw-thrust)+.074*flinch
    out.thump=power>.33&&Math.floor((old-1.1)/(2*PI))!==Math.floor((phase-1.1)/(2*PI))
    out.bank=bank;out.pitch=pitch;out.lift=lift
    out.bob=.13*lift+power*(.081*sin(phase-1.4))+.036*walk*(1-cos(2*stride))-.147*coil
-   set('Withers',.022*breath-.085*lift-.07*power*beat-.12*coil,.031*walk*sin(stride))
-   set('Neck',.04*sin(t*2.1)-(legacy?.27:.055)*lift-.22*nuzzle-.07*fire+.09*tuck,0,.29*bank)
-   set('Nape',.06*beat*power+.08*coil+.022*walk*sin(2*stride-.55),0,.078*sin(1.8*t)*watch+.23*nuzzle+.31*look)
-   set('Skull',(legacy?.19:.058)*lift+.04*breath+.22*nuzzle+.05*jaw-.45*pitch-.23*(flight?.aimDown||0),.053*sin(1.9*t)*watch+.23*nuzzle-.46*bank,.14*sin(1.05*t)*watch+.25*(look-bank))
+   set('Withers',.023*breath-.085*lift-.07*power*beat-.12*coil-.047*droop,.031*walk*sin(stride)+.021*shift,.015*shift)
+   set('Neck',.035*sin(clock*2.14-.53)-(legacy?.27:.055)*lift-.22*nuzzle-.07*thrust+.09*tuck+recoil-.095*droop,0,.29*bank+.08*gaze*watch)
+   set('Nape',.06*beat*power+.08*coil+.022*walk*sin(2*stride-.55)-.10*sniff-.11*droop,.038*shift,.091*gaze*watch+.23*nuzzle+.31*look)
+   set('Skull',(legacy?.19:.058)*lift+.026*breath+.22*nuzzle+.05*jaw-.45*pitch-.23*(flight?.aimDown||0)+.038*sniff*sin(clock*9)+recoil,.085*shift+.23*nuzzle-.46*bank,.17*glance*watch+.25*(look-bank))
    const rest=legacy?0:(ice?.30:dark?.035:.39)+.019*breath
-   set('Mandible',mix(rest,legacy?-.55:dark?-.30:-.15,jaw)-.09*nuzzle*(1+sin(14*t)))
-   const blink=.055+.945*ease(abs((t+.63*sin(.38*t)+1.2)%4.7-2.7),0,.145)
+   set('Mandible',mix(rest,legacy?-.55:dark?-.30:-.15,jaw)-.09*nuzzle*(1+sin(14*t))-.04*sniff)
+   const blink=(.055+.945*ease(abs((clock+.63*sin(.38*clock)+1.2)%4.7-2.7),0,.145))*(1-.79*droop)
    for(let i=0;i<7;i++){
      tail[i]=follow(tail[i],i?tail[i-1]:bank,10)
      set('Tail'+i,-.014-.016*sin(2*t-i*.6)+lift*.034*cos(phase*.6-i*.4)-.056*pitch,0,
-       wag*(.09-.058*lift)*sin(2.24*t-i*.56)+tail[i]*.205)
+       wag*(.09-.058*lift-.034*attention)*sin(2.24*clock-i*.56)+tail[i]*.205+.039*watch*sin(clock*1.18-i*.47))
    }
    for(const s of [1,-1]){
      scale['Lid'+s]=[1,1,blink]
      const side=s>0?'L':'R'
      const sweep=dive*lift
+     const shuffle=watch*ease(cos(.87*clock+s*.16),.76,1)
      // Fold the web behind the shoulder. Nonuniform parent scale shears
      // every downstream joint as it rotates, especially during takeoff.
      if(legacy)scale['Wing'+side]=[mix(.46,1,lift)-.17*sweep,mix(.71,1,lift),1]
      const flex=power*((ice?.35:.46)+.072*climb+.06*boost)
      const reach=mix((legacy?.075:ice?.19:.39)+.027*breath,(dark?.155:ice?-.15:.047)+.04*sin(2*t+s*.35),lift)+flex*beat
-     const trail=.047*power*sin(stroke)+.065*s*bank
+     const trail=.047*power*sin(stroke)+.065*s*bank-.09*shuffle-.082*thrust
      set('Wing'+side,.087*power*sin(stroke),-s*(reach+.108*bank*s),-s*((legacy?.29:dark?.32:.49)*fold+(dark?.43:.54)*sweep+trail))
-     set('Carpus'+side,0,-s*(.035+.13*fold+.147*power*cos(stroke-.7)+.075*sweep),-s*(legacy?0:(dark?.24:.18)*fold+.09*sweep))
+     set('Carpus'+side,0,-s*(.035+.13*fold+.147*power*cos(stroke-.7)+.075*sweep+.11*shuffle),-s*(legacy?0:(dark?.24:.18)*fold+.09*sweep))
      set('Fan'+side,0,s*(.05+(legacy?.64:.38)*fold-.172*power*cos(stroke-1.28)+.146*sweep),-s*(.12*sweep+(legacy?0:.16*fold)))
      for(const front of [true,false]){
        const leg=(front?'Fore':'Hind')+side

@@ -7,6 +7,8 @@ const {PI,sin,cos}=Math, tau=2*PI
 const vec=(...p)=>new T.Vector3(...p)
 const polar=(a,r,y,z=0)=>[sin(a)*r,y+cos(a)*r,z]
 const finish={
+  tideglass:[0x257981,0xffdf9c,0x0ea897,0x103a46,0x1c243b],
+  stormbell:[0x695479,0xffbb63,0x481576,0x31213a,0x401c37],
   // metal, highlight, enamel, haft, leather
   orrery:[0xba6d28,0xffd278,0x153374,0x17243b,0x55322c],
   moth:[0xbd783f,0xffce81,0x15987d,0x4d2e24,0x123d36],
@@ -125,7 +127,53 @@ export function forge(item){
   }
   lathe(metal,[[.617,.032],[.687,.05],[.719,.05],[.745,.037],[.788,.04],[.831,.023],[.831,0]],16)
   for(const y of [.696,.718,.763,.781])band(trim,y,y<.74?.054:.043)
-  if(id==='orrery'){
+  if(id==='tideglass'){
+    // A broad crescent curves around a suspended, caged pearl.
+    const crescent=[[-.103,.544,0,0,0],[.033,.747,0,.043,.017],[.181,.904,0,.08,.036],
+      [.206,1.086,0,.087,.035],[.129,1.266,0,.068,.028],[-.09,1.421,0,0,0]]
+    blade(crescent,enamel,trim,0,light)
+    blade([[-.257,.823,0,0,0],[-.117,.84,0,.046,.018],[.007,.789,0,.052,.035],[.169,.841,0,0,0]],metal,trim,0,light)
+    for(const s of [-1,1]){
+      wire(trim,crescent.map(([x,y,,w,d])=>[x+w*.57,y,s*d*.73]),.005,32)
+      wire(trim,[[0,.761,s*.038],[-.095,.9,s*.02],[0,1.047,s*.075],[.065,1.208,s*.02],[.1,1.262,0]],.006)
+      for(let j=0;j<7;j++){
+        const a=(j-3)*.245
+        stone(fire,[.235*cos(a)-.02,h+.236*sin(a),.035*s],.008,.016,.006,a)
+      }
+    }
+    hoop(trim,h,.109,.008)
+    hoop(metal,h,.138,.004,0,0,.4)
+    stone(fire,[0,h,0],.054,.073,.054)
+    for(const s of [-1,1])stone(trim,[0,h+s*.101,0],.019,.043,.019)
+    wire(trim,[[-.207,.834,0],[-.223,.754,0],[-.221,.686,0]],.004)
+    stone(light,[-.221,.686,0],.023,.048,.017)
+  }else if(id==='stormbell'){
+    const die=(mat,x,w,height,depth)=>{
+      const r=height*.5
+      const g=new T.CylinderGeometry(r,r,w,8,1,false,PI/8)
+      put(mat,g.scale(1,1,depth/height).rotateZ(PI/2).translate(x,h,0))
+    }
+    die(metal,0,.555,.262,.212)
+    die(enamel,0,.44,.277,.23)
+    for(const s of [-1,1]){
+      die(haft,.285*s,.127,.334,.301)
+      die(trim,.226*s,.031,.361,.315)
+      die(trim,.345*s,.029,.389,.337)
+      die(metal,.37*s,.043,.378,.323)
+      die(light,.31*s,.012,.352,.307)
+      blade([[s*.055,.902,0,0,0],[s*.154,1.132,0,.063,.052],[s*.206,1.218,0,.028,.032],[s*.287,1.321,0,0,0]],metal,trim,0,light)
+      for(const side of [-1,1]){
+        wire(trim,[[.222*s,h+.11,side*.1],[.135*s,h,side*.118],[.22*s,h-.11,side*.1]],.011)
+        stone(light,[.187*s,h,side*.119],.014,.031,.011)
+      }
+      hoop(trim,h,.138,.014,s*.116)
+      hoop(light,h,.11,.005,s*.132)
+      put(trim,new T.OctahedronGeometry(.113).scale(.86,1.12,.42).translate(0,h,s*.138))
+      put(fire,new T.OctahedronGeometry(.094).scale(.76,1.12,.53).translate(0,h,s*.15))
+    }
+    lathe(trim,[[.731,.037],[.81,.076],[.867,.083],[.899,.112],[1.121,.112],[1.17,.079],[1.185,.04]],8)
+    stone(light,[0,1.2,0],.041,.075,.041)
+  }else if(id==='orrery'){
     for(const r of [.124,.207,.237])hoop(trim,h,r,.005)
     hoop(enamel,h,.222,.014)
     orbit(metal,h,.165,.009,.78,0,.6,.54)

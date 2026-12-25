@@ -15,7 +15,7 @@ test('The Fifth Ferry · trades, signals, crew, captains and Tidecall',{
   const page=await browser.newPage(),errors=[]
   await page.setViewport({width:1280,height:800})
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());for(const arg of m.args())arg.evaluate(e=>e?.stack).then(console.log).catch(()=>{})}})
   const shot=async name=>{
    if(process.env.QA_SHOTS)await page.screenshot({path:join(process.env.QA_SHOTS,'open'+name+'.jpg'),quality:94})
   }
@@ -24,8 +24,13 @@ test('The Fifth Ferry · trades, signals, crew, captains and Tidecall',{
     window.qa={save,sites,enemies,handle,p,world,teleport,
       step(seconds,paint=false){
         for(let i=0;i<Math.round(seconds*30);i++)advance(1/30)
-        if(paint)draw(t,p)
-        return renderer.info.render.calls
+        if(!paint)return
+        renderer.info.autoReset=false
+        renderer.info.reset()
+        const start=performance.now()
+        draw(t,p)
+        renderer.info.autoReset=true
+        return {calls:renderer.info.render.calls,submitMs:Math.round(performance.now()-start)}
       },
       go(kind,slot){
         const s=sites.find(s=>s.kind===kind&&(slot==null||s.slot===slot))
@@ -53,11 +58,20 @@ test('The Fifth Ferry · trades, signals, crew, captains and Tidecall',{
         if(mode==='cancel')handle('Escape')
         return this.step(duration*.13,true)
       },
+      slayOne(){
+        damage(enemies.find(e=>e.ferry&&!e.dead),0,1000)
+      },
       slay(){
         const targets=enemies.filter(e=>e.ferry&&!e.dead)
         for(const e of targets)damage(e,0,1000)
         this.step(1.67)
         return targets.length
+      },
+      phase(){
+        const e=enemies.find(e=>e.captain&&!e.dead)
+        e.hp=e.max*.3
+        this.step(.83)
+        return [e.phase,e.attack?.beat]
       },
       charge(){
         fighting.reset();hp=35
@@ -76,7 +90,7 @@ test('The Fifth Ferry · trades, signals, crew, captains and Tidecall',{
   const ready=async()=>{
     await page.waitForFunction(()=>typeof document.querySelector('#play')?.onclick==='function')
     await page.click('#play')
-    await page.waitForFunction(()=>window.qa&&document.querySelector('#titleScreen').hidden||!document.querySelector('#retry')?.hidden)
+    await page.waitForFunction(()=>window.qa&&document.querySelector('#titleScreen').hidden||!document.querySelector('#retry')?.hidden,{timeout:70000})
     assert.deepEqual(errors,[])
     assert.ok(await page.evaluate(()=>!!window.qa),'Game did not initialise')
   }
@@ -88,15 +102,15 @@ test('The Fifth Ferry · trades, signals, crew, captains and Tidecall',{
     if(!b)throw Error('Choice missing '+id+document.querySelector('#saga').innerText)
     b.click()
   },id)
-  for(const type of ['woodcutting','foraging','construction','fishing','cooking','taming','fishing','fishing']){
+  const jobs=['fishing','woodcutting','construction','foraging','cooking','taming','fishing','fishing']
+  for(const [index,type] of jobs.entries()){
     const n=(await read()).pearls||0
-    const mode=n<6?'gold':(await read()).miss?'cancel':'early'
+    const mode=index<6?'gold':index===6?'early':'cancel'
     const calls=await page.evaluate((k,m)=>qa.trade(k,m),type,mode)
     console.log(type,mode,calls)
     if(n<6)await shot('-trade-'+type)
     await page.evaluate(()=>qa.step(1.2))
     assert.equal((await read()).pearls,mode==='gold'?n+1:n)
-    if(mode==='early')await page.evaluate(()=>qa.save.miss=true)
   }
   await go('guide');await act(1);await act(0)
   await page.evaluate(()=>qa.handle('KeyJ'));await shot('-ferry-journal')
@@ -111,20 +125,33 @@ test('The Fifth Ferry · trades, signals, crew, captains and Tidecall',{
     assert.equal((await read()).ferry.key,0)
     for(const slot of code)await go('ferry',slot)
     await page.evaluate(()=>qa.step(.1))
-    assert.equal(await page.evaluate(()=>qa.slay()),2)
+    if(i===2){
+      await page.evaluate(()=>qa.slayOne())
+      assert.ok((await read()).ferry.down)
+      await page.reload({waitUntil:'domcontentloaded'});await ready()
+      await page.evaluate(()=>qa.view())
+    }
+    assert.equal(await page.evaluate(()=>qa.slay()),i===2?1:2)
     await page.evaluate(()=>qa.step(1.45,true))
     assert.equal((await read()).ferry.stage,'captain')
     await shot('-captain-'+i)
+    assert.deepEqual(await page.evaluate(()=>qa.phase()),[3,1])
     assert.equal(await page.evaluate(()=>qa.slay()),1)
     await go('ferry',-1);await act(0)
     assert.equal((await read()).ferry.leg,i+1)
-    if(!i){await page.reload({waitUntil:'domcontentloaded'});await ready()}
+    if(!i){
+      await page.reload({waitUntil:'domcontentloaded'});await ready()
+      await page.evaluate(()=>qa.handle('KeyJ'));await act('memories')
+      assert.match(await page.$eval('#saga',box=>box.textContent),/kitchen door/)
+      await act(0);await page.evaluate(()=>qa.handle('KeyJ'))
+    }
   }
   assert.equal((await read()).bosses,0)
-  await go('guide');await act(0)
-  assert.equal((await read()).tide,'harbor')
-  const [hp]=await page.evaluate(()=>qa.charge())
-  assert.ok(hp>=55)
+  await go('guide');await act(process.env.FULL?1:0);await act(0)
+  assert.equal((await read()).tide,process.env.FULL?'storm':'harbor')
+  const [hp,charge]=await page.evaluate(()=>qa.charge())
+  if(process.env.FULL)assert.equal(charge,100)
+  else assert.ok(hp>=55)
   await go('guide');await act(1);await act(0)
   assert.equal((await read()).ferry.run,1)
   assert.deepEqual(errors,[])

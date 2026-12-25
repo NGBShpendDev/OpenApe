@@ -6,6 +6,7 @@ folder=Path(__file__).resolve().parent
 root=folder.parents[1]
 stage=Path(sys.argv[-1])
 models=json.loads((stage/'armory.json').read_text())
+riders='duskstormbell' in models
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
@@ -76,11 +77,11 @@ def empty(name,collection,position,parent=None):
 for idx,(name,model) in enumerate(models.items()):
     collection=bpy.data.collections.new(model.get('name',name))
     scene.collection.children.link(collection)
-    player=idx>=5
-    x=[-3.45,-2.67,-1.89,-1.11,-.33,.73,3.87,5.63][idx]
+    player='origin' in model
+    x=([-1.38,-.42,1.02,3.48] if riders else [-3.45,-2.67,-1.89,-1.11,-.33,.73,3.87,5.63])[idx]
     group=empty(model.get('name',name),collection,(x,0,0 if player else 1.02))
     if player:
-        group.rotation_euler.z={'silk':.27,'ash':-1.72,'snow':-.34}[name]
+        group.rotation_euler.z={'silk':.27,'ash':-1.72,'snow':-.34,'duskstormbell':.21,'dusktideglass':-2.82}[name]
         grip=empty('Hand socket',collection,convert(model['origin']),group)
         grip.rotation_euler=convert(model['axis']).to_track_quat('Z','Y').to_euler()
         for j,v in model['joints'].items():empty(j,collection,convert(v),group)
@@ -104,7 +105,7 @@ for idx,(name,model) in enumerate(models.items()):
         ob=bpy.data.objects.new(part['name'],m);collection.objects.link(ob)
         ob.parent=group
     bpy.context.view_layer.update()
-    if name=='silk':
+    if name in ('silk','duskstormbell'):
         grip_pos=grip.matrix_world.translation
         close=camera('Grip check',grip_pos+Vector((-1.2,-.83,.3)),grip_pos,.55)
         back=camera('Clasp check',(x+1.08,4,1.82),(x,0,1.54),1.02)
@@ -118,14 +119,14 @@ floor.data.materials.append(mat)
 lamp('Key',(-4,4,5.5),(0,0,1.4),730,4,(1,.78,.56))
 lamp('Fill',(4.5,3,4),(2,0,1.4),460,3,(.66,.88,1))
 lamp('Rim',(0,-2.5,3.8),(0,0,1.2),860,4,(.77,.92,1))
-lineup=camera('Scale lineup',(1.15,18,4.3),(1.15,0,1.32),10.8)
+lineup=camera('Scale lineup',(1.15,18,4.3),(1.15,0,1.32),7.1 if riders else 10.8)
 scene.camera=lineup
 scene.render.resolution_x=2160
 scene.render.resolution_y=880
 scene.render.filepath=str(stage/'lineup.png')
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.file.pack_all()
-bpy.ops.wm.save_as_mainfile(filepath=str(folder/'Armory.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(folder/('Riders.blend' if riders else 'Armory.blend')),compress=True)
 for cam,name in [(close,'hand'),(back,'clasp'),(lineup,'lineup')]:
     scene.camera=cam
     scene.render.resolution_x=2160 if name=='lineup' else 840

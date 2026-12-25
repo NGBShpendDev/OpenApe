@@ -113,9 +113,9 @@ export function navigatorFor(game,show){
      const range=enemy?18:5
      keys.clear();face(to)
      if(game.alt<min(31,enemy?16+d*.13:9+d*.3))keys.add('Space')
-     else if(game.alt>34)keys.add('KeyC')
+     else if(game.alt>31)keys.add('KeyC')
      if(d<=range+speed*.2)braking=true
-     if(braking&&speed<1.6){
+     if(braking&&speed<1.6&&(!enemy||game.alt>=8&&game.alt<=32)){
        if(d<range+4)break
        braking=false
      }

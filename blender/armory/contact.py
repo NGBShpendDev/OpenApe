@@ -6,7 +6,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 def inspect(data):
-    for key in ('silk','ash','snow'):
+    for key in (k for k,m in data.items() if 'origin' in m):
         row=data[key]
         hand=next(m for m in row['meshes'] if m['name']=='BAYC_Fur_Cheetah_GEO')
         tree=BVHTree.FromPolygons(hand['pos'],hand['faces'],all_triangles=True)

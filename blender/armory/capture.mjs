@@ -68,8 +68,12 @@ function capture(root,outfit){
   return result
 }
 const models={}
-for(const w of weapons.slice(1))models[w.id]={name:w.name,focus:w.focus,meshes:capture(forge(w))}
-for(const [weapon,outfit,state] of [['moth','silk',{}],['ember','ash',{spell:1,cast:1-.095/.55}],['frost','snow',{speed:8.525}]]){
+const riders=process.argv[3]==='riders'
+const lineup=riders?weapons.filter(w=>['tideglass','stormbell'].includes(w.id)):weapons.slice(1,6)
+for(const w of lineup)models[w.id]={name:w.name,focus:w.focus,meshes:capture(forge(w))}
+const poses=riders?[['stormbell','dusk',{}],['tideglass','dusk',{spell:1,cast:1-.095/.55}]]:
+  [['moth','silk',{}],['ember','ash',{spell:1,cast:1-.095/.55}],['frost','snow',{speed:8.525}]]
+for(const [weapon,outfit,state] of poses){
   hero.equip({weapon,outfit})
   for(let i=0;i<30;i++)hero.update(1/60,i/60,i===29||!state.cast?state:{})
   const meshes=capture(hero.root,outfit)
@@ -84,6 +88,6 @@ for(const [weapon,outfit,state] of [['moth','silk',{}],['ember','ash',{spell:1,c
     const v=new T.Vector3(...j).sub(origin)
     return Math.round(v.cross(axis).length()*1000)
   }))
-  models[outfit]={meshes,origin:vec(origin),axis:vec(axis),joints}
+  models[riders?outfit+weapon:outfit]={meshes,origin:vec(origin),axis:vec(axis),joints}
 }
 writeFileSync(join(dir,'armory.json'),JSON.stringify(models))

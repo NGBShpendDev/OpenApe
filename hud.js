@@ -1,7 +1,7 @@
 import {roost} from './roost.js'
 import {elementOf} from './dragon-elements.js'
 import {styles,schools} from './styles.js'
-import {dragonStage} from './dragon-bond.js'
+import {growth} from './dragon-growth.js'
 import {bindGuide,guideContent,icon,bookNav} from './ui.js'
 import {spells,manaCost,spellNotes,cooldown,damageFor} from './magic.js'
 import {landmarks,beasts} from './realm.js'
@@ -10,6 +10,8 @@ import {vaults,villageAt,depthIndex,vaultGoal} from './depths.js'
 import {drawAtlas} from './atlas.js'
 import {createMinimap} from './minimap.js'
 import {armory,gearHud} from './armory.js'
+import {market} from './market.js'
+import {workshop} from './workshop.js'
 import {loadout} from './art/armory/catalog.js'
 const $=id=>document.getElementById(id)
 const tau=Math.PI*2
@@ -37,6 +39,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
   row.textContent=msg
   log.append(row)
   setTimeout(()=>row.remove(),duration)
+  return row
  }
  function reveal(msg){
   clearTimeout(ceremony);$('reveal').textContent=msg
@@ -168,6 +171,22 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
   if(panel.open)panel.close()
   if(wasOpen)return
   current=code
+  if(code==='Market'){
+    market(sheet,save,skills.equipment,id=>{inspection=id;open('KeyU')},dragon,inspection)
+    inspection=null
+    bookNav(panel,'KeyI')
+    panel.showModal()
+    panel.scrollTop=0
+    return
+  }
+  if(code==='Workshop'){
+    workshop(sheet,save,skills.equipment,gear.apply,id=>{inspection=id;open('KeyU')},()=>open('KeyI'),inspection)
+    inspection=null
+    bookNav(panel,'KeyI')
+    panel.showModal()
+    panel.scrollTop=0
+    return
+  }
   if(code==='KeyO'){
     roost(sheet,{save,dragon,skills,handle,panel})
     bookNav(panel,code)
@@ -177,6 +196,8 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
   }
   if(code==='KeyU'){
     armory(sheet,{gear:save.gear,crowned:save.crowned,apply:gear.apply,back:()=>open('KeyI'),
+      shop:id=>{inspection=id;open('Market')},
+      manage:id=>{inspection=id;open('Workshop')},
       equipment:skills.equipment,inspect:inspection,baseHealth:Math.round(100*skills.power('vitality'))-skills.equipment.stats.health,
       manaRate:save.story.moth?12:9})
     inspection=null
@@ -206,7 +227,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
    const d=save.dragon,starter=elementOf(d)
    sheet.querySelector('.openForge').insertAdjacentHTML('afterend',`<section class="cinder">
     <img src="${starter.portrait}" alt="">
-    <div><strong>${starter.name}</strong> · ${starter.type} · ${dragonStage(d)}
+    <div><strong>${starter.name}</strong> · ${starter.type} · ${growth(save.skills.dragon.xp).size} · Lv. ${skills.level('dragon')}
     <small>Bond ${Math.floor(d.bond)} / 100 · ${d.bond===100?'Space to rise · C to land':'Explore, share meals and win battles'}</small>
     <small>${starter.ability}${starter.id==='ice'?' · Slows guardians and bosses':''}</small>
     <progress max="100" value="${d.bond}"></progress>
@@ -215,6 +236,12 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[]){
     </div></section>`)
    for(const btn of sheet.querySelectorAll('[data-dragon]'))btn.onclick=()=>{panel.close();handle('Key'+btn.dataset.dragon)}
    sheet.querySelector('.openForge').onclick=()=>open('KeyU')
+   sheet.querySelector('.openForge').insertAdjacentHTML('afterend',`<button class="openForge openWorkshop">
+     <img src="art/armory/icon-tideglass.webp" alt=""><span>Gear workshop<small>Craft · Reinforce · Save loadouts</small></span><b>›</b></button>`)
+   sheet.querySelector('.openWorkshop').onclick=()=>open('Workshop')
+   sheet.querySelector('.openWorkshop').insertAdjacentHTML('afterend',`<button class="openForge openMarket">
+     <img src="art/armory/icon-reed-helmet.webp" alt=""><span>River Guild · ${save.gold} gold<small>Buy gear · Sell supplies · Buy back</small></span><b>›</b></button>`)
+   sheet.querySelector('.openMarket').onclick=()=>open('Market')
    for(const btn of sheet.querySelectorAll('[data-beast]'))btn.onclick=()=>{handle('mount'+btn.dataset.beast);panel.close()}
   }else{
    sheet.innerHTML+=guideContent()

@@ -18,10 +18,15 @@ button{font:inherit;padding:11px 17px;border-radius:3px;border:1px solid #dac293
 button:hover,button:focus-visible{border-color:var(--aura)}
 button[aria-pressed=true]{background:#ffe1a9;color:#1b1913}
 #status{color:#c5d3d7}
+#compare{position:fixed;bottom:15%;left:50%;transform:translateX(-50%);width:min(430px,90vw);text-align:center;font-weight:600}
+#compare input{width:100%;display:block;accent-color:var(--aura);cursor:pointer}
+#compare small{display:flex;justify-content:space-between;font-size:10px}
+@media(max-width:440px){footer nav{gap:3px}footer nav button{font-size:11px;padding:9px 6px}}
 @media(max-width:650px){header,footer{inset-inline:5%}button{padding:9px;font-size:13px}#status{display:none}header{display:grid}small{font-size:10px}}
 </style></head>
 <body><main><canvas aria-label="Interactive dragon model"></canvas>
 <header><div><small id="line">Mudtopia</small><h1 id="name">Dragons</h1></div>
 <nav aria-label="Element"><button data-type="fire">Fire</button><button data-type="ice">Ice</button><button data-type="dark">Dark</button></nav></header>
-<footer><nav aria-label="Animation"><button data-mode="pose">Portrait</button><button data-mode="fly">Flight</button><button data-mode="attack">Attack</button><button id="pause">Pause</button></nav><span id="status">Loading the dragons…</span></footer>
+<label id="compare" hidden><output></output><input type="range" min="1" max="21" value="1" aria-label="Dragon level"><small><span>Hatchling</span><span>Full size</span></small></label>
+<footer><nav aria-label="Animation"><button data-mode="pose">Portrait</button><button data-mode="fly">Flight</button><button data-mode="attack">Attack</button><button data-mode="growth">Growth</button><button id="pause">Pause</button></nav><span id="status">Loading the dragons…</span></footer>
 </main><script type="module" src="previews/dragons.js"></script></body></html>

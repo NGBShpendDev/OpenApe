@@ -41,6 +41,7 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    return best
  }
  function fire(manual=true){
+   if(dragon.life.resting){if(manual)hud.toast(dragon.element.name+' is resting · '+dragon.life.wait+'s');return}
    if(f.plunge)return
    if(f.alt>44){if(manual)hud.toast('Descend below 44 m to attack');return}
    if(time<nextFire){if(manual)hud.toast(dragon.element.attack+' ready in '+Math.ceil(nextFire-time)+'s');return}
@@ -53,6 +54,7 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    sound('breath')
  }
  function strike(){
+   if(dragon.life.resting)return hud.toast(dragon.element.name+' is resting · '+dragon.life.wait+'s')
    if(f.alt<4)return hud.toast('Climb to 4 m for a dive strike')
    if(nextDive>time)return hud.toast('Dive strike ready in '+Math.ceil(nextDive-time)+'s')
    const e=target()
@@ -62,7 +64,7 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    }
  }
  function blast(point,radius,amount,label){
-   sound('impact');fx.emit(point,dragon.element.tint,radius*.71,low?18:29)
+   sound('impact');dragon.impact(point,radius);fx.flash(point,dragon.element.tint,radius*.55)
    let landed=false
    for(const e of enemies){
      if(e.dead||e.dungeon||blocked(e))continue

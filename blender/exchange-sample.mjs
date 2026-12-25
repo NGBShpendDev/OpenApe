@@ -30,8 +30,20 @@ const dt=1/60
 let t=0
 const step=technique=>animate(dt,t+=dt,{technique,locked:true,style:'staff',speed:0})
 for(let i=0;i<33;i++)step(null)
-const trades=process.argv.includes('--trades')
-if(trades){
+const trades=process.argv.includes('--trades'),links=process.argv.includes('--links')
+if(links){
+ for(const [id,slot] of [['magic',2],['magic',3],['staff',4],['staff',5],['elements',3],['elements',5],['warden',1],['warden',5],['sky',4],['sky',5]]){
+   const m=styles[id].moves[slot-1],magic=id==='magic'
+   const a={id,m,chain:id==='sky'?2:1,branch:{},beats:m.beats||[m.contact]}
+   for(let j=0;j<=(magic?.55:m.duration)*60;j++){
+     a.age=j*dt
+     animate(dt,t+=dt,{speed:0,style:id,locked:true,airborne:id==='sky',technique:magic?null:a,
+       cast:magic?1-a.age/.55:0,spell:slot,spellBranch:a.branch})
+     if(j===Math.round(60*(magic?.19:a.beats.at(-1))))snapshot(m.name)
+   }
+   for(let j=0;j<24;j++)step(null)
+ }
+}else if(trades){
  for(const [workType,ticks] of Object.entries({fishing:144,woodcutting:102,construction:192,foraging:54,cooking:90,taming:102})){
    for(let j=0;j<=ticks;j++){
      animate(dt,t+=dt,{speed:0,work:j/ticks,workType})
@@ -47,4 +59,4 @@ if(trades){
    if(j===Math.round(m.contact/dt)||index===2&&[2,8,35].includes(j))snapshot(m.name+' '+j)
  }
 }
-writeFileSync(trades?'/tmp/openape-trades.json':'/tmp/openape-exchange.json',JSON.stringify({frames}))
+writeFileSync(links?'/tmp/openape-links.json':trades?'/tmp/openape-trades.json':'/tmp/openape-exchange.json',JSON.stringify({frames}))

@@ -1,4 +1,3 @@
-import {dragonStage} from './dragon-bond.js'
 import {icon} from './ui.js'
 import {talentCount} from './talents.js'
 import {sizes} from './dragon-growth.js'
@@ -7,7 +6,7 @@ import {sizes} from './dragon-growth.js'
 // player sees care, attacks and mounting, with the same checks as hotkeys.
 export function roost(sheet,{save,dragon,skills,handle,panel}){
  const {name,type,portrait,attack,tint,shade}=dragon.element
- const state=save.dragon,bond=Math.floor(state.bond),stage=dragonStage(state)
+ const bond=Math.floor(save.dragon.bond)
  const [xp,next]=skills.progress('dragon'),points=skills.points('dragon')
  const wait=dragon.recovery
  const {size,metres}=dragon.growth
@@ -21,14 +20,14 @@ export function roost(sheet,{save,dragon,skills,handle,panel}){
      <div class="plateTitle">${icon('dragon')} Dragon roost</div>
      <div class="astrolabe" aria-hidden="true"></div>
      <img src="${portrait}" alt="${type} dragon">
-     <div class="plateCaption"><span>${type} &nbsp; ✦ &nbsp; ${stage}</span><h2 id="panelTitle">${name}</h2>
+     <div class="plateCaption"><span>${type} &nbsp; ✦ &nbsp; ${size}</span><h2 id="panelTitle">${name}</h2>
        <div>${attack} &nbsp; · &nbsp; ${dragon.breathDamage()} damage</div>
        <div>${dragon.element.ability}${type==='Ice'?' · Slows bosses and guardians':''}</div></div>
    </section>
    <section class="roostPage">
     <div class="folioLine">Companion <span>Dragon Lv. ${skills.level('dragon')}</span></div>
     ${track('Bond',bond,100,bond+' / 100')}
-    <ol class="bondPath">${[['Hatchling',0],['Assist',30],['Flight',100]].map(([name,at])=>`<li class="${bond>=at?'reached':''}">${name}<small>${at} bond</small></li>`).join('')}</ol>
+    <ol class="bondPath">${[['Companion',0],['Assist',30],['Flight',100]].map(([name,at])=>`<li class="${bond>=at?'reached':''}">${name}<small>${at} bond</small></li>`).join('')}</ol>
     ${track('Training',next?xp:1,next||1,next?xp+' / '+next+' XP':'Max level')}
     <ol class="dragonSize" aria-label="Dragon growth">${sizes.map(([label,level])=>`<li aria-current="${label===size}">${label}<small>Lv. ${level}</small></li>`).join('')}</ol>
     <p><b>${size} · ${metres.toFixed(1)} m</b> at rest. Each dragon grows with its own XP from care, travel, flight, hits and victories.</p>

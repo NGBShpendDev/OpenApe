@@ -55,3 +55,14 @@ kbd{font:600 12px Inter;display:inline-grid;place-items:center;min-width:24px;pa
 #bar>button.dry:before{opacity:.45}
 #bar>button em:not(:empty){top:-23px;padding:3px 0 5px;background:linear-gradient(#8cedff,#8cedff) bottom left / var(--chain) 2px no-repeat,linear-gradient(90deg,transparent,#071b1fd6 15%,#071b1fd6 85%,transparent);font:600 11px Inter;letter-spacing:2px}
 #bar>button.charged em{color:#ffeb96}
+
+/* Hide the interface without suspending the simulation. */
+#overlay.scenic>*:not(#spellSight){visibility:hidden}
+#overlay.focusShot :is(#quest,#actions,#gearShortcut,#provisions,#radar,#progressCard):not(:hover,:focus-visible){opacity:.18}
+#spellSight{position:absolute;width:38px;height:38px;pointer-events:none;color:#fff5da;filter:drop-shadow(0 1px 2px #080e17)}
+#spellSight.acquired{color:#82fff3;filter:drop-shadow(0 0 3px #07887e) drop-shadow(0 1px 1px #041611)}
+#spellSight.hit{color:#ffe291}
+#spellSight:before,#spellSight:after,#spellSight i{position:absolute;content:"";inset:0;border:2px solid;border-radius:50%}
+#spellSight:before{border-inline-color:transparent;transform:rotate(45deg)}
+#spellSight:after{border-block-color:transparent;transform:rotate(45deg);inset:5px;border-width:1px}
+#spellSight i{inset:17px;border-radius:0;transform:rotate(45deg)}

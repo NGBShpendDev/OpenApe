@@ -276,6 +276,9 @@ def fit(key):
     render('/tmp/'+key+'-flight.png',world((0,0,0)),(-.56,1,.48),7.6,840,560)
     for b in rig.pose.bones:b.matrix_basis=Matrix.Identity(4)
     # Keep the full sources. Resize the game copies only.
+    # glTF cannot multiply emission by vertex colour. Keep the iris pigment
+    # in COLOR_0, with unlit shading supplied by the runtime.
+    cornea.active_material.node_tree.nodes.get('Principled BSDF').inputs['Emission Strength'].default_value=0
     for img in bpy.data.images:
         if img.size[0]<2048: continue
         size=2048

@@ -41,7 +41,7 @@ const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons
 
 export function createSkills(save, onChange) {
   const rules=progression(save,onChange)
-  const equipment=createEquipment(save,rules)
+  const equipment=createEquipment(save,rules,onChange)
   const {data,level,progress,has,points,available,learn,speed}=rules
   function blessing(k){
     const {complete=0,ending}=save.story || {}

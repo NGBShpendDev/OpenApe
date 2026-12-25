@@ -168,7 +168,7 @@ export function createAutoplay(game){
  find('#stop').onclick=()=>exit()
  let paused=false,finished=false,speed=1,wait=0,chapter=0,slot
  function show(title,detail,number=chapter){
-   if(chapter&&number!==chapter&&!preferences.motion){
+   if(!live&&chapter&&number!==chapter&&!preferences.motion){
      document.getElementById('view').animate([{opacity:.35},{opacity:1}],{duration:450/speed})
    }
    chapter=number

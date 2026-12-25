@@ -14,7 +14,7 @@ Choose **Autoplay** to watch an 11-chapter run from the first hatchling to the M
 
 Use **Pause** or **Space** to pause and resume. Click **1×** to cycle through 2× and 4×. **Exit** or **Esc** discards the run. While paused or after the crown, choose **Save to empty slot** to keep the earned progress and return to the title. Choose **Continue** to play it yourself. This option is available only when a slot is free. Title-screen Autoplay always starts fresh and leaves existing characters alone.
 
-**Autoplay in your own journey** is available from the pause menu. Press **Esc** and choose **Start Autoplay**. The game jumps between objectives, uses your supplies and saves earned progress in the current slot. It skips completed steps and leaves skill points for you to spend. After the crown, starting Autoplay finishes the current round of royal hunts.
+**Autoplay in your own journey** is available from the pause menu. Press **Esc** and choose **Start Autoplay**. Your character walks and sprints around obstacles between objectives. At 100 bond your dragon flies long legs of the journey, fires elemental shots and dives into battle. You land and dismount to gather, build and interact. Start above ground, outside a vault. The run uses supplies and saves progress in the current slot. It leaves gear crafting and loadouts to you. It skips completed steps and leaves skill points for you to spend. After the crown, starting Autoplay finishes the current round of royal hunts.
 
 Use **Space** to pause or resume the run. Click **Stop** or press **Esc** to take control at the current location. You can restart from the pause menu whenever you like. Each start checks your current progress, including anything you did manually.
 
@@ -34,6 +34,15 @@ The [Blender script](blender/mire_hud.py) bakes the orb bezels, menu ornaments a
 
 ## Time and weather
 
+[Watch a day in Mudtopia](previews/mudtopia-skies.mp4) · A silent 29-second Chrome capture. Time accelerates over Lantern Mire, followed by staged visits to all four village streets.
+
+| In-game views | Gameplay captures |
+| --- | --- |
+| Lantern Mire | [Late afternoon](previews/skies/golden.jpg) · [Dusk](previews/skies/dusk.jpg) · [Night](previews/skies/night.jpg) |
+| Weather | [Rain](previews/skies/rain.jpg) · [Thunderstorm](previews/skies/storm.jpg) · [Local forecast](previews/skies/wait.jpg) |
+| Village streets | [Cinderbridge](previews/skies/ash.jpg) · [Snowbell](previews/skies/snow.jpg) · [Glowcap Hollow](previews/skies/grove.jpg) · [Vesper Watch](previews/skies/watch.jpg) |
+| Close details | [Heron armor](previews/skies/front.jpg) · [Marsh path](previews/skies/trail.jpg) |
+
 New journeys begin at 16:30. The clock below the minimap runs through a day in 16 minutes of active play. The world clock pauses in menus and is stored with your save. Press **Esc → Pass time** to see the local forecast at dawn, noon, dusk and midnight. Choose a time or **Next forecast** to advance the sky while the action stays paused. This leaves health, recovery timers and nearby enemies unchanged.
 
 Clouds and mist roll in over the mire. Storms bend the reeds and village flags, leave the paths wet, and bring snow to Frostveil and ash to the caldera. Lanterns and windows brighten after sundown. The vaults stay sheltered. **Reduce motion** disables lightning flashes, and **Sound effects** controls wind, rainfall and thunder.
@@ -41,6 +50,18 @@ Clouds and mist roll in over the mire. Storms bend the reeds and village flags, 
 The [Blender armor](previews/heron-armor.png) follows six sockets on the existing rig. Its [source](blender/heron.py) builds the shoulder feathers, chest plate, belt and thigh guards. The [street kit](previews/street-spires.png) comes from [street_spires.py](blender/street_spires.py). The [terrain bake](blender/terrain.py) packs three surface patterns into a shared texture for mud, pebbles and exposed rock.
 
 ## The Mudwater Armory
+
+Open **I → Gear workshop** or **U → Workshop**. Filter the [collection](previews/riders-workshop.jpg) by ownership, gear slot or recipe. Select a piece to see how wearing it changes your stats. **Save worn** records your current weapon and outfit together in one of two loadouts. **Wear** equips that pair. Both loadouts belong to the current save.
+
+| Craftable gear | Level to equip | Materials |
+| --- | --- | --- |
+| [Tideglass](previews/riders-tideglass.jpg), moon glaive | 2 | 3 logs, 2 herbs, 1 fish |
+| [Duskflight](previews/riders-lineup.png), rider’s mantle | 4 | 2 logs, 6 herbs, 2 meals |
+| [Stormbell](previews/riders-stormbell.jpg), war hammer | 5 | 6 logs, 4 herbs, 1 camp ward |
+
+Duskflight with Tideglass grants **Moonrise** (+2 mana and +2 stamina per second). With Stormbell it grants **Thunderhead** (+5% damage and +3% resistance). Reinforce any owned weapon for +2% damage per rank or outfit for +4 maximum health per rank, up to +3. The workshop shows the material cost before you spend it. Crafting does not equip an item automatically.
+
+The [Blender rider study](blender/armory/Riders.blend) checks both grips, the embroidered mantle and the casting pose. Run `sh blender/armory/riders.sh` to regenerate the study from game geometry. Run `node --test test/riders.test.js` for route and equipment checks and `node test/workshop.mjs` for the isolated browser playthrough.
 
 ![The first five weapons and three outfits](previews/mudwater-armory.jpg)
 
@@ -102,11 +123,41 @@ The first three keepers can be helped in any order, even before the coronation. 
 
 **The Missing Fleet** is an optional expedition. Search four [outlying camps](previews/borrowed-sun-camp.jpg) for logbooks, then visit Ivo just southeast of the Lantern Mire return point. The sun moth restores three extra mana per second.
 
+## The Fifth Ferry
+
+Ask Ivo in Lantern Mire about **The Fifth Ferry**, or track it from **J**. Follow the brass skiff beyond each village. Offer the requested provisions or three river pearls, then use **E** at the Sun, Reed and Star lamps in the order given by the verse. Read the verse in the journal or choose **Guide me** at the skiff. A mistake resets only the notes. Defeat the crew and its captain, then return to the skiff to recover a memory. Revisit recovered memories from the journal.
+
+Fishing, woodcutting, gathering herbs, cooking, building and taming now have an optional timing bonus. Tap **E** once in the gold band and finish the job for a river pearl and 20 bonus XP. Check your pearls in **I**. Starting the job and letting it finish still earns the regular reward.
+
+After four crossings, choose Harbor or Storm with Ivo. Every third successful combat combo or Warden block heals 20 HP or adds 35 ultimate charge, up to the normal cap. Repeat the voyage for a rotated route, new signals, tougher crews and a chance to switch gifts.
+
+The shared beacon and trade meshes come from `blender/crossing.py`. Sample the six poses with `node blender/exchange-sample.mjs --trades` and inspect them with Blender in background mode using `-P blender/exchange-audit.py -- --trades`. With the local server and Puppeteer configured, run `node test/crossing.mjs` for low graphics and `FULL=1 node test/crossing.mjs` for standard graphics. The test accelerates travel and defeats and checks progress across reloads.
+
 ## Dragon starters
 
 On the title screen, choose **Fire** (Cinder, Emberstorm), **Ice** (Rime, Frost lance) or **Dark** (Umbra, Night spiral) before starting or continuing. Each slot remembers its dragon. You can switch elements without losing bond. Older slots with a hatched marsh drake keep a fourth option for the original Cinder.
 
-Open **I** to check the bond. Pet with **P** (+8), share a cooked meal with **N** (+22), defeat an enemy (+8), or explore on foot. Aim at an enemy and press **L** to attack. At 30 bond the fledgling also attacks foes you hit. At 100 bond, use **Y** outdoors to ride, **Space** to climb and **C** to descend.
+Open the **Dragon roost** with **O**. Each dragon keeps its own XP, talents and growth. You keep your bond and hero levels when switching companions. Pet with **P** (+8 bond), share a cooked meal with **N** (+22), defeat an enemy (+8), or explore on foot. At 30 bond the dragon can assist in combat. At 100 bond, use **Y** outdoors to ride, **Space** to climb and **C** to descend.
+
+| Size | Level | Height at the start of the stage |
+|---|---|---|
+| Small | 1–4 | 1 m, about half the ape's height |
+| Medium | 5–11 | 3 m |
+| Large | 12–21 | 6 m, reaching 9 m at level 21 |
+
+[Compare growth beside the ape](previews/dragons.html#growth). The dragon grows gradually between levels. The scale uses a neutral pose, so the precise height varies as it moves. Vaults temporarily shrink large companions to fit, and a small dragon with full bond takes a larger form while carrying a rider.
+
+Hatching gives 30 XP. Petting gives 20, feeding gives 40, and every 60 m of travel together on foot or in flight gives 15. Landing a dragon attack earns 12 XP once per attack, and a victory earns 20. Training talents can increase these rewards.
+
+| Dragon | Effect on breath, assist, mounted shot and dive strike |
+|---|---|
+| Fire | Emberstorm burns for 3 seconds. Four ticks each deal about 10% of the hit. New hits refresh the burn. |
+| Ice | Frost lance freezes enemies for 2 seconds. Guardians and bosses slow for 1.2 seconds. Follow with Fireburst to shatter. |
+| Dark | Night spiral restores 35% of the health taken, rounded to whole points and capped at the player's missing health. |
+
+Aim at a foe and press **L** to attack. The original marsh drake shares Fire's effect.
+
+The two small bars beside your health show dragon health in red and XP toward the next level in teal. Enemy strikes can hit your companion inside their attack zone, or hit both of you while mounted. Dragons start with 60 HP and gain 4 HP per level. They recover after 5 seconds without a hit, regain 45% health from a meal, and heal fully when they level up. At zero health they rest for 7 seconds before attacking again. Feeding ends the rest early. You can still steer and land safely.
 
 [Compare poses, flight and attacks in 3D](previews/dragons.html) with the game server running, or see the [gameplay comparison](previews/dragon-gameplay.jpg). The [Blender builder](blender/starters/build.py) converts the [Meshy sources](blender/starters/source/) into rigged dragons, portraits and three attack meshes. The [generation record](blender/starters/meshy.json) includes prompts and task IDs.
 

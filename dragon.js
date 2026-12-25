@@ -1,3 +1,5 @@
+import {vitality,dragonGauge} from './dragon-vitals.js'
+import {dragonAura} from './dragon-aura.js'
 import {elementOf} from './dragon-elements.js'
 import {dragonBreath} from './dragon-fx.js'
 import {dragonMotion} from './dragon-motion.js'
@@ -20,6 +22,10 @@ export function drake(model){
  model.traverse(o=>{
    if(o.isBone)b[o.name]=o
    if(o.isSkinnedMesh){
+     if(o.material.name==='Dragon eyes'){
+       o.material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+       o.material.color.setScalar(1.65)
+     }
      o.castShadow=o.receiveShadow=true
      o.frustumCulled=false
      if(o.material.map)o.material.map.anisotropy=4
@@ -118,12 +124,24 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
  let intro=!state.hatched,age=0,time=0,egg,caption,ready=0,meal=0,affection=0,pet=0
  const training=save.skills.dragon,height=restHeight(model)
  let grown=growth(training.xp),lastAlt=0
- const notice=document.createElement('div')
- notice.id='dragonXP'
- notice.style.setProperty('--aura',tint)
- notice.hidden=true
- document.getElementById('overlay').append(notice)
- let until=0,points=0
+ const life=vitality(()=>skills.level('dragon')),gauge=dragonGauge(element,life,skills)
+ const halo=dragonAura(scene,element,reduced),blast=dragonAura(scene,element,reduced)
+ const point=vector(),center=vector()
+ let rewardAt=-10,promotion=false,burstAt=-10,radius=0,flinch=0
+ function impact(at,r){
+   point.copy(at);radius=r;burstAt=time
+ }
+ function hurt(amount){
+   if(intro||!state.hatched)return
+   const taken=life.hurt(amount)
+   if(!taken)return
+   flinch=1
+   fx.emit(root.position,0xff7d51,root.scale.x*1.6,7)
+   if(life.resting){
+     shot=assist=null;stream.hide()
+     hud.toast(name+' is resting · Attacks return in 7s')
+   }
+ }
  function train(amount){
    const before=training.xp
    const levels=skills.award('dragon',amount)
@@ -135,13 +153,11 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
      fx.emit(root.position,tint,root.scale.x*2.6,24)
      hud.toast(name+' grew to '+grown.size+'  ·  '+grown.metres.toFixed(1)+' m',4200)
    }
-   // On foot the existing skill feed already shows XP and promotions.
-   if(!mounted)return
-   points=(until>time?points:0)+training.xp-before
-   until=time+(levels?3.6:1.9)
-   notice.hidden=false
-   notice.textContent=name+'  ·  Lv. '+skills.level('dragon')+'  ·  +'+points+' XP'
-   if(levels)notice.textContent+='  ·  '+grown.size
+   if(levels)life.levelUp()
+   if(levels||!promotion||time-rewardAt>1.6){
+     rewardAt=time;promotion=levels>0
+     gauge.reward(time,training.xp-before,levels)
+   }
  }
  let shot=null,assist=null,delay=0,reset=true,mounted=false,facing=0,walking=0
  const stream=dragonBreath(scene,breath,element,reduced)
@@ -181,7 +197,7 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
    if(mounted)return hud.toast('Land and dismount to care for '+name)
    if(feed&&!save.meals)return hud.toast('Cook a meal for '+name+' at the campfire')
    if(time<(feed?meal:pet))return hud.toast(feed?name+' is still chewing':name+' wants to play again soon')
-   if(feed){meal=time+6;save.meals--}else pet=time+12
+   if(feed){meal=time+6;save.meals--;life.feed()}else pet=time+12
    affection=time+2.2;sound('chirp')
    if(!feed&&skills.has('dragon',4))heal(12)
    train(feed?40:20)
@@ -190,6 +206,7 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
  }
  function command(e,alt,manual=true){
    const fail=msg=>{if(manual)hud.toast(msg)}
+   if(life.resting)return fail(name+' is resting · '+life.wait+'s')
    if(alt>2)return fail('Descend with C to use '+element.attack)
    if(ready>time)return fail(name+' needs '+Math.ceil(ready-time)+'s to breathe again')
    if(!e||e.dead||p.distanceTo(e.pos)>30)return fail('Face a target within 30 m')
@@ -208,7 +225,8 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
      end.copy(e.pos);end.y+=e.h*.52
      if(h>=.54){
        shot.hit=true
-       fx.emit(end,tint,1.7,15)
+       impact(end,min(3,e.h*.62+.9))
+       fx.flash(end,tint,1.8)
        train(12)
        damage(e,8,1,{amount:breathDamage(),label:name,color:tint})
      }
@@ -217,7 +235,7 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
  }
  function tick(dt,t,ride,alt,hero,travel,turn,solids,flight){
    time=t;age+=dt
-   if(until&&time>=until){until=0;notice.hidden=true}
+   life.tick(dt);flinch=max(0,flinch-dt*2.9)
    if(intro){
      egg.update(age)
      if(age>1.28)hatch()
@@ -293,7 +311,19 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
      const a=delta(root.rotation.y,facing)
      root.rotation.y+=a*(1-Math.exp(-dt*(shot?18:6)));bank=clamp(-a*.29,-.32,.32)
    }
-   const frame=pose(dt,t,speed,air,bank,nuzzle,max(firing,flight?.fire||0),young,flight)
+   const pressure=max(firing,flight?.fire||0)
+   const frame=pose(dt,t,speed,air,bank,nuzzle,pressure,young,flight,life.resting,flinch)
+   gauge.update(t,mounted)
+   const elapsed=t-rewardAt,scale=root.scale.x
+   if(elapsed<(promotion?1.6:.74)){
+     b.Withers.getWorldPosition(center)
+     center.y=root.position.y+scale*height*.46
+     halo.draw(center,promotion?3:2,t,elapsed/(promotion?1.6:.74),scale*height)
+   }else if(!life.resting&&air<.35&&speed<1&&pressure<.05){
+     halo.draw(b.Breath.getWorldPosition(center),0,t,0,scale*1.12)
+   }else halo.hide()
+   if(t-burstAt<.84)blast.draw(point,1,t,(t-burstAt)/.84,radius)
+   else blast.hide()
    if(mounted){
      b.Rider.getWorldPosition(hero.position)
      hero.rotation.x=-frame.pitch;hero.rotation.z=frame.bank
@@ -312,16 +342,16 @@ export function createDragon({model,breath,scene,p,save,skills,heal,hud,fx,persi
    return fade
  }
  function recall(){
-   skip();reset=true;shot=assist=null;stream.hide()
+   skip();reset=true;shot=assist=null;stream.hide();burstAt=rewardAt=-10;halo.hide();blast.hide()
  }
  const breathDamage=()=>Math.round((12+Math.floor(state.bond*.22))*skills.power('dragon'))
- return {root,element,breath,breathDamage,tick,camera,skip,recall,care,command,earn,train,
+ return {root,element,life,hurt,impact,breath,breathDamage,tick,camera,skip,recall,care,command,earn,train,
    get growth(){return grown},
    mouth(out){return b.Breath.getWorldPosition(out)},
    tip,
    get recovery(){return {pet:Math.max(0,Math.ceil(pet-time)),feed:Math.max(0,Math.ceil(meal-time)),breath:Math.max(0,Math.ceil(ready-time))}},
    toggleAssist(){save.dragonManual=!save.dragonManual;if(save.dragonManual)assist=null;persist()},
-   support(e){if(!save.dragonManual&&state.bond>=30&&time>=ready&&!assist){assist=e;delay=time+.62}},
+   support(e){if(!life.resting&&!save.dragonManual&&state.bond>=30&&time>=ready&&!assist){assist=e;delay=time+.62}},
    get carePhase(){return time<affection?1-(affection-time)/2.2:0},
    get grown(){return dragonStage(state)==='Adult'}}
 }

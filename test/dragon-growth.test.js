@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {chooseDragon,growth,restHeight} from '../dragon-growth.js'
 import {progression,threshold,cap} from '../talents.js'
+import {createEquipment} from '../equipment.js'
 
 test('Hatch at half player height, grow continuously to nine times hatch size',()=>{
  assert.equal(growth(0).metres,1)
@@ -29,8 +30,10 @@ test('Switching dragons restores individual XP, travel and talents across saves,
  tree.award('dragon',350)
  tree.learn('dragon',0)
  tree.data.dragon.trail=41
+ const level=createEquipment(save,tree).level()
  chooseDragon(save,'dark')
  assert.deepEqual(save.skills.dragon,{xp:0,learned:[]})
+ assert.equal(createEquipment(save,progression(save,()=>{})).level(),level)
  const next=JSON.parse(JSON.stringify(save))
  chooseDragon(next,'fire')
  assert.equal(next.skills.dragon.xp,300)

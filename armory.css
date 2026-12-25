@@ -111,3 +111,48 @@
  #sheet .atelier .compare {right:13px;top:12px}
  #sheet .atelier .model+span {left:15px}
 }
+
+/* Travel pack workshop */
+#sheet .forgeTitle button[data-manage]{justify-self:end}
+#sheet .openWorkshop{background:linear-gradient(105deg,#33283b,#151924);margin-top:-8px}
+#panel:has(.workshop){width:min(96vw,1070px)}
+#sheet .workshop{color:var(--cream);font:13px/1.4 Inter,sans-serif;text-align:left}
+.workshop header,.workshop .savedSets>div,.workshop nav,.workshop .tools,.workshop .stock{display:flex;align-items:center;gap:6px}
+.workshop header{justify-content:space-between;margin:0 0 15px}
+#sheet .workshop h2,#sheet .workshop h3{font:600 24px var(--serif);color:var(--gold);margin:0}
+#sheet .workshop button{padding:9px 10px;border:1px solid #c9a26855;background:#181c20;color:#fae3bc;font:600 12px Inter;margin:0;min-width:0;letter-spacing:0}
+#sheet .workshop button:disabled{opacity:.52;cursor:default}
+#sheet .workshop button:is([aria-pressed=true],:focus-visible,:hover:enabled){border-color:var(--jewel,var(--gold));background-color:#423225;color:white}
+.workshop .bench{display:grid;grid-template-columns:1.7fr 1fr;gap:22px}
+.workshop nav button,.workshop .tools button{flex:1}
+.workshop .gearGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0 18px}
+#sheet .gearGrid button{display:grid;justify-items:center;gap:3px;padding:6px 1px 8px;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--jewel) 18%,#171417),#11171c);border-bottom:2px solid var(--jewel)}
+.workshop .gearGrid img{height:clamp(44px,7.7vh,78px);max-width:100%;object-fit:contain}
+.workshop small{display:block;color:var(--jewel,var(--gold));font:500 11px Inter}
+.workshop .pattern{padding:16px;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--jewel) 14%,#121822),#0d131a 70%);border:1px solid #c7a57466;text-align:center}
+.workshop .sample img{width:100%;height:clamp(118px,23vh,245px);object-fit:contain;filter:drop-shadow(0 7px 10px #0007)}
+#sheet .workshop .pattern h3{margin-top:6px}
+#sheet .workshop .pattern p{font:13px/1.4 Inter;margin:8px 0;color:#eee1d0}
+.workshop .stock,.workshop .compareGear{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;color:#d7cab3;margin:12px 0;font-size:12px}
+.workshop .stock span{background:#fff1;padding:6px}
+#sheet .workshop .gain,.workshop [role=status]{color:var(--mint)}
+.workshop .loss{color:#ffa692}
+#sheet .workshop .make{background:#c29957;color:#171007;width:100%;margin:0 0 8px}
+#sheet .workshop .savedSets h3{font-size:15px;margin-bottom:6px}
+.workshop .savedSets>div{border-top:1px solid #cfb57e38;padding:6px 0}
+.workshop .savedSets img{width:32px}
+.workshop .savedSets b{color:var(--gold);padding-right:5px}
+.workshop .savedSets span{flex:1}
+.workshop [role=status]{text-align:center;min-height:20px;margin-top:6px}
+@media(min-width:661px){
+ #sheet .atelier .pieces:has(button:nth-child(8)) button img{width:clamp(30px,5vh,52px)}
+}
+@media(max-width:840px){
+ .workshop .bench{grid-template-columns:1fr;gap:10px}
+ .workshop .gearGrid{grid-template-columns:repeat(4,1fr)}
+ #sheet .workshop nav button,#sheet .workshop .savedSets button{padding:8px 4px;font-size:11px}
+ .workshop nav{flex-wrap:wrap}
+ #sheet .workshop h2{font-size:17px;text-align:center}
+ .workshop .savedSets img{display:none}
+ #sheet .atelier .pieces:has(button:nth-child(8)) button img{width:min(7.6vw,40px)}
+}

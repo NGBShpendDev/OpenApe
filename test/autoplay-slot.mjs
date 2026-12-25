@@ -82,6 +82,13 @@ test('Start, pause, take over and restart Autoplay inside a saved journey',{
    assert.equal(save.skills.construction.learned.length,0)
    await menu()
    await start()
+   await page.waitForFunction(()=>{
+     const [speed,alt]=document.querySelectorAll('.ridingDragon #flightBar b')
+     return Number(speed?.textContent)>12&&Number(alt?.textContent)>6
+   })
+   await shot('airborne')
+   await page.waitForSelector('.ridingDragon #flightBar [data-skill="KeyL"]:disabled')
+   await shot('attack')
    await page.waitForFunction(()=>JSON.parse(localStorage['openape.mudtopia.slot.2']).hunt>=1)
    await click('#stop')
    await manual()

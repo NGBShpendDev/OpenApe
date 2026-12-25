@@ -48,9 +48,13 @@ export function dragonBreath(scene,forms,element,reduced){
       float z=position.z;
       float a=uv.x*6.283185;
       float twist=a*3.+z*18.-t*26.;
-      float r=(.038+.27*z)*(.84+.17*sin(twist)+.10*sin(5.*a+45.*z-48.*t));
+      float r=(.054+.34*z)*(.84+.17*sin(twist)+.10*sin(5.*a+45.*z-48.*t));
       #if ICE
-        r*=.62;
+        r*=.58+.12*cos(6.*a+12.*z);
+      #elif DARK
+        r*=1.+.32*sin(3.*a+25.*z-t*19.);
+      #else
+        r*=1.+.24*sin(12.*z-27.*t+sin(twist));
       #endif
       vec3 p=position;
       p.xy*=r;
@@ -62,15 +66,21 @@ export function dragonBreath(scene,forms,element,reduced){
       float a=v.x*6.283185, u=v.y;
       float f=sin(a*4.+u*33.-t*42.+1.5*sin(a*3.-u*18.+t*23.));
       f=.52+.30*f+.15*sin(8.*a+u*90.-t*78.);
+      float ribbon=sin(2.*a+35.*u-27.*t);
       #if ICE
-        f=smoothstep(.24,.69,f);
+        f=smoothstep(.24,.69,f)*.72+.28*step(.6,cos(6.*a+12.*u));
+      #elif DARK
+        f=.32*f+.68*pow(.5+.5*ribbon,3.);
+      #else
+        f+=.14*sin(14.*a+85.*u-92.*t+4.*ribbon);
       #endif
       vec3 tint=mix(shade,cold,smoothstep(.12,.56,f));
       tint=mix(tint,hot,smoothstep(.53,.88,f));
-      float alpha=.42+.56*f;
+      float alpha=.24+.74*smoothstep(.09,.8,f);
+      tint+=hot*.47*pow(.5+.5*ribbon,10.);
       #if DARK
-        tint=mix(shade*.23,tint,smoothstep(.38,.81,f));
-        alpha=.93;
+        tint=mix(shade*.36,tint,smoothstep(.29,.82,f));
+        alpha=.81;
       #endif
       gl_FragColor=vec4(tint,alpha*power);
       #include <colorspace_fragment>

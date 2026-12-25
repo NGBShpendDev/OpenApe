@@ -1,3 +1,4 @@
+import {dressKit,kitPart} from './art/armory/tide.js'
 import * as T from 'three'
 import { Rig } from './art/hero/rig.js'
 import { heroMotion } from './hero-motion.js'
@@ -94,7 +95,7 @@ function millinery(head,weave) {
     })
     dye.needsUpdate=true
   }
-  return {tailor,trim:trimmings(hat),dress(crowned){hat.visible=!crowned;crown.visible=!!crowned}}
+  return {tailor,trim:trimmings(hat),dress(crowned,helmet){hat.visible=!helmet&&!crowned;crown.visible=!helmet&&!!crowned}}
 }
 
 function embroidery() {
@@ -223,7 +224,7 @@ function mantle(chest,weave,clasps) {
         const u=i/16-1, edge=u*u
         const wave=sin(11*u+v*2+.5*sin(t*3-v*2))*.033+.008*sin(23*u-3*v+.4*sin(2*t))
         const x=u*(.235+.21*v)+swing
-        const hem=style==='silk'?.123*cos(u*9)+.082:
+        const hem=style==='dusk'?.19*abs(u)+.068*abs(sin(PI*3*u)):style==='silk'?.123*cos(u*9)+.082:
           style==='snow'?.2*abs(u)+.05*abs(sin(10*u)):
           style==='ash'?.115*abs(sin(4*PI*u)):.038*abs(sin(43*u)*cos(15*u))
         const y=.127-v*(1.18-.10*edge)+drag*(.44*trail+.045*cos(10*u+t*3-5*v))+v**(style==='wanderer'?18:5)*hem
@@ -327,7 +328,7 @@ function ward(body) {
 
 const weapons=new Map()
 export async function createHero(load,gear) {
-  const [model,stave,clasps,armor] = await Promise.all([load('hero/ape'),load('hero/staff'),load('armory/clasps'),load('hero/heron')])
+  const [model,stave,clasps,armor,kit] = await Promise.all([load('hero/ape'),load('hero/staff'),load('armory/clasps'),load('hero/heron'),load('armory/tide')])
   const root=new T.Group(), body=new T.Group(), staff=new T.Group()
   root.add(body)
   body.add(model,staff)
@@ -371,6 +372,8 @@ export async function createHero(load,gear) {
     mount.quaternion.copy(rig.restWorld.get(rig.bones[name])).invert()
     return mount
   }
+  const armorKit=dressKit(kit,socket)
+  let helmet
   const weave=fabric()
   const enamel=heronArmor(armor,socket,weave)
   const hat=millinery(socket('head'),weave)
@@ -414,13 +417,14 @@ export async function createHero(load,gear) {
   const animate=heroMotion(rig,root,body,staff,cloak.flutter,flicker,ward(body))
   let active=stave,previous,orbits=[]
   function equip(data){
+    helmet=armorKit.dress(data)
     const next=loadout(data)
     const {weapon,outfit}=next
     if(previous?.weapon!==weapon){
       staff.remove(active)
       if(weapon.id==='mire')active=stave
       else{
-        if(!weapons.has(weapon.id))weapons.set(weapon.id,forge(weapon))
+        if(!weapons.has(weapon.id))weapons.set(weapon.id,weapon.set?kitPart(kit,weapon.id):forge(weapon))
         active=weapons.get(weapon.id).clone()
         active.position.x=-.026
       }
@@ -441,7 +445,8 @@ export async function createHero(load,gear) {
     previous=next
   }
   function update(dt,t,state) {
-    hat.dress(state.crowned)
+    hat.dress(state.crowned,helmet)
+    armorKit.animate(globalThis.document?.body?.classList.contains('reduced')?0:t)
     for(const pivot of orbits)pivot.rotation.z=t*pivot.userData.orbit
     return animate(dt,t,state)
   }

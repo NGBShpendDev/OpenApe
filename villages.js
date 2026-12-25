@@ -1,3 +1,4 @@
+import {orchardGallery} from './arcade.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {fit} from './scene.js'
@@ -122,7 +123,7 @@ function mill(parent,x,y,z){
 export async function buildVillages({scene,world,load,site}){
   const low=new URLSearchParams(globalThis.location?.search).get('low')==='1'
   if(!low)finish(aged,1.21,1.12,.42)
-  const assets=['world/wayhouse','world/streets','world/b_shop','world/b_sign','world/b_fence','b_shack','b_lodge','b_camp','b_shrooms','p_brazier']
+  const assets=['world/arcade','world/wayhouse','world/streets','world/b_shop','world/b_sign','world/b_fence','b_shack','b_lodge','b_camp','b_shrooms','p_brazier']
   const models=new Map(await Promise.all(assets.map(async id=>[id,await load(id)])))
   // The four plazas are mutually distant. Reuse a single unshadowed lantern
   // for faces within the bell's reach and let the street halos do the rest.
@@ -196,6 +197,7 @@ export async function buildVillages({scene,world,load,site}){
     for(let k=-16;k<=16;k++)for(let row=-2;row<=2;row++){
       const x=k*.95+(row%2)*.38,z=row*.68+(rand()-.5)*.1
       if(Math.abs(x)<2&&rand()<.67)continue
+      if(i===2&&Math.abs(x)<5.4){for(let j=0;j<5;j++)rand();continue}
       stone(slab,new T.Color(paving).multiplyScalar(.67+rand()*.49),x,-.062,z,.93+rand()*.24,.17+rand()*.033,.73+rand()*.18,0,rand()*.36)
     }
     // Broken pavers sink into the mud outside the busiest part of the lane.
@@ -206,6 +208,7 @@ export async function buildVillages({scene,world,load,site}){
         if(rand()<(i===2?.54:.19)+Math.abs(j/lanes)*.29)continue
         const z=k*.805+rand()*.115,x=j*.599+.24*sin(z*1.41)
         const c=new T.Color(paving).multiplyScalar(.55+rand()*.67)
+        if(i===2){for(let j=0;j<4;j++)rand();continue}
         stone(slab,c,x,-.074,z,.51+rand()*.32,.181+rand()*.071,.75+rand()*.24,0,rand()*.75)
       }
     }
@@ -253,6 +256,7 @@ export async function buildVillages({scene,world,load,site}){
       const x=side*(i===2?13.5:12.4)
       const shop=object('world/b_shop',x,z,6.09,-side*half+twist,town,-half)
       shop.name=town.name+' market'
+      site('merchant',...pos(x-side*3.15,z),'Trade · '+town.name+' armorer',{range:3.1,region:i+1})
       solid(x,z,2.54,2.76,5.3)
     }
     function tower(x,z,h){
@@ -294,6 +298,7 @@ export async function buildVillages({scene,world,load,site}){
       inn(1,-9);market(-1,-7.7)
       tower(-10.24,7.68,13.44);tower(13.57,10.87,11.5)
     }
+    if(i===2)animations.push(orchardGallery(town,models.get('world/arcade'),solid,fire,scene,low))
     assemble()
     if(i===0){
       animations.push(mill(town,12.38,2.12,-11.22))

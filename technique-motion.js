@@ -14,7 +14,7 @@ export function techniquePose(a){
  const hit=stroke(c),wind=weight-hit
  const end=a.beats.at(-1),finish=stroke(end)
  const slam=power=>Object.assign(pose,{lean:.49*power-.24*wind,sink:.15*power,right:-1.37*wind-.65*power,
-   left:-.78*wind+.26*power,pitch:-1.18*wind+1.7*power,reach:.54*power,twist:.35*power-.21*wind})
+   left:-.78*wind+.26*power,pitch:-1.18*wind+2.33*power,reach:.54*power,twist:.35*power-.21*wind})
  if(a.id==='staff'){
    const reverse=chain===1?-1:1
    const spin=f==='spin'||f==='cut'&&chain===2
@@ -77,6 +77,70 @@ export function techniquePose(a){
    pose.roll=wave?.83*wind-.72*draw:-.28*weight
    pose.reach=.58*draw;pose.open=.54*wind;pose.sink=.074*draw
    if(f==='fault')slam(hit)
+ }
+ // Let the shoulders lead the hips, then settle into the next guard.
+ // Follow-through is driven by the actual last contact on multi-hit moves.
+ const settle=s(t,end,end+.10)*(1-s(t,end+.10,d))
+ const load=s(t,0,c*.5)*(1-s(t,c*.5,c))
+ const emphasis=a.branch?1.5:1
+ if(a.id==='staff'){
+   const side=f==='cross'?-1:chain===1?-1:1
+   pose.bank+=side*(.14*load-.12*settle)*emphasis
+   pose.twist+=side*(.27*settle-.22*load)*emphasis
+   pose.left-=.41*load
+   if(f==='smash'||f==='wheel'){
+     pose.sink+=.079*settle*emphasis
+     pose.pitch+=.12*settle
+     pose.reach+=.16*finish
+   }
+   if(f==='cross'){
+     pose.left+=.37*finish
+     pose.roll+=.38*(hit-finish)*emphasis
+     pose.bank+=.11*(finish-hit)
+   }
+ }else if(a.id==='warden'){
+   const brace=f==='guard'||f==='bash'
+   pose.bank+=brace?-.17*weight:.15*load
+   pose.sink+=brace?.079*weight:.046*settle
+   if(f==='return'||f==='bash'){
+     pose.twist+=(.68*hit-.22*load)*emphasis
+     pose.reach+=.59*hit
+     pose.left+=.46*settle
+     pose.roll+=.59*hit
+   }
+   if(f==='toll'||f==='dome'){
+     pose.open+=.39*settle
+     pose.pitch+=.44*settle
+     pose.sink+=.083*settle
+   }
+ }else if(a.id==='sky'){
+   pose.knee+=.4*load
+   if(f==='dive'||f==='comet'){
+     pose.bank-=.28*load
+     pose.lean+=.23*settle
+     pose.sink+=.094*settle
+   }else{
+     const fan=f==='gale'?hit-finish:hit
+     pose.roll+=.67*fan
+     pose.bank+=.21*fan*emphasis
+     pose.pitch-=.38*settle
+     pose.left-=.48*settle
+   }
+ }else{
+   if(f==='wave'||f==='flame'){
+     pose.roll+=.35*settle
+     pose.twist-=.34*settle
+     pose.bank+=.21*load
+   }else if(f==='fork'||f==='hail'||f==='orrery'){
+     pose.pitch+=.43*settle
+     pose.left-=.39*load
+     pose.bank-=.17*settle
+   }else if(f==='volcano'){
+     pose.twist+=.52*(stroke(.9)-finish)
+     pose.left-=.42*finish
+   }
+   pose.sink+=.053*finish*emphasis
+   pose.reach+=.18*finish
  }
  return pose
 }

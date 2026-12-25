@@ -1,3 +1,4 @@
+import {routes,windowSeconds} from './combat-links.js'
 import {schools,styles,milestones,paths} from './styles.js'
 import {spellNotes} from './magic.js'
 
@@ -69,6 +70,9 @@ export function disciplinePage(panel,save,book,fighting,magic){
       <aside class="techniques">
         <button data-equip ${save.style===id?'disabled':''}>${save.style===id?'Equipped':'Equip '+s.name}</button>
         <div class="sequence"><b>${s.chain}</b><p>${s.hint}</p></div>
+        <div class="linkGuide"><b>${routes[id].open.join(' → ')} → Choose</b>
+        ${routes[id].branches.map(b=>`<p><kbd>${b.key}</kbd> <strong>${b.name}</strong> · ${b.text}</p>`).join('')}
+        <small>Land each hit within ${windowSeconds}s. Taking damage breaks the chain.</small></div>
         ${s.moves.map((m,i)=>`<div class="move"><kbd>${m.ultimate?'Z':i+1}</kbd><div><b>${m.name}</b>
         <p>${m.description||notes[i]}</p></div></div>`).join('')}
         <small>${id==='magic'?'Defeat enemies for Magic XP.':'Earn XP on hit. Each talent after the first adds 10% base damage and 4% ultimate damage.'} Combos and counters fill Z faster.</small>
@@ -98,6 +102,7 @@ export function createStyleHud(save,book,fighting,handle){
  const [cycle,ultimate,hint]=row.children
  const streakText=row.appendChild(document.createElement('span'))
  streakText.className='streak'
+ for(let i=0;i<5;i++)bar.children[i].appendChild(document.createElement('span')).className='linkTime'
  bar.append(row)
  cycle.onclick=()=>{cycle.blur();handle('KeyB')}
  ultimate.onclick=()=>{ultimate.blur();handle('KeyZ')}
@@ -127,7 +132,19 @@ export function createStyleHud(save,book,fighting,handle){
    const queued=spellQueue??fighting.queuedKey
    for(let i=0;i<6;i++)(i===5?ultimate:bar.children[i]).classList.toggle('queued',i===queued)
    const a=fighting.action
-   hint.textContent=queued!=null?'Next · '+s.moves[queued].name:a?.m.ultimate?'':fighting.hint()||a?.m.name||''
+   const link=fighting.link
+   const route=routes[id]
+   const cue=link.stage===2?route.branches.map(b=>b.key+' '+b.name).join(' / '):
+     link.stage===1?'→ '+link.keys[0]+' '+s.moves[link.keys[0]-1].name:link.name
+   for(let i=0;i<5;i++){
+     const b=bar.children[i],next=link.keys.includes(i+1)
+     b.classList.toggle('linkNext',next)
+     if(next)b.style.setProperty('--link-time',100*link.remaining/windowSeconds+'%')
+   }
+   const text=queued!=null?'Next · '+s.moves[queued].name:a?.m.ultimate?'':cue||fighting.hint()||a?.m.name||''
+   hint.classList.toggle('linkChoice',link.stage===2)
+   row.classList.toggle('inCombat',!!(text||score))
+   if(hint.textContent!==text)hint.textContent=text
  }
  return {update}
 }

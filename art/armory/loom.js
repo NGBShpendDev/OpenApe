@@ -30,6 +30,7 @@ export function weave(id){
     return canvas
   }
   const [base,shadow,mid,accent,bright]={
+    dusk:['#632590','#180f31','#8c3ccb','#f7afff','#ffce75'],
     silk:['#086354','#08212c','#22a187','#9bffda','#ffdb83'],
     ash:['#9e1e2e','#230f22','#dc4422','#ff983e','#ffe4a0'],
     snow:['#164a85','#0b153d','#2981b6','#85f6ff','#fff6de']
@@ -81,7 +82,21 @@ export function weave(id){
   c.translate(0,619)
   circle(323,3);circle(303,9,shadow)
   repeat(72,i=>diamond(0,303,4,i%3===0?18:7))
-  if(id==='silk'){
+  if(id==='dusk'){
+    circle(194,8);circle(180,3,accent)
+    mirror(()=>{
+      path('M0 69Q78 -160 369 -218Q278 -103 335 25Q211 -43 210 115Q139 63 90 201L0 109Z',shadow,bright,8)
+      for(let i=0;i<4;i++){
+        c.save();c.translate(37,24);c.rotate(i*.42-.64)
+        const w=270-i*35
+        path('M0 0Q110 -67 '+w+' -47Q145 -7 0 0Z',mid,bright,4)
+        diamond(w-42,-39,13,7)
+        c.restore()
+      }
+    })
+    path('M-63 -165L0 -106L63 -165L48 -30Q106 48 0 212Q-106 48 -48 -30Z',shadow,bright,9)
+    diamond(0,21,32,108,mid);diamond(0,21,15,57)
+  }else if(id==='silk'){
     mirror(()=>{
       path('M0 7 Q135 -202 352 -235 Q379 -30 235 13 Q360 161 149 291 Q177 157 0 45Z',shadow,bright,10)
       path('M20 -3 Q147 -175 322 -197 Q335 41 20 -3Z',mid,accent,6)

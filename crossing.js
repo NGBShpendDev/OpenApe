@@ -7,21 +7,25 @@ export const crossings=[
   code:[0,1,2],crew:'hellhound',captain:'ashknight',foe:'Brass Bailiff',
   request:'The ferry burned here. Three lengths of cypress will bridge the gap in her keel.',
   clue:'At noon I cut a reed. By night I used it to draw a star.',
+  echo:'The ferry has a keel now. On the first plank someone has burned a list of names. Halfway down, you find your own.',
   memory:'A woman leans over the rail. “Ivo counts four boats because there were four moorings. Mine was a kitchen door. We pried it off its hinges and tied the children to it with apron strings.”'},
  {name:'The Cold Pantry',region:'Frostveil',x:198,z:45,goods:'fish',cost:3,skill:'fishing',
   code:[2,0,1,2],crew:'frostclaw',captain:'iceshard',foe:'Keeper of the Sound',
   request:'The icebox is still cold. Leave three fish inside and listen for the cook.',
   clue:'From a lone star to sunrise. Through the reeds, back to that same star.',
+  echo:'Someone is still filling the pockets of winter coats. Beneath the fish you find small squares of paper, each with a drawing of a lamp.',
   memory:'“Nera,” she says. “That was my name. I salted our last catch and slipped a strip into every pocket. The king’s men took the nets. They never thought to search a child’s coat.”'},
  {name:'The Green Wick',region:'Lumenwild',x:-44,z:199,goods:'herbs',cost:5,skill:'foraging',
   code:[1,2,1,0,2],crew:'bogfiend',captain:'thorncaller',foe:'Orchid of Silence',
   request:'The wick has gone to seed. Five marsh herbs will coax a flame from its roots.',
   clue:'A reed points at a star. A second reed points at the sun. The star stays.',
+  echo:'A sprout has grown through the arrow hole in the old door. A child sits on the bank, reading a story aloud to its first two leaves.',
   memory:'“A boy on the bank held up a lamp. He knew the patrol would see it too. We made the shallows just as their first arrow struck the door.” Nera turns her palm. The arrowhead is still there.'},
  {name:'A Place at the Table',region:'Eclipse Reach',x:43,z:-201,goods:'meals',cost:4,skill:'cooking',
   code:[2,1,0,2,0,1],crew:'dreadling',captain:'shadeguard',foe:'The King’s Collector',
   request:'Four empty bowls sit beside the crossing. Fill them for the four who came back to carry Nera.',
   clue:'Star above reed at dawn. Star above sun at dusk. Only the reed remains.',
+  echo:'The Collector’s ledger lies open on a bench. Where the fare should be, several hundred hands have written the same word. Paid.',
   memory:'“They came back for me. I made them promise they’d tell nobody how they crossed. A road the crown can name is a road it can tax.” Nera gives you a brass spoon. “Tell my brother I saved him a seat.”'}
 ]
 export function landing(f){
@@ -64,6 +68,7 @@ export function crewSize(f){return f.run?3:2}
 export function defeat(f,e){
  if(!f||e.voyage!==f.run||e.leg!==f.leg)return false
  if(f.stage==='crew'&&!e.captain){
+   if(!Number.isInteger(e.slot)||e.slot<0||e.slot>=crewSize(f)||f.down&1<<e.slot)return false
    f.down|=1<<e.slot
    if(f.down===(1<<crewSize(f))-1)f.stage='captain'
  }else if(f.stage==='captain'&&e.captain)f.stage='story'
@@ -92,7 +97,7 @@ export function homecoming(save,choice){
 }
 export function ferryGoal(save){
  const f=save.ferry
- if(!f||f.stage==='return'||f.stage==='done')return [!f?'Ask Ivo about the fifth ferry':f.stage==='done'?'Sail again with Ivo':'Bring Nera’s spoon to Ivo',4.5,15.8]
+ if(!f||f.stage==='return'||f.stage==='done')return [!f?'Ask Ivo about the fifth ferry':f.stage==='done'?'Sail again with Ivo':f.run?'Report to Ivo':'Bring Nera’s spoon to Ivo',4.5,15.8]
  const d=landing(f)
  if(f.stage==='signal'){
    if(!f.guided)return ['Signal '+f.key+' / '+signal(f).length+' · J for verse',d.x,d.z]

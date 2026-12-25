@@ -211,13 +211,20 @@ export function compositor(renderer,scene,camera,dir,low){
        vec2 q=v+delta*(.045*float(i));
        rays+=dot(texture2D(soft,q).rgb,vec3(.32,.46,.22));
      }
-     c+=vec3(1.,.76,.44)*rays*.009*light.z*(1.-smoothstep(.05,.63,length(delta)));
+     vec2 radius=delta*vec2(pix.y/pix.x,1.);
+     float scatter=rays*light.z;
+     c+=vec3(1.,.68,.32)*scatter*(.013*(1.-smoothstep(.05,.88,length(radius)))+.024*exp(-10.*length(radius)));
     }
     c*=vec3(1.01,1.006,1.);
     gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    gl_FragColor.rgb=clamp((gl_FragColor.rgb-.43)*1.04+.43,0.,1.);
+    vec3 graded=gl_FragColor.rgb;
+    float luma=dot(graded,vec3(.2126,.7152,.0722));
+    graded+=vec3(-.009,.008,.022)*(1.-smoothstep(.12,.54,luma));
+    graded+=vec3(.022,.009,-.014)*smoothstep(.57,.92,luma);
+    graded*=1.-.105*smoothstep(.32,.71,length(v-.5));
+    gl_FragColor.rgb=clamp((graded-.43)*1.055+.43,0.,1.);
   }`)
  return ()=>{
    renderer.getDrawingBufferSize(size)

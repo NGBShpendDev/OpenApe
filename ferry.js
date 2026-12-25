@@ -32,7 +32,7 @@ export function createFerry({save,realm,scene,p,kit,skills,hud,talk,close,finish
    sign.position.y=2.17
    sign.add(rim,halo);lamp.add(sign);root.add(lamp)
    if(i<0)lamp.scale.setScalar(1.55)
-   const site={type:'story',kind:'ferry',slot:i,ready:Infinity,range:3.2}
+   const site={type:'story',kind:'ferry',x:0,z:0,slot:i,ready:Infinity,range:3.2}
    realm.sites.push(site)
    posts.push({lamp,sign,site,rim,halo})
  }
@@ -69,11 +69,17 @@ export function createFerry({save,realm,scene,p,kit,skills,hud,talk,close,finish
    if(f.stage==='return'){
      const choose=choice=>{
        if(!homecoming(save,choice))return
-       finish('Tidecall · '+(choice==='harbor'?'Harbor':'Storm')+' · 3 wards')
-       hud.reveal('The Fifth Ferry')
+       persist()
+       const calm=choice==='harbor'
+       const title=calm?'Harbor':'Storm'
+       talk('The Fifth Ferry · Tidecall',title,[
+         calm?'You hang the lamp low. One by one the boats turn in to shore. Ivo pushes a bowl across the table. “She used to say a harbor was anywhere someone kept your supper warm.”':
+           'You raise the lamp into the wind. Lightning writes the route across the water. Ivo laughs. “My sister always did like making the king’s men row against the current.”',
+         'Every third combo or Warden block '+(calm?'heals 20 HP.':'adds 35 ultimate charge.')+' Return to Ivo to sail again.'
+       ],[['Keep the light',()=>{finish('Tidecall · '+title+' · 3 wards');hud.reveal('The Fifth Ferry')}]])
      }
      return talk('Ivo · The Fifth Ferry','A seat for two',[
-       'Ivo takes the spoon. “I held the lamp,” he says. “I thought that arrow killed her.” He sets a second place at the table. For the first time in years he sits down to eat.',
+       f.run?'“A different crew, the same old door,” Ivo says. “How shall we light the way this time?”':'Ivo takes the spoon. “I held the lamp,” he says. “I thought that arrow killed her.” He sets a second place at the table. For the first time in years he sits down to eat.',
        'Every third combat combo or timed Warden block calls the tide. Choose its gift. Complete another voyage to change it.'
      ],[['Harbor · Heal 20 HP',()=>choose('harbor')],['Storm · +35 ultimate charge',()=>choose('storm')],['Later',close]])
    }
@@ -100,10 +106,10 @@ export function createFerry({save,realm,scene,p,kit,skills,hud,talk,close,finish
      arrange();persist();sound(ok?'take':'roll')
      hud.toast(!ok?'The lamps go dark · Try again':f.stage==='crew'?'The drowned crew rises':signs[i]+' · '+f.key+' / '+signal(f).length)
    }else if(f.stage==='story'){
-     return talk('Nera · '+d.region,d.name,[d.memory],[['Recover memory · 2 meals + 1 ward',()=>{
+     return talk('Nera · '+d.region,d.name,[f.run?d.echo:d.memory],[['Recover memory · 2 meals + 1 ward',()=>{
        if(!recover(save))return
        arrange();skills.award(d.skill,120)
-       finish(f.stage==='return'?'Take Nera’s spoon to Ivo':'Next crossing · '+landing(f).region)
+       finish(f.stage==='return'?(f.run?'Report to Ivo':'Take Nera’s spoon to Ivo'):'Next crossing · '+landing(f).region)
      }]])
    }
  }
@@ -127,7 +133,7 @@ export function createFerry({save,realm,scene,p,kit,skills,hud,talk,close,finish
  function kill(e){
    e.dead=Infinity
    if(!defeat(save.ferry,e))return
-   delay=1.5;arrange();persist()
+   delay=save.ferry.stage==='captain'?1.5:0;arrange();persist()
    if(e.captain)hud.toast('The lamp speaks · Return to the center')
  }
  function update(dt,t){

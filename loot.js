@@ -41,9 +41,14 @@ export function createLoot(scene,p,equipment,fx,hud,persist,handle){
   let model,shown=0
   load('armory/loot').then(root=>model=root).catch(()=>{model=new T.Group()})
   function spawn(e){
-    const id=equipment.roll(e)
-    if(!id)return
-    active.push({item:gearCatalog[id],origin:e.pos.clone(),age:0})
+    const {coins,drops}=equipment.spoils(e)
+    // Resolve simultaneous pickups in signature-first order.
+    for(let i=drops.length-1;i>=0;i--){
+      const origin=e.pos.clone()
+      if(i)origin.x+=1.18
+      active.push({item:gearCatalog[drops[i]],origin,age:0})
+    }
+    return coins
   }
   function receive(id){
     const reward=equipment.collect(id)

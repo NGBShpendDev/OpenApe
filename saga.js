@@ -1,3 +1,4 @@
+import {crossings} from './crossing.js'
 import {createFerry,entry} from './ferry.js'
 import {vaultStory} from './vault-story.js'
 import {vaults,discovery,depthIndex,vaultGoal,chosenVault} from './depths.js'
@@ -96,11 +97,26 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
     hint=done?(s.ending==='share'?'The shared dawn':'Sovereign of the sun'):'Embers · '+[1,2,4].filter(bit=>save.bosses&bit).length+' / 3     ·     Voices · '+[1,2,4].filter(bit=>s.complete&bit).length+' / 3'
    }
    const ferryPage=i===8?entry(save):null
-   if(ferryPage)hint=ferryPage[1]
+   let memories=''
+   if(ferryPage){
+     hint=ferryPage[1]
+     const count=save.ferry?.run?crossings.length:save.ferry?.leg||0
+     if(count){
+       const read=n=>{
+         const d=crossings[n],options=[]
+         if(n>0)options.push(['Previous',()=>read(n-1)])
+         if(n+1<count)options.push(['Next',()=>read(n+1)])
+         options.push(['Journal',()=>journal(8)])
+         talk('Nera · Memory '+(n+1)+' of '+count,d.name,[d.memory],options)
+       }
+       ops.memories=()=>read(0)
+       memories=' '+btn('Read memories · '+count,'memories')
+     }
+   }
    const vista=(ferryPage?.[0]||r?.name||'Lantern Mire').toLowerCase().replaceAll(' ','-')
    show('<div class="eyebrow">The borrowed sun</div><h2>Quest journal</h2><div class="chapters"><nav>'+links+
      '</nav><section style="--vista:url(art/regions/'+vista+'.webp);--accent:'+(r?.css||'#f4dba2')+'"><small>'+chapters[i][0]+'</small><h3>'+pageNames[i]+'</h3><p>'+chapters[i][1]+'</p><strong>'+progress+'</strong><p class="reward">'+hint+'</p>'+
-     (done?'':btn(i===active?'Tracking':i===5&&!save.crowned?'Claim the crown first':'Track this quest','track',i===active||(i===5&&!save.crowned)))+
+     (done?'':btn(i===active?'Tracking':i===5&&!save.crowned?'Claim the crown first':'Track this quest','track',i===active||(i===5&&!save.crowned)))+memories+
      '</section></div><div class="passage"><div class="eyebrow">Bell passages</div><p>Meet a keeper to unlock travel. Travelling sets your return point.</p><footer>'+ways+'</footer></div>',ops)
  }
  function keeper(n){
@@ -138,7 +154,7 @@ export function createSaga({save,p,skills,persist,hud,canTravel,teleport,scene,r
      return talk('The Missing Fleet · Ship’s log',name,[entry],s.pages&bit?[['Close',close]]:[['Take the logbook',take],['Leave',close]])
    }
    if(a.kind==='guide'){
-     if(s.track===8||save.ferry?.stage==='return')return ferry.guide()
+     if(s.track===8&&!save.ferry||save.ferry?.stage==='return')return ferry.guide()
      const voyage=['The Fifth Ferry',ferry.guide]
      if(s.pages===15&&!s.moth){
        return talk('The Missing Fleet · Ivo','All accounted for',[

@@ -67,6 +67,21 @@ function strands(camera,color,count){
 
 export function createSpellFx(scene,camera,hero,fx,forms){
   const active=new Set()
+  const low=new URLSearchParams(location.search).get('low')==='1'
+  // Projectile cores share their static Blender geometry. Only the trail,
+  // transform and lifetime belong to an individual cast.
+  const cores=[],shared=new Set()
+  function projectile(i){
+    if(!cores[i]){
+      const element=[null,elements.fire,elements.dark,elements.ice][i]
+      const core=element&&forms?bolt(forms,element,[0,1.08,1.32,.84][i]):new T.Mesh(
+        new T.OctahedronGeometry(.13),new T.MeshBasicMaterial({color:0xfff8eb,toneMapped:false}))
+      if(!element)core.scale.set(.74,.74,2.5)
+      cores[i]=core
+      shared.add(core.geometry)
+    }
+    return cores[i].clone()
+  }
   const loader=new T.TextureLoader()
   const sheets=spells.map(s=>{
     const map=loader.load('art/x_'+s.icon+'.jpg')
@@ -77,6 +92,7 @@ export function createSpellFx(scene,camera,hero,fx,forms){
     scene.remove(root)
     root.traverse(o=>{
       if(o.isInstancedMesh)o.dispose()
+      if(shared.has(o.geometry))return
       if(o.isMesh)o.geometry.dispose()
       o.material?.dispose()
     })
@@ -116,19 +132,20 @@ export function createSpellFx(scene,camera,hero,fx,forms){
   }
 
   // Sample the actual surface once. The outer edge is the gameplay radius.
-  function wave(at,radius,color,duration,inward=false){
-    const geo=new T.PlaneGeometry(2,2,32,32),p=geo.attributes.position
+  function wave(at,radius,color,duration,inward=false,spell=-1){
+    const segments=low?20:32
+    const geo=new T.PlaneGeometry(2,2,segments,segments),p=geo.attributes.position
     const base=ground(at.x,at.z)
     for(let j=0;j<p.count;j++){
       const x=p.getX(j)*radius,z=-p.getY(j)*radius
       p.setXYZ(j,x,ground(at.x+x,at.z+z)-base,z)
     }
     const mesh=new T.Mesh(geo,new T.ShaderMaterial({...light,side:T.DoubleSide,forceSinglePass:true,
-      uniforms:{tint:{value:new T.Color(color)},age:{value:0},reverse:{value:Number(inward)}},
+      uniforms:{tint:{value:new T.Color(color)},age:{value:0},reverse:{value:Number(inward)},kind:{value:spell}},
       vertexShader:`varying vec2 q;
       void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`varying vec2 q;
-      uniform vec3 tint;uniform float age,reverse;
+      uniform vec3 tint;uniform float age,reverse,kind;
       void main(){
         float r=length(q);
         if(r>1.)discard;
@@ -139,6 +156,15 @@ export function createSpellFx(scene,camera,hero,fx,forms){
         float rings=exp(-95.*d)+.46*exp(-24.*d)+.6*exp(-130.*abs(r-u*.81));
         float rim=exp(-105.*(1.-r))*(.6+.4*cos(a*48.));
         float sparks=teeth*exp(-10.*d);
+        // Forks inside the ice rim and rolling eddies inside the fire front.
+        if(kind==3.){
+          float arm=abs(sin(3.*a));
+          float barb=abs(arm-.55*fract(4.*r));
+          sparks+=smoothstep(.86,1.,u)*(.62*exp(-70.*arm)+.45*exp(-60.*barb));
+        }else if(kind==1.){
+          float spiral=abs(sin(4.*a+10.*r-age*5.));
+          sparks+=.6*exp(-9.*spiral)*smoothstep(.0,.4,u-r);
+        }
         gl_FragColor=vec4(tint+vec3(.6*exp(-92.*d)),(rings+rim+sparks)*(1.-smoothstep(.55,1.,age)));
         #include <colorspace_fragment>
       }`
@@ -153,10 +179,7 @@ export function createSpellFx(scene,camera,hero,fx,forms){
     const tail=strands(camera,color,[2,3,3,3,2][i])
     const halo=glow(color,[1.7,3.8,2,2.3,3][i])
     head.add(halo)
-    const element=[null,elements.fire,elements.dark,elements.ice][i]
-    const core=element&&forms?bolt(forms,element,[0,1.08,1.32,.84][i]):new T.Mesh(new T.OctahedronGeometry(.13),
-      new T.MeshBasicMaterial({color:0xfff8eb,toneMapped:false}))
-    if(!element)core.scale.set(.74,.74,i===3?5:2.5)
+    const core=projectile(i)
     head.add(core)
     group.add(head,tail.mesh)
     scene.add(group)
@@ -256,7 +279,7 @@ export function createSpellFx(scene,camera,hero,fx,forms){
 
   function impact(at,i,detonated,target){
     if(i===2)siphon(at)
-    if(spells[i].radius)wave(at,spells[i].radius,spells[i].color,.65)
+    if(spells[i].radius)wave(at,spells[i].radius,spells[i].color,.65,false,i)
     // Put the contact flash on the near surface instead of inside a large foe.
     const contact=at.clone()
     if(target)contact.lerp(camera.position,min(.32,target.h*.29/max(.1,at.distanceTo(camera.position))))

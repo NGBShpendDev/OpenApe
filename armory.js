@@ -1,14 +1,13 @@
-import {weapons,vestments,loadout} from './art/armory/catalog.js'
+import {slotNames,baseSlot,sockets,targetSlot,formatStats,orderByKey} from './tide.js'
+import {setPanel} from './market.js'
+import {loadout} from './art/armory/catalog.js'
 import {studio} from './art/armory/studio.js'
 import {sound} from './foley.js'
-import {gearCatalog,maxForge} from './equipment.js'
+import {gearCatalog,maxForge,ids,slots} from './equipment.js'
 
 let viewer
-const list={weapon:weapons,outfit:vestments}
-const ids=data=>{
-  const {weapon,outfit}=loadout(data)
-  return {weapon:weapon.id,outfit:outfit.id}
-}
+const list={...slots,ring2:slots.ring}
+const sequence=Object.keys(slotNames)
 export function cycleGear(data,slot,step){
   const gear=ids(data),items=list[slot]
   const i=items.findIndex(item=>item.id===gear[slot])
@@ -58,19 +57,20 @@ export function gearHud(save,apply,equipment){
   }
 }
 
-export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,baseHealth=100,manaRate=9}){
-  let slot=gearCatalog[inspect]?.slot||'weapon',view='front',preview
+export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,manage,shop,baseHealth=100,manaRate=9}){
+  let slot=gearCatalog[inspect]?targetSlot(gear,gearCatalog[inspect]):'weapon',view='front',preview
   const equipped=ids(gear)
   let selected={...equipped}
   if(inspect)selected[slot]=inspect
   const button=(attr,id,label)=>`<button data-${attr}="${id}">${label}</button>`
   root.innerHTML=`<header class="forgeTitle">
     ${back?'<button data-back>‹ &nbsp; Pack</button>':'<span>Mudtopia</span>'}
-    <h2 id="panelTitle">Armory</h2><span>${apply?'Hero level '+equipment.level():'Collection'}</span>
+    <h2 id="panelTitle">Armory</h2>${manage?'<button data-manage>Workshop ›</button>':'<span>Collection</span>'}
     </header>
     <section class="atelier">
     <div class="rack">
-      <div class="switch">${button('slot','weapon','Weapons')}${button('slot','outfit','Outfits')}</div>
+      <div class="outfitSlots"></div>
+      <div class="catalogLabel"></div>
       <div class="pieces"></div>
     </div>
     <div class="display">
@@ -93,7 +93,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,bas
       <div class="commit">${apply?'<button data-equip></button><small></small>':'<small>Preview only · Saves stay unchanged</small>'}</div>
     </div>
     </section>
-    <div class="gearKeys"><span><kbd>←</kbd><kbd>→</kbd> Browse</span><span><kbd>↑</kbd><kbd>↓</kbd> Switch slot</span>
+    <div class="gearKeys">${shop?'<button data-market>River Guild &nbsp; <span class="crowns">'+equipment.gold+' gold</span></button>':''}<span><kbd>←</kbd><kbd>→</kbd> Browse</span><span><kbd>↑</kbd><kbd>↓</kbd> Switch slot</span>
       ${apply?'<span><kbd>Enter</kbd> Equip</span><span><kbd>Esc</kbd> Close</span>':''}</div>`
   const find=sel=>root.querySelector(sel)
   const stage=find('.model')
@@ -110,6 +110,13 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,bas
     const item=gearCatalog[data[slot]],items=list[slot]
     const index=items.findIndex(row=>row.id===item.id)
     const frame=find('.atelier')
+    find('.catalogLabel').textContent=slotNames[slot]+'   ·   '+items.length
+    find('.outfitSlots').innerHTML=sequence.map(k=>{
+      const piece=gearCatalog[equipped[k]]
+      const icon=piece||gearCatalog[list[k][0].id]
+      return `<button data-slot="${k}" title="${slotNames[k]} · ${piece?.name||'Empty'}" class="${piece?'':'vacantSlot'}" style="--gem:${icon.rarity.color}">
+        ${portrait(icon)}<span>${slotNames[k]}</span></button>`
+    }).join('')
     frame.style.setProperty('--stone',item.rarity.color)
     frame.style.setProperty('--vista','url(art/regions/'+item.land.toLowerCase().replaceAll(' ','-')+'.webp)')
     find('.position').textContent=String(index+1).padStart(2,'0')+' / '+String(items.length).padStart(2,'0')
@@ -129,23 +136,40 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,bas
     const required=equipment?.required(item.id)??item.level
     const owned=!apply||Object.hasOwn(equipment.owned,item.id)
     const locked=apply&&required>equipment.level()
-    if(apply)find('.wearing').innerHTML=`<button data-worn="${slot}" style="--worn:${worn.rarity.color}">
+    const clash=item.slot==='ring'&&equipped[slot==='ring'?'ring2':'ring']===item.id
+    if(apply)find('.wearing').innerHTML=!worn?'<div class="bare">Empty slot &nbsp; · &nbsp; Hero level '+equipment.level()+'</div>':`<button data-worn="${slot}" style="--worn:${worn.rarity.color}">
         ${portrait(worn)}<span><small>Equipped · ${worn.rarity.name}</small>${worn.name}${suffix(worn.id)}</span></button>`
     find('.description').innerHTML=`<div class="provenance"><b>${item.rarity.name}</b><span class="${locked?'need':''}">Lv. ${required}</span></div>
       <h3>${item.name}${suffix(item.id)}</h3><div class="origin">${item.kind} · ${item.land}</div>
       ${apply?compareStats(equipment.stats,equipment.totals(data),slot,baseHealth,manaRate):''}
-      <p>${item.lore}</p>`
+      ${item.set?setPanel(item,data):'<p>'+item.lore+'</p>'}
+      ${apply&&item.set?'<button data-try>Preview '+orderByKey[item.set].name+' set</button>':''}`
     if(apply){
       const equip=find('[data-equip]')
       const same=equipped[slot]===item.id
-      equip.disabled=same||!equipment.canWear(item.id)
+      const remove=same&&sockets.includes(slot)
+      equip.disabled=clash||same&&!remove||!equipment.canWear(item.id)
       compare.setAttribute('aria-pressed',false)
       compare.textContent='Hold C to compare'
       compare.hidden=same
-      equip.textContent=same?'✓  Equipped':!owned?'Not collected':locked?'Requires level '+required:'Equip '+slot
-      find('.commit small').textContent=!owned?'Drops from '+item.source:locked?'Collected · Hero level '+equipment.level():
+      equip.textContent=clash?'Worn on other hand':remove?'Unequip':same?'✓  Equipped':!owned?'Not collected':locked?'Requires level '+required:'Equip '+baseSlot(slot)
+      const source=item.source.startsWith('Craft ')?item.source:'Drops from '+item.source
+      const info=find('.commit small')
+      info.textContent=!owned?source:locked?'Collected · Hero level '+equipment.level():
         required!==item.level?'Legacy gear · Level requirement waived':item.tier===0?item.source:
-        rank===maxForge?'Fully reinforced · Extras grant a ward':'Reinforcement '+rank+' / '+maxForge+' · Find duplicates to improve'
+        rank===maxForge?'Fully reinforced · Extras grant a ward':'Reinforcement '+rank+' / '+maxForge+' · Upgrade in the workshop'
+      if(!owned&&shop&&item.price){
+        const buy=document.createElement('button')
+        buy.dataset.purchase=item.id
+        buy.textContent='Visit merchant · '+item.price+' gold'
+        info.append(buy)
+      }
+    }
+    const active=find('.pieces [aria-pressed=true]'),scroller=find('.pieces')
+    if(active&&scroller.scrollHeight>scroller.clientHeight){
+      const d=active.getBoundingClientRect().top-scroller.getBoundingClientRect().top
+      if(d<0)scroller.scrollTop+=d
+      else if(d+active.offsetHeight>scroller.clientHeight)scroller.scrollTop+=d+active.offsetHeight-scroller.clientHeight
     }
     preview?.show(data,view,crowned,step)
   }
@@ -154,7 +178,8 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,bas
   }
   function choose(category){
     slot=category
-    if(!['front','figure'].includes(view))view=slot==='weapon'?'front':'figure'
+    if(!selected[slot])selected[slot]=list[slot].find(it=>equipment?.canWear(it.id)&&!Object.values(equipped).includes(it.id))?.id||list[slot][0].id
+    if(!['front','figure'].includes(view))view=slot==='outfit'?'figure':'front'
     find('.pieces').innerHTML=list[slot].map(({id})=>{
       const item=gearCatalog[id],color=item.rarity.color
       const missing=apply&&!Object.hasOwn(equipment.owned,id)
@@ -171,14 +196,19 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,bas
     draw(direction)
   }
   function wear(){
-    if(!apply||equipped[slot]===selected[slot]||!equipment.canWear(selected[slot]))return
-    if(!apply(selection(),slot))return
-    equipped[slot]=selected[slot]
+    if(!apply||find('[data-equip]').disabled)return
+    const next=selection()
+    if(equipped[slot]===selected[slot])delete next[slot]
+    if(!apply(next,slot))return
+    if(next[slot])equipped[slot]=next[slot]
+    else delete equipped[slot]
     sound('take')
     draw()
     focusItem()
   }
   if(back)find('[data-back]').onclick=back
+  if(shop)find('[data-market]').onclick=()=>shop(selected[slot])
+  if(manage)find('[data-manage]').onclick=()=>manage(selected[slot])
   const frame=find('.atelier')
   compare.onpointerdown=e=>{
     compare.setPointerCapture(e.pointerId)
@@ -190,10 +220,22 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,bas
     const b=e.target.closest('button')
     if(!b)return
     const {slot:category,item,step:delta,view:mode,worn}=b.dataset
+    if(b.dataset.purchase)return shop(b.dataset.purchase)
+    if(b.hasAttribute('data-try')){
+      const set=gearCatalog[selected[slot]].set
+      if(b.getAttribute('aria-pressed')==='true'){draw();return}
+      const full={...selection()}
+      for(const k of ['helmet','chest','gloves','boots','ring','amulet','weapon'])full[k]=set+'-'+k
+      delete full.ring2
+      b.setAttribute('aria-pressed','true')
+      b.textContent='Return to single item'
+      preview?.show(full,'front',crowned,1)
+      return
+    }
     if(category)choose(category)
     if(worn){selected[worn]=equipped[worn];choose(worn)}
     if(item&&item!==selected[slot]){
-      const dir=list[slot].indexOf(loadout({[slot]:item})[slot])-list[slot].indexOf(loadout(selected)[slot])
+      const dir=list[slot].findIndex(it=>it.id===item)-list[slot].findIndex(it=>it.id===selected[slot])
       selected[slot]=item
       draw(Math.sign(dir))
     }
@@ -214,7 +256,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,bas
       return
     }
     if(['ArrowLeft','ArrowRight','BracketLeft','BracketRight'].includes(e.code))step(e.code.endsWith('Left')?-1:1)
-    else if(['ArrowUp','ArrowDown'].includes(e.code))choose(slot==='weapon'?'outfit':'weapon')
+    else if(['ArrowUp','ArrowDown'].includes(e.code))choose(sequence[(sequence.indexOf(slot)+(e.code==='ArrowUp'?-1:1)+sequence.length)%sequence.length])
     else if(e.key==='Enter'&&(e.target===frame||e.target.matches('[data-item]')))wear()
     else return
     e.preventDefault()
@@ -250,7 +292,8 @@ function compareStats(worn,next,slot,health,mana){
     ['mana','Mana / sec',mana,''],
     ['stamina','Stamina / sec',18,'']
   ]
-  const table=rows.filter(([key])=>key!==(slot==='weapon'?'health':'damage'))
+  // An outfit swap can change damage when a matching set is made or broken.
+  const table=rows.filter(([key])=>next[key]!==worn[key]||key!==(['weapon','gloves','ring','ring2','amulet'].includes(slot)?'health':'damage'))
   return '<div class="statTable"><div><span>Loadout</span><span>Now</span><span>New</span><span title="Change" aria-label="Change">Δ</span></div>'+
     table.map(([key,label,base,unit])=>{
       const diff=next[key]-worn[key]

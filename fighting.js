@@ -1,3 +1,4 @@
+import {createLinks} from './combat-links.js'
 import {Vector3,MathUtils} from 'three'
 import {schools,styles} from './styles.js'
 import {strikeProfile,techniqueProfile} from './reactions.js'
@@ -25,12 +26,12 @@ const queueWindow=.26
 // collision solver. Damage samples the resulting position on the contact frame.
 export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hit,fail,
   target,blocked,strike,read,spend,restore,launch,notify,persist,resetCast}){
- const charge={},ready={}
+ const links=createLinks(),charge={},ready={}
  for(const id of schools){charge[id]=0;ready[id]=Array(5).fill(0)}
  let tide=0
  let action=null,pending=null,now=0,chain=0,until=0,guard=0,answer=0
  const has=i=>book.has(save.style,i)
- function resetChain(){chain=until=guard=answer=0;pending=null}
+ function resetChain(){links.clear();chain=until=guard=answer=0;pending=null}
  function reset(){
    tide=0;resetChain();action=null;visual.clear()
    for(const id of schools){charge[id]=0;ready[id].fill(0)}
@@ -69,6 +70,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
  }
  function parried(){
    if(save.style==='warden'){
+     links.confirm(links.start('warden','Block',now),now)
      answer=now+3;guard=0;ready.warden[2]=0
      if(action?.m.form==='guard')action.landed=true
      credit('warden',true)
@@ -117,7 +119,9 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    const travel=m.travel?min(m.travel,max(0,d-1.9)):step?min(.72,max(0,d-m.reach+.5)):0
    const primed=answer>now&&['return','heal'].includes(m.form)
    const airborne=state.air
-   const a=action={id,i,m,age:0,beat:0,dir,center,e,remote,travel,offset:0,
+   if(m.ultimate)links.clear()
+   const ticket=links.start(id,i+1,now)
+   const a=action={id,i,m,ticket,branch:ticket.branch,age:0,beat:0,dir,center,e,remote,travel,offset:0,
      primed,airborne,chain,landed:false,beats:m.form==='comet'&&has(5)?[m.contact,m.contact+.26]:m.beats||[m.contact]}
    if(m.ultimate)charge[id]=0
    else ready[id][i]=now+m.cd
@@ -145,7 +149,8 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    const f=m.form,last=beat===a.beats.length-1
    const at=a.remote?a.center.copy(e.pos):a.center.copy(p)
    const wet=e?.soaked>now
-   let radius=m.radius||m.reach
+   const branch=links.valid(a.ticket)?a.branch:null
+   let radius=(m.radius||m.reach)+(branch?.radius||0)
    if(f==='fork')radius=wet?(has(2)?10:6):0
    if(f==='return')radius=primed&&has(4)?5:0
    if(f==='wheel')radius*=.7+.1*beat
@@ -166,15 +171,15 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
      const dx=other.pos.x-p.x,dz=other.pos.z-p.z
      const forward=dir.x*dx+dir.z*dz
      if(f==='fault'){
-       if(forward<0||forward>m.reach||Math.abs(dx*dir.z-dz*dir.x)>2)continue
+       if(forward<0||forward>m.reach||Math.abs(dx*dir.z-dz*dir.x)>(branch?3:2))continue
      }else if(radius===0?other!==e:gap(other.pos,at)>radius)continue
      if(facing&&forward<.16*hypot(dx,dz))continue
-     let power=m.power,label=''
+     let power=m.power*(branch?.power??1),label=''
      if(third||harvest){power*=2;label=third?'Flourish':'Reap'}
      const crush=f==='wheel'&&last&&has(5)
      if(crush)power*=2
      if(f==='wave')other.soaked=now+(has(1)?8:5)
-     if(f==='hail'&&(other.soaked>now||has(3)))freeze(other,other.soaked>now?3:1.5)
+     if(f==='hail'&&(other.soaked>now||has(3)||branch))freeze(other,other.soaked>now?3:1.5)
      if(f==='fork'&&wet){if(other===e)power*=1.5;label='Conduct';reacted=true}
      if(f==='flame'&&(other.soaked>now||other.frozen>now)){
        const ice=other.frozen>now
@@ -192,7 +197,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
      if(dive){power*=1+.4*a.chain;label='Dive ×'+a.chain}
      if(f==='orrery')other.charged=now+(has(0)?5:3)
      if(f==='comet'&&beat===1)power=90
-     const profile=techniqueProfile(a,!!label)
+     const profile=techniqueProfile(a,!!label||!!branch)
      profile.crush=crush
      if(strike(other,round(power),label,styles[id].color,profile)){
        victims.push(other);landed=true
@@ -201,12 +206,23 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    visual.contact(a,at,radius,victims,reacted)
    if(landed||!m.power||m.ultimate)techniqueSound(id,m.ultimate?'crash':'hit',i)
    if(!landed)return
+   // Per-beat rewards only apply once, even in a crowd.
+   if(branch?.stamina)restore('stamina',branch.stamina)
+   if(branch&&f==='gale'&&last)launch(8)
    if(a.landed)return
    a.landed=true
-   if(!m.ultimate)credit(id,reacted||harvest||third||dive||primed,i)
+   if(m.ultimate)return
+   if(links.confirm(a.ticket,now)){
+     visual.finishLink(id,at,dir,branch,Math.min(radius,7))
+     if(branch.heal)restore('hp',branch.heal)
+     if(f==='hail')ready.elements[1]=0
+     if(f==='toll')guard=now+1.6
+     if(f==='dive')ready.sky[1]=0
+   }
+   credit(id,!!branch||reacted||harvest||third||dive||primed,i)
    if(id==='staff'){
      if(f==='cut'){chain=third?0:a.chain+1;until=now+2}
-     if(f==='smash'&&has(4)){chain=2;until=now+2}
+     if(f==='smash'&&(branch||has(4))){chain=2;until=now+2}
      if(f==='spin'){
        if(harvest&&has(2)){restore('stamina',20);restore('hp',12)}
        chain=0
@@ -225,6 +241,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
  }
  function advance(dt,time){
    now=time
+   links.update(time,save.style!=='sky'||read().air)
    if(save.style==='staff'&&now>=until)chain=0
    if(save.style==='sky'&&!read().air&&action?.m.form!=='dive')chain=0
    if(action){
@@ -266,7 +283,16 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    return ''
  }
  return {cycle,equip,advance,resolve,press,reset,parried,block,credit,cancel,hint,
-   clearBuffer(){pending=null},hurt(){chain=answer=0;pending=null},
+   get link(){return links.state(now)},
+   beginSpell(i){return links.start('magic',i+1,now)},
+   spellBranch(ticket){return links.spellImpact(ticket,now)},
+   spellHit(ticket,at,bonus,i){
+     const branch=links.confirm(ticket,now)
+     if(branch)visual.finishLink('magic',at,aim,branch,4.8)
+     credit('magic',bonus||!!branch,i)
+     return branch
+   },
+   clearBuffer(){pending=null},hurt(){links.clear();chain=answer=0;pending=null},
    get action(){return action},get queuedKey(){return pending?.i},get pending(){return !!pending},
    get protected(){return !!action?.m.ultimate&&action.age<=action.beats.at(-1)+.1},
    get guarded(){return guard>now},get charge(){return charge[save.style]},
