@@ -160,12 +160,15 @@ test('Linked spells keep their release socket and take a separate recovery arc',
   }
 })
 
-test('The staff clears the head, chest and knees through both hits and recovery',()=>{
+test('The staff clears head, chest and knees in regular, linked and ultimate techniques',()=>{
   for(const [id,route] of Object.entries(routes)){
-    if(id==='magic')continue
-    for(const choice of route.branches)for(const branch of [null,choice]){
-      const p=player(),m=styles[id].moves[choice.key-1]
-      const technique={id,m,branch,beats:m.beats||[m.contact],chain:0}
+    const moves=styles[id].moves
+    const actions=moves.filter(m=>m.contact).flatMap(m=>m.ultimate?
+      [null,18,19].map(variant=>({m:{...m,variant}})):[{m}])
+    if(id!=='magic')for(const branch of route.branches)actions.push({m:moves[branch.key-1],branch})
+    for(const {m,branch} of actions){
+      const p=player()
+      const technique={id,m,branch,beats:m.beats||[m.contact],chain:0,travel:m.travel||0}
       for(let i=0;i<=120*m.duration;i++){
         technique.age=i/120
         for(const [j,beat] of technique.beats.entries())if(technique.age>=beat)technique.contactBeat=j

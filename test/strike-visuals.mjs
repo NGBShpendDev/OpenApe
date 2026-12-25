@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-test('Five fighting styles, fifteen ultimate animations and transient cleanup',{
+test('Five fighting styles, 25 regular moves, 15 ultimate animations and transient cleanup',{
  timeout:150000,skip:process.env.NODE_TEST_CONTEXT?'Run directly with node test/strike-visuals.mjs':false
 },async()=>{
  const {default:puppeteer}=await import(process.env.PUPPETEER_CORE||'puppeteer-core')
@@ -24,13 +24,34 @@ test('Five fighting styles, fifteen ultimate animations and transient cleanup',{
      const targetDummy=enemies.find(e=>e.seal===1)
      const strikeParts=new Set()
      shapes.traverse(o=>{if(o.isMesh)strikeParts.add(o.geometry)})
-     const batches=()=>scene.children.filter(o=>strikeParts.has(o.geometry)||o.name==='Elemental impacts'&&o.visible)
+     const flows=()=>scene.children.filter(o=>o.geometry?.userData.flow)
+     const batches=()=>scene.children.filter(o=>o.geometry?.userData.flow||strikeParts.has(o.geometry)||o.name==='Elemental impacts'&&o.visible)
      function testSteps(n){
        testDraw=false
        for(let i=0;i<n;i++)frame(last+25)
      }
      renderer.info.autoReset=false
      window.strikes={
+       regular(id,key){
+         const e=targetDummy
+         teleport(e.x,e.z);resetEnemy(e);e.hp=e.max=30000;e.cd=100;e.stunned=t+60
+         yaw=-.4
+         const d=id==='elements'||id==='magic'?10:2.65
+         const x=e.x-d*sin(yaw),z=e.z+d*cos(yaw)
+         p.set(x,floor(x,z),z);lock(e)
+         fighting.reset();fighting.equip(id);cool.fill(0)
+         hp=60;quiet=100;mana=stamina=100
+         testSteps(34)
+         handle('Digit'+key)
+         let wait=0
+         while(!flows().length&&wait++<50)testSteps(1)
+         if(!flows().length)throw Error('Missing contact '+id+' '+key)
+         testSteps(3)
+         testDraw=true;renderer.info.reset();frame(last+16)
+         const pulse=flows()[0]
+         if(!pulse?.instanceMatrix.array.every(Number.isFinite))throw Error('Invalid contact '+id+' '+key)
+         return {shape:pulse.geometry.userData.flow,harm:e.max-e.hp,style:save.style}
+       },
        prepare(id,variant){
          const e=targetDummy
          teleport(e.x,e.z);resetEnemy(e);e.hp=e.max=30000;e.cd=100;e.stunned=t+60
@@ -49,6 +70,7 @@ test('Five fighting styles, fifteen ultimate animations and transient cleanup',{
          const a=fighting.action
          if(!a?.m.ultimate||(a.m.variant||null)!==variant)throw Error('Wrong selection '+id)
          testSteps(Math.ceil((a.beats.at(-1)+.13)/.025))
+         if(!flows().length)throw Error('Missing contact '+a.m.name)
          const particles=scene.getObjectByName('Elemental impacts')
          if(!particles.visible||!particles.count)throw Error('Missing impact for '+a.m.name)
          if(variant&&id!=='elements'&&!batches().some(o=>strikeParts.has(o.geometry)))
@@ -108,6 +130,15 @@ test('Five fighting styles, fifteen ultimate animations and transient cleanup',{
      }
    }
    assert.equal(names.size,15)
+   for(const id of ['staff','elements','warden','sky','magic']){
+     for(let key=1;key<=5;key++){
+       const r=await page.evaluate((id,key)=>strikes.regular(id,key),id,key)
+       assert.equal(r.style,id)
+       if(id!=='warden'||key!==2&&key!==4)assert.ok(r.harm>0,id+' '+key)
+       if(process.env.QA_SHOTS)await page.screenshot({path:join(process.env.QA_SHOTS,id+'-key'+key+'.jpg'),quality:92})
+       assert.deepEqual(await page.evaluate(()=>strikes.settle()),[0,false,false])
+     }
+   }
    assert(await page.evaluate(()=>strikes.crowd()))
    assert.deepEqual(await page.evaluate(()=>strikes.defense()),[0,60])
    assert.deepEqual(errors,[])

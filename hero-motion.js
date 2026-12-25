@@ -30,14 +30,18 @@ function spellPose(u,spell,branch) {
   // free hand across the chest as the returning motes reach the caster.
   const burst=branch&&fire?pulse(u,.157,.223,.26,.47):0
   const draw=branch&&drain?pulse(u,.172,.315,.354,.55):0
+  // Once the projectile is clear, lead the returning wrist with the
+  // off-hand. A snap cast recovers earlier than a raised storm strike.
+  const catchStaff=branch?0:pulse(u,.16,storm?.31:fire?.235:.205,.32,.51)
+  const turnBack=(fire?-.17:storm?.23:ice?.14:drain?-.13:.1)*catchStaff
   const kick=storm?.23:fire?.19:ice?.13:drain?-.085:.085
   return {
     wind,strike,follow,drive,check,returnArc,
     // The free hand guides each element while the right wrist holds the socket.
     bank:(fire?-.21:drain?.19:ice?-.24:storm?.16:.09)*follow+.095*side*returnArc-.17*burst+.14*draw,
-    guide:(drain?.24:fire?-.47:ice?-.61:storm?-.86:-.25)*strike-.28*returnArc+side*kick*check-.37*burst-.55*draw,
+    guide:(drain?.24:fire?-.47:ice?-.61:storm?-.86:-.25)*strike-.28*returnArc+side*kick*check-.37*burst-.55*draw-turnBack*1.47,
     recoil:(.19+(branch?.15*smoothstep(u,.155,.22):0))*follow+kick*recoil+.16*burst,
-    spiral:.46*burst+.47*draw+side*kick*(recoil-.65*check)+(fire?.44:drain?-.51:ice?.36:storm?-.39:.14)*follow+(drain?.32:ice?-.29:storm?.29:-.14)*returnArc,
+    spiral:turnBack+.46*burst+.47*draw+side*kick*(recoil-.65*check)+(fire?.44:drain?-.51:ice?.36:storm?-.39:.14)*follow+(drain?.32:ice?-.29:storm?.29:-.14)*returnArc,
     lift:storm ? strike+.65*follow : 0,
     sweep:ice ? follow : 0,
     pull:drain ? follow+.24*draw : 0,

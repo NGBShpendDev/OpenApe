@@ -1,3 +1,4 @@
+import {strikeFlow} from './strike-flow.js'
 import {comboMaterial,createFinishers} from './combo-fx.js'
 import {weaponTrail} from './weapon-trail.js'
 import * as T from 'three'
@@ -77,14 +78,14 @@ function edgeMaterial(tint,atlas){
  })
 }
 
-export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,reduced,impacts,comboForms){
+export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,reduced,impacts,comboForms,flowForms){
  const low=new URLSearchParams(location.search).get('low')==='1'
  const active=[],short=crescent(PI*1.09,low?32:56),wide=crescent(tau*.99,low?44:64)
  // Reuse common trail materials and instance buffers across actions.
  // Pool only a bounded number of idle batches, keyed by mesh and capacity.
  const spare=new Map()
  const geo=name=>forms.getObjectByName(name).geometry
- const shard=new T.OctahedronGeometry(1),matrix=new T.Object3D()
+ const shard=flowForms.getObjectByName('Splinter').geometry,matrix=new T.Object3D()
  // Turn the Blender light mask into polished edges, with a bright spine.
  for(const name of ['Pinions','Diadem','Lancet','Spire']){
    const colors=geo(name).attributes.color
@@ -109,7 +110,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      cached.material.opacity=0
      return cached
    }
-   const material=g.userData.combo?comboMaterial(color,impacts.atlas):
+   const material=g.userData.combo||g.userData.flow?comboMaterial(color,impacts.atlas):
      g===short||g===wide?edgeMaterial(color,impacts.atlas):
      new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,vertexColors:!!g.attributes.color,side:T.DoubleSide})
    material.forceSinglePass=true
@@ -122,7 +123,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    const o=mesh(g,c,n)
    add(o,d,u=>{
      o.material.opacity=fade(u)*(g===geo('Spire')?.55:.86)
-     if(g.userData.combo){
+     if(g.userData.combo||g.userData.flow){
        const uniforms=o.material.uniforms
        uniforms.fade.value=o.material.opacity*(reduced()?.72:1)
        uniforms.progress.value=reduced()?.42:u
@@ -215,6 +216,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      q.scale.setScalar((i===3?.36:.26)*fade(u))
    })
  }
+ const flow=strikeFlow(flowForms,p,batch,low,reduced)
  const finishLink=createFinishers(comboForms,p,batch,low,reduced)
  function spires(at,c,r,scale,dir){
    const origin=at.clone()
@@ -239,6 +241,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
  function begin(a){
    strokes.begin(a)
    const {m,dir}=a,f=m.form,c=colorOf(a),d=m.contact,yaw=atan2(dir.x,dir.z)
+   if(f==='guard')flow.technique(a,[],c)
    const at=a.remote?a.center.clone():p.clone()
    const flame=glow(c,1.4)
    add(flame,d,u=>{
@@ -352,6 +355,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      impacts.burst(kind,hit,min(r||3,ult?7:4.6),ult||reacted)
    }
    strokes.contact(a,at,r,victims)
+   flow.technique(a,victims,c)
    const spin=f==='spin'||f==='wheel'||f==='gale'||f==='cut'&&a.chain===2
    const reverse=(beat+a.chain)%2?-1:1
    if(a.id==='staff'||f==='wing'||f==='glide'||f==='gale'||f==='bash'){
@@ -398,7 +402,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      light.material.opacity=.84*(1-u)
    })
    if(!ult&&!reacted&&f!=='smash'&&!victims.length)burst(center,c,1.8,14)
-   if(victims.length&&!ult){
+   if(victims.length&&!ult&&a.branch){
      const angle=f==='rise'?PI/2:f==='dive'||f==='smash'||f==='fault'?-PI/2:
        a.id==='staff'&&f!=='thrust'?(reverse===1?.42:PI-.42):PI/2
      const spread=a.id==='warden'?PI:a.id==='elements'||f==='thrust'?tau:1.48
@@ -464,9 +468,10 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      }else x.run(x.age/x.d)
    }
  }
- function spellHit(i,point,charged){
+ function spellHit(i,point,charged,branch){
+   if(!branch)flow.spell(i,point,spells[i].color)
    strokes.spellHit(i,point,charged)
-   sparks(point,spells[i].color,atan2(point.x-p.x,point.z-p.z),i===4?-PI/2:PI/2,
+   if(branch)sparks(point,spells[i].color,atan2(point.x-p.x,point.z-p.z),i===4?-PI/2:PI/2,
      i===4?1.3:i===3?PI:tau,i===2)
  }
  return {begin,contact,tick,reflect,defend,tide,finishLink,castSpell,spellHit,clear:()=>tick(Infinity)}

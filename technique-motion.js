@@ -240,6 +240,8 @@ export function techniquePose(a){
    const catchWeight=s(t,end-.02,end+.09)*(1-s(t,end+.09,d))
    if(f==='wheel'){
      if(first){
+       // Let the outside elbow clear the body as the final spin slows.
+       pose.open+=.44*s(t,end+.02,end+.22)*(1-s(t,end+.35,d))
        // Keep the cyclone horizontal through its fourth sweep.
        const arc=s(t,end-.33,end-.1)*(1-s(t,end+.09,d))
        pose.pitch=MathUtils.lerp(pose.pitch,1.39,arc)
@@ -248,6 +250,7 @@ export function techniquePose(a){
        pose.roll+=.91*arc
        pose.open+=.48*arc
      }else{
+       pose.open+=.44*s(t,.68,.9)*(1-s(t,.96,1.17))
        const lift=s(t,end-.39,end-.2)*(1-s(t,end-.2,end))
        pose.right-=.64*lift
        pose.pitch+=.94*release-.72*lift
@@ -310,6 +313,87 @@ export function techniquePose(a){
  }
  if(f==='smash')pose.roll-=.49*settle
  if(f==='cross')pose.right-=.32*settle
+ // Sweep the grip wide of the shin when lifting from rest and when
+ // returning to guard. Keep the overhead sun cast clear of the brow.
+ if(f==='wheel'||f==='thrust'){
+   pose.open+=.34*s(t,0,.048)*(1-s(t,.079,.19))
+   if(f==='thrust')pose.open+=.35*settle
+ }
+ if(f==='return')pose.open+=.31*settle
+ if(f==='orrery'&&m.variant===18)pose.open+=.61*finish
+ // The torso catches up after the wrists pass through the contact plane.
+ // Keep the accents inside each beat so the next windup stays readable.
+ if(m.ultimate){
+   const pull=s(t,0,c*.64)*(1-s(t,c*.64,c))
+   const land=s(t,end-.115,end+.035)*(1-s(t,end+.07,d))
+   const open=m.variant===18?-1:1
+   if(f==='wheel'){
+     // Sink on each sweep, then plant and drive through the last hit.
+     for(let j=0;j<a.beats.length-1;j++){
+       const at=a.beats[j]
+       const beat=s(t,at-.12,at)*(1-s(t,at,at+.105))
+       pose.sink+=.061*beat
+       pose.reach+=.14*beat
+       pose.bank-=.12*beat
+     }
+     pose.spreadFeet+=.083*land
+     pose.left-=.45*pull
+     pose.twist+=.29*open*land
+   }else if(f==='volcano'){
+     const middle=stroke(a.beats[1])
+     pose.hipX+=.084*(hit-middle)
+     pose.bank+=.22*(hit-middle)
+     pose.left-=.47*middle
+     pose.open+=.51*land
+     pose.lean+=.18*land
+   }else if(f==='dome'){
+     pose.spreadFeet+=.084*weight
+     pose.left-=.46*pull
+     pose.twist+=.31*(pull-open*land)
+     pose.lean+=.14*land-.17*pull
+     pose.roll+=.28*open*settle
+   }else if(f==='comet'){
+     const tuck=s(t,.12,c*.5)*(1-s(t,c*.58,c*.88))
+     pose.knee+=.43*tuck
+     pose.open+=.62*(land-tuck*.52)
+     pose.bank+=.26*open*tuck
+     pose.left-=.47*land
+     pose.sink+=.059*settle
+   }else if(f==='orrery'){
+     // Trace the orbit with the free hand, then close it into the release.
+     pose.left+=.56*pull-.37*land
+     pose.bank+=.21*open*(pull-land)
+     pose.twist-=.41*pull
+     pose.open+=.53*pull
+     pose.lean-=.13*pull
+   }
+ }else if(!a.branch){
+   const pass=hit-settle
+   if(a.id==='staff'){
+     const side=f==='cross'?hit-finish:chain===1?-pass:pass
+     pose.left+=.26*side
+     pose.bank+=f==='thrust'?.12*load:-.085*side
+     pose.reach+=f==='smash'?.14*load:.092*hit
+     if(f==='spin')pose.sink+=.065*hit
+   }else if(a.id==='elements'){
+     const high=f==='fork'||f==='hail'
+     pose.left+=(high?-.34:.29)*pass
+     pose.hipTurn+=.115*(high?load:hit)
+     pose.open+=f==='wave'?.32*hit:.21*settle
+     if(f==='flame')pose.bank+=.17*pass
+   }else if(a.id==='warden'){
+     const defend=f==='guard'||f==='bash'
+     pose.left-=(defend?.28:.18)*load
+     pose.hipZ+=defend?.044*pass:-.042*load
+     pose.open+=f==='heal'?.34*hit:.21*settle
+     pose.spreadFeet+=.036*weight
+   }else if(a.id==='sky'){
+     pose.left-=.31*(f==='gale'?finish:hit)
+     pose.open+=f==='dive'?.48*settle:.27*hit
+     pose.knee+=.25*load-.14*finish
+     pose.bank-=f==='glide'?.15*pass:.13*settle
+   }
+ }
  // Commit the combo silhouette in anticipation. The hit reaction below
  // stays conditional on contact, including each half of a double strike.
  if(a.branch){
