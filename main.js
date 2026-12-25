@@ -108,7 +108,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,roam){
  save.worldTime=readTime(save.worldTime)
  const almanac=$('almanac')
  await stage('Shaping the landscape',38)
- const [hero,world,forms,drake,breath,crests,kit,ornaments,shapes,dialModel,echo,concordModel,runnerModel,impactChip]=await Promise.all([createHero(load,save.gear),createWorld(scene,load),load('combat-forms'),load(starter.model),load('dragon/starters/breath'),load('boss-forms'),load('crossing'),load('finishers'),load('strike-shapes'),load('chronicle/dial'),load('dragon/echo'),load('dragon/concord'),load('fieldcraft/runner'),load('contact-spark')])
+ const [hero,world,forms,drake,breath,crests,kit,ornaments,shapes,dialModel,echo,concordModel,runnerModel,impactChip,comboForms]=await Promise.all([createHero(load,save.gear),createWorld(scene,load),load('combat-forms'),load(starter.model),load('dragon/starters/breath'),load('boss-forms'),load('crossing'),load('finishers'),load('strike-shapes'),load('chronicle/dial'),load('dragon/echo'),load('dragon/concord'),load('fieldcraft/runner'),load('contact-spark'),load('combo-forms')])
  await stage('Gathering the realm',65)
  const realm=await furnish(scene,world,save),fx=effects(scene)
  const combat=createCombat(scene,fx,crests,()=>preferences.motion)
@@ -160,7 +160,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,roam){
    impactSound(weight,heavy)
    impactTime=max(strength,impactTime);quiet=5
  },impactChip.getObjectByName('Cinder').geometry)
- const visual=createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,()=>preferences.motion,spellFx.impacts)
+ const visual=createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,()=>preferences.motion,spellFx.impacts,comboForms)
  const fighting=createFighting({
    save,book,p,aim,enemies,combat,spellFx,hit,fail,persist,blocked,target:enemyTarget,
    visual,onFinisher:id=>dragon.link(id),

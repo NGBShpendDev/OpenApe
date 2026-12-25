@@ -26,17 +26,21 @@ function spellPose(u,spell,branch) {
   const side=ice||drain?-1:1
   // Spell-specific recoil begins after the socket's guaranteed release hold.
   const recoil=pulse(u,.16,.205,.222,.345)
+  // A linked burst pushes the casting arm back. Moonwell closes the
+  // free hand across the chest as the returning motes reach the caster.
+  const burst=branch&&fire?pulse(u,.157,.223,.26,.47):0
+  const draw=branch&&drain?pulse(u,.172,.315,.354,.55):0
   const kick=storm?.23:fire?.19:ice?.13:drain?-.085:.085
   return {
     wind,strike,follow,drive,check,returnArc,
     // The free hand guides each element while the right wrist holds the socket.
-    bank:(fire?-.21:drain?.19:ice?-.24:storm?.16:.09)*follow+.095*side*returnArc,
-    guide:(drain?.24:fire?-.47:ice?-.61:storm?-.86:-.25)*strike-.28*returnArc+side*kick*check,
-    recoil:(branch?.34:.19)*follow+kick*recoil,
-    spiral:side*kick*(recoil-.65*check)+(fire?.44:drain?-.51:ice?.36:storm?-.39:.14)*follow+(drain?.32:ice?-.29:storm?.29:-.14)*returnArc,
+    bank:(fire?-.21:drain?.19:ice?-.24:storm?.16:.09)*follow+.095*side*returnArc-.17*burst+.14*draw,
+    guide:(drain?.24:fire?-.47:ice?-.61:storm?-.86:-.25)*strike-.28*returnArc+side*kick*check-.37*burst-.55*draw,
+    recoil:(.19+(branch?.15*smoothstep(u,.155,.22):0))*follow+kick*recoil+.16*burst,
+    spiral:.46*burst+.47*draw+side*kick*(recoil-.65*check)+(fire?.44:drain?-.51:ice?.36:storm?-.39:.14)*follow+(drain?.32:ice?-.29:storm?.29:-.14)*returnArc,
     lift:storm ? strike+.65*follow : 0,
     sweep:ice ? follow : 0,
-    pull:drain ? follow : 0,
+    pull:drain ? follow+.24*draw : 0,
     slam:fire ? follow : 0
   }
 }

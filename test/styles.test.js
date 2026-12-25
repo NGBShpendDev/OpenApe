@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
+import {routes} from '../combat-links.js'
 import {createSchools,schools,styles} from '../styles.js'
 const hook=registerHooks({resolve(id,ctx,next){
   return next(id==='three'?new URL('../vendor/three.module.js',import.meta.url).href:id,ctx)
@@ -117,6 +118,32 @@ test('Buffered Staff links preserve the outgoing stroke and finish in the new po
    incoming.age=i/60
    const pose=sample({technique:incoming},1/60)
    if(i===9)assert.deepEqual(pose,techniquePose(incoming))
+ }
+})
+
+test('Buffered finishers pick up the previous pose at any frame rate and arrive on the hit',()=>{
+ for(const [id,route] of Object.entries(routes)){
+   if(id==='magic')continue
+   for(const branch of route.branches){
+     const m=styles[id].moves[branch.key-1],beats=m.beats||[m.contact]
+     const a={id,m,chain:0,branch,beats,age:m.contact}
+     const base=techniquePose({...a,branch:null})
+     const linked=techniquePose(a)
+     assert.ok(Object.keys(base).some(k=>Math.abs(linked[k]-base[k])>.2),branch.name)
+     for(const hz of [20,30,60,144]){
+       const sample=combatPose(),prior=styles[id].moves[route.open[1]-1]
+       const out=sample({technique:{id,m:prior,age:prior.contact+.09,chain:0,beats:[prior.contact]}},1/hz)
+       a.age=0
+       const entry=sample({technique:a},1/hz)
+       for(const k in out){
+         const delta=out[k]-entry[k]
+         assert.ok(Math.abs(k==='turn'?Math.atan2(Math.sin(delta),Math.cos(delta)):delta)<1e-6,branch.name+' '+k)
+       }
+       for(a.age=1/hz;a.age<m.contact;a.age+=1/hz)sample({technique:a},1/hz)
+       a.age=m.contact
+       assert.deepEqual(sample({technique:a},1/hz),linked)
+     }
+   }
  }
 })
 

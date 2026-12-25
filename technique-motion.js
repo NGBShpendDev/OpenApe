@@ -302,6 +302,71 @@ export function techniquePose(a){
      pose.sink+=(first?.087*catchWeight:.068*gather)
    }
  }
+ // Carry the shaft outside the head during Toll and past the lead
+ // knee on the return to guard. Maintain a clear path on both branches.
+ if(f==='toll'){
+   pose.open+=.48*hit
+   pose.right-=.36*hit
+ }
+ if(f==='smash')pose.roll-=.49*settle
+ if(f==='cross')pose.right-=.32*settle
+ // Commit the combo silhouette in anticipation. The hit reaction below
+ // stays conditional on contact, including each half of a double strike.
+ if(a.branch){
+   const brake=hit-settle,reverse=hit-finish
+   if(f==='smash'){
+     // Iron Root plants the feet under a high, two-handed windup.
+     pose.spreadFeet+=.064*weight
+     pose.left-=.58*load+.35*hit
+     pose.pitch-=.41*load
+     pose.lean+=.14*hit
+     pose.open+=.31*settle
+   }else if(f==='cross'){
+     pose.pitch+=.55*hit+.19*finish
+     pose.hipX+=.06*reverse
+     pose.right-=.22*finish
+     pose.lean+=.18*finish
+     pose.open-=.24*hit
+   }else if(f==='hail'){
+     // Gather high, then pull both hands apart to freeze the ring.
+     pose.left-=.49*load
+     pose.right-=.31*load
+     pose.open+=.84*hit
+     pose.bank+=.21*brake
+     pose.roll+=.48*hit
+   }else if(f==='fault'){
+     pose.hipTurn-=.26*load
+     pose.bank-=.28*hit
+     pose.roll+=.75*(load-hit)
+     pose.left+=.38*hit
+     pose.reach+=.21*settle
+   }else if(f==='bash'){
+     pose.hipZ+=.058*hit
+     pose.right-=.51*brake
+     pose.left-=.36*settle
+     pose.open+=.43*hit
+     pose.lean-=.21*settle
+   }else if(f==='toll'){
+     pose.spreadFeet+=.055*weight
+     pose.roll-=.22*load
+     pose.twist-=.37*hit
+     pose.left-=.67*hit
+     pose.open+=.45*settle
+   }else if(f==='dive'){
+     // Fold for descent. Fan out just as the wings catch the landing.
+     pose.knee+=.41*load
+     pose.bank-=.24*load
+     pose.open+=.86*hit+.38*settle
+     pose.left-=.39*hit
+     pose.right-=.44*settle
+   }else if(f==='gale'){
+     pose.open+=.33*(hit+finish)
+     pose.left+=.48*reverse
+     pose.right-=.49*reverse
+     pose.knee+=.51*hit-.29*finish
+     pose.lean-=.21*finish
+   }
+ }
  // The weapon checks against resistance only on a confirmed beat. The
  // shoulder absorbs the blow first, then the hips load for the next move.
  if(a.contactBeat!=null){
@@ -357,7 +422,7 @@ export function combatPose(){
      state.guarded||state.airborne||state.ride||!state.locked||state.speed>1
    const guard=!relaxed&&guards[state.style]
    const a=state.technique
-   if(last&&last!==a&&previous){
+   if(last!==a&&previous&&(last||from&&a)){
      from=previous
      time=0
      duration=a?Math.min(.135,a.m.contact*.82):.095
@@ -372,9 +437,14 @@ export function combatPose(){
    // Blend the already displayed pose, including interrupted blends.
    // A completed spin is equivalent to zero, never rewind a full turn.
    if(from){
-     time+=dt
-     const alpha=s(time,0,duration)
+     // The incoming action can start on the *end* of a long frame.
+     // Follow its actual clock. Let the feet lead the weapon into guard.
+     time=a?a.age:time+dt
+     const base=s(time,0,duration),feet=s(time,0,duration*.76)
+     const hands=s(time,duration*.12,duration)
      for(const k in from){
+       const alpha=k==='hipTurn'||k==='hipX'||k==='hipZ'||k==='plant'||k==='spreadFeet'?feet:
+         k==='pitch'||k==='roll'||k==='right'||k==='left'?hands:base
        let value=from[k]
        if(k==='turn'||k==='flip')value=Math.atan2(sin(value),Math.cos(value))
        out[k]=MathUtils.lerp(value,out[k],alpha)

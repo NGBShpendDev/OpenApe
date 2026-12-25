@@ -18,6 +18,7 @@ test('Ten branching combat finishers and hotbar cues',{
    page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
    page.on('pageerror',e=>{console.log(e);errors.push(e.message)})
    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+   if(process.env.REDUCED)await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}])
    await page.setViewport({width:1366,height:820})
    const main=await readFile(new URL('../main.js',import.meta.url),'utf8')
    const body=main.replace('requestAnimationFrame(frame)','')
@@ -28,6 +29,12 @@ test('Ten branching combat finishers and hotbar cues',{
      renderer.info.autoReset=false
      const e=enemies.find(e=>e.seal===1)
      window.qa={
+       forms(){
+         return scene.children.filter(o=>o.geometry?.userData.combo).map(o=>{
+           if(!o.instanceMatrix.array.every(Number.isFinite))throw Error('Invalid combo transform')
+           return o.geometry.userData.combo
+         })
+       },
        sample(){
          const times=[]
          for(let i=0;i<6;i++){
@@ -77,6 +84,8 @@ test('Ten branching combat finishers and hotbar cues',{
    const shot=async name=>{
      if(process.env.QA_SHOTS)await page.screenshot({path:join(process.env.QA_SHOTS,name+'.jpg'),quality:92})
    }
+   const shapes={Starfire:'Flare',Moonwell:'Vortex','Iron Root':'Root','Scissor Cut':'Shear',
+     Stormglass:'Rime',Fulgurite:'Fork',Mercy:'Aegis',Belfry:'Vault',Osprey:'Wing',Tailspin:'Helix'}
    const sessions=[
      ['magic',12,1,4,[2,3],560,640,550],
      ['staff',7,2,1,[4,5],600,410,520],
@@ -102,11 +111,14 @@ test('Ten branching combat finishers and hotbar cues',{
        const result=await step(stop,key)
        const render=await page.evaluate(()=>qa.sample())
        console.log(id,key,JSON.stringify(render),result.name,result.harm,result.hp)
+       const active=await page.evaluate(()=>qa.forms())
+       assert.ok(active.length&&active.every(name=>name===shapes[result.name]),result.name+' '+active)
        await shot('link-'+id+'-'+key)
        const done=await step(1200)
        assert.ok(result.name,JSON.stringify(result))
        assert.ok(result.harm>ready.harm)
        assert.equal(done.stage,0)
+       assert.deepEqual(await page.evaluate(()=>qa.forms()),[],result.name+' left an effect in the scene')
        if(result.name==='Starfire')assert.equal(done.harm,257)
        if(result.name==='Moonwell'){assert.ok(result.mana>70);assert.ok(result.cd[3]<3)}
        if(result.name==='Iron Root')assert.match(result.hint,/Thresh/)

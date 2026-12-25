@@ -1,3 +1,4 @@
+import {comboMaterial,createFinishers} from './combo-fx.js'
 import {weaponTrail} from './weapon-trail.js'
 import * as T from 'three'
 import {height} from './world.js'
@@ -76,7 +77,7 @@ function edgeMaterial(tint,atlas){
  })
 }
 
-export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,reduced,impacts){
+export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,reduced,impacts,comboForms){
  const low=new URLSearchParams(location.search).get('low')==='1'
  const active=[],short=crescent(PI*1.09,low?32:56),wide=crescent(tau*.99,low?44:64)
  // Reuse common trail materials and instance buffers across actions.
@@ -108,8 +109,9 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      cached.material.opacity=0
      return cached
    }
-   const material=g===short||g===wide?edgeMaterial(color,impacts.atlas):new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,
-     vertexColors:!!g.attributes.color,side:T.DoubleSide})
+   const material=g.userData.combo?comboMaterial(color,impacts.atlas):
+     g===short||g===wide?edgeMaterial(color,impacts.atlas):
+     new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,vertexColors:!!g.attributes.color,side:T.DoubleSide})
    material.forceSinglePass=true
    const o=count?new T.InstancedMesh(g,material,count):new T.Mesh(g,material)
    if(count){o.frustumCulled=false;o.instanceMatrix.setUsage(T.DynamicDrawUsage)}
@@ -120,6 +122,11 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    const o=mesh(g,c,n)
    add(o,d,u=>{
      o.material.opacity=fade(u)*(g===geo('Spire')?.55:.86)
+     if(g.userData.combo){
+       const uniforms=o.material.uniforms
+       uniforms.fade.value=o.material.opacity*(reduced()?.72:1)
+       uniforms.progress.value=reduced()?.42:u
+     }
      for(let i=0;i<n;i++){
        matrix.rotation.set(0,0,0);matrix.scale.setScalar(1)
        pose(matrix,u,i,i*tau/n)
@@ -208,41 +215,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      q.scale.setScalar((i===3?.36:.26)*fade(u))
    })
  }
- // Use a single instanced formation per finisher. Its silhouette follows
- // the actual impact footprint, with a shorter arc on reduced motion.
- function finishLink(id,point,dir,branch,radius,reach){
-   const at=point.clone(),yaw=atan2(dir.x,dir.z),calm=reduced()
-   const c=({staff:0xffb143,magic:branch.mana?0xd692ff:0xff9364,elements:branch.power?0xffd259:0x62ebff,warden:0x67ffbd,sky:0xc696ff})[id]
-   const fault=id==='elements'&&branch.power
-   if(fault)at.copy(p)
-   const count=calm?5:low?9:14
-   batch(glyph(id),c,count,.79,(q,u,i,b)=>{
-     const w=ease(u),a=b+yaw+(calm?0:w*(id==='sky'?1.8:.56))
-     const r=(.34+.55*w)*radius
-     q.position.copy(at)
-     const size=.58+sin(PI*u)*.29
-     if(id==='magic'){
-       const angle=b+(calm?0:u*1.35),x=sin(angle)*r
-       q.position.x+=cos(yaw)*x;q.position.z-=sin(yaw)*x
-       q.position.y+=cos(angle)*r*.84
-       q.rotation.set(0,yaw,-angle,'YXZ')
-       if(branch.mana)q.position.lerp(p,u*u)
-     }else if(fault){
-       q.position.addScaledVector(dir,reach*(i+.5)/count)
-       const side=(i%2?1:-1)*2.6
-       q.position.x+=cos(yaw)*side;q.position.z-=sin(yaw)*side
-       q.position.y=max(.05,height(q.position.x,q.position.z))+.4+sin(PI*u)*1.35
-       q.rotation.set(0,yaw,side*-.16,'YXZ')
-     }else{
-       q.position.x+=sin(a)*r;q.position.z+=cos(a)*r
-       q.position.y+=.4+sin(PI*u)*(id==='sky'?2.1:1.04)+.26*cos(3*b)
-       const tilt=id==='warden'?.04:id==='staff'?-.85:id==='sky'?.63:-.27
-       q.rotation.set(tilt,a,id==='sky'?-.54:.18*sin(b),'YXZ')
-     }
-     q.scale.setScalar(size*fade(u))
-   })
-   if(!calm&&!fault&&id==='magic')arc(up(at,0),c,radius*.92,yaw,.09,true,.56)
- }
+ const finishLink=createFinishers(comboForms,p,batch,low,reduced)
  function spires(at,c,r,scale,dir){
    const origin=at.clone()
    const toward=atan2(p.x-origin.x,p.z-origin.z)
@@ -257,7 +230,8 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      }
      else q.position.add(V(r*sin(b),0,r*cos(b)))
      q.rotation.set(.25,dir?atan2(dir.x,dir.z):b,0,'YXZ')
-     const near=dir?0:T.MathUtils.smoothstep(cos(b-toward),.12,.9)
+     // Open the caster's view down Fault Line as the ridge travels away.
+     const near=dir?1-T.MathUtils.smoothstep(i/n,0,.6):T.MathUtils.smoothstep(cos(b-toward),.12,.9)
      const size=growth*scale*(.7+i%3*.19)
      q.scale.set(size,size*(1-.66*near),size)
    })

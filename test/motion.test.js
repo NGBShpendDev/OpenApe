@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
+import {routes} from '../combat-links.js'
+import {styles} from '../styles.js'
 import {createTraversal,trainingLine} from '../parkour.js'
 
 // Mirror the game's import map without needing a DOM or a WebGL context.
@@ -135,6 +137,49 @@ test('Staff reaches at release and each spell has a distinct follow-through',()=
     }
   }
   for(const [i,a] of ends.entries())for(const b of ends.slice(i+1))assert.ok(a.distanceTo(b)>.25)
+})
+
+test('Linked spells keep their release socket and take a separate recovery arc',()=>{
+  for(const spell of [2,3]){
+    const normal=player(),linked=player()
+    let separation=0
+    for(let i=0;i<=66;i++){
+      const state={locked:true,aimWeight:1,spell,cast:1-i/66}
+      normal.step(state)
+      linked.step({...state,spellBranch:{key:spell}})
+      const distance=linked.shaft(1.157).distanceTo(normal.shaft(1.157))
+      if(i/120<=releaseTime+.06)assert.ok(distance<.025,distance)
+      separation=Math.max(separation,distance)
+      const shaft=new T.Line3(linked.shaft(-.905),linked.shaft(1.157))
+      for(const bone of ['calf_r','calf_l','head','spine_03']){
+        const joint=linked.at(bone)
+        assert.ok(shaft.closestPointToPoint(joint,true,new T.Vector3()).distanceTo(joint)>.16,spell+' '+bone+' '+i)
+      }
+    }
+    assert.ok(separation>.23)
+  }
+})
+
+test('The staff clears the head, chest and knees through both hits and recovery',()=>{
+  for(const [id,route] of Object.entries(routes)){
+    if(id==='magic')continue
+    for(const choice of route.branches)for(const branch of [null,choice]){
+      const p=player(),m=styles[id].moves[choice.key-1]
+      const technique={id,m,branch,beats:m.beats||[m.contact],chain:0}
+      for(let i=0;i<=120*m.duration;i++){
+        technique.age=i/120
+        for(const [j,beat] of technique.beats.entries())if(technique.age>=beat)technique.contactBeat=j
+        const airborne=id==='sky'&&(m.form==='gale'||technique.age<m.contact)
+        p.step({technique,locked:true,style:id,speed:0,airborne})
+        const shaft=new T.Line3(p.shaft(-.905),p.shaft(1.157))
+        for(const name of ['head','spine_03','calf_r','calf_l']){
+          const joint=p.at(name)
+          const distance=shaft.closestPointToPoint(joint,true,new T.Vector3()).distanceTo(joint)
+          assert.ok(distance>.16,(branch?.name??m.name)+' '+name+' '+i+' '+distance)
+        }
+      }
+    }
+  }
 })
 
 test('Directional rolls recover upright and leave root motion to the game',()=>{

@@ -247,6 +247,7 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    if(f==='wheel'&&left)restore('stamina',8)
    if(branch?.stamina)restore('stamina',branch.stamina)
    if(branch&&f==='gale'&&last)launch(8)
+   if(branch)visual.finishLink(id,at,dir,branch,radius,m.reach,victims.includes(e)?e:victims[0],beat)
    if(a.landed)return
    a.landed=true
    if(m.ultimate){
@@ -266,7 +267,6 @@ export function createFighting({save,book,p,aim,enemies,combat,spellFx,visual,hi
    if(f==='wing'&&a.airborne&&has(11))restore('stamina',10)
    if(f==='rise'&&has(15))ready.sky[2]=0
    if(links.confirm(a.ticket,now)){
-     visual.finishLink(id,at,dir,branch,Math.min(radius,7),m.reach)
      if(branch.heal)restore('hp',branch.heal)
      if(f==='hail')ready.elements[1]=0
      if(f==='toll')guard=now+1.6
