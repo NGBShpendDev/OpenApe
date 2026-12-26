@@ -1,3 +1,5 @@
+import {accord} from './concord-mastery.js'
+import {sanctuaryPanel} from './dragon-sanctuary.js'
 import {concords} from './concord.js'
 import {styles,schools} from './styles.js'
 import {elements} from './dragon-elements.js'
@@ -31,6 +33,7 @@ export function roost(sheet,{save,dragon,skills,handle,panel}){
    </section>
    <section class="roostPage">
     <div class="folioLine">Companion <span>Dragon Lv. ${skills.level('dragon')}</span></div>
+    <details class="sanctum"><summary>Growth, bond & outfitting · ${dragon.mind.mood}</summary><div></div></details>
     ${track('Bond',bond,100,bond+' / 100')}
     <ol class="bondPath">${[['Companion',0],['Assist',30],['Flight',100]].map(([name,at])=>`<li class="${bond>=at?'reached':''}">${name}<small>${at} bond</small></li>`).join('')}</ol>
     ${track('Training',next?xp:1,next||1,next?xp+' / '+next+' XP':'Max level')}
@@ -57,6 +60,7 @@ export function roost(sheet,{save,dragon,skills,handle,panel}){
    </section></article>`
  const open=sheet.querySelector('.concordOpen'),guide=sheet.querySelector('#concordBook')
  const commands=sheet.querySelector('.roostPage')
+ sanctuaryPanel(commands.querySelector('.sanctum div'),save,dragon)
  const tabs=guide.querySelectorAll('[data-preview]')
  const plate=sheet.querySelector('.roostPlate')
  const caption=plate.querySelector('.plateCaption')
@@ -81,7 +85,7 @@ export function roost(sheet,{save,dragon,skills,handle,panel}){
      const c=concords[id][kind]
      const status=c===current?(dragon.concord?'Linked':'Selected'):''
      return `<li${status?' class="selected"':''}><b>${styles[id].name} ${status?' · '+status:''}</b>
-      <strong>${c.name}</strong><small>${c.description}</small></li>`
+      <strong>${c.name}</strong><small>${c.description}<br>${accord(save,c).label}</small></li>`
    }).join('')
  }
  for(const tab of tabs)tab.onclick=()=>preview(tab.dataset.preview)

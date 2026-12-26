@@ -1,3 +1,5 @@
+import {branchCard} from './branch-ui.js'
+import {arts as branchArts,gates,isCombat} from './branch-arts.js'
 import {positions,branchesFor,lane,drawTree,plate,masteryTalent} from './skill-map.js'
 import {charmPower} from './marches.js'
 import {portBonus} from './ports.js'
@@ -161,6 +163,8 @@ export function createSkills(save, onChange) {
     const ult=chosen(record),active=ult!=null?nodes[ult][0]:dragon?'Untrained':styles[id]?.moves[5].name
     const state=i=>own(i)?'learned':can(i)&&pts?'ready':'locked'
     const [name,,text]=nodes[selected]
+    const artSide=gates.indexOf(selected)
+    const plateImage=artSide<0?'skills/'+plate(id,selected):'branch-arts/'+id+'-'+artSide
     const edges=linksFor(id)
     const plan=other?[]:style?book.plan(id,selected):rules.plan(k,selected)
     const cost=plan.length,goal=record.learned.length+cost+1
@@ -176,6 +180,7 @@ export function createSkills(save, onChange) {
     const totalLevel=names.reduce((n,key)=>n+level(key),0)+schools.slice(1).reduce((n,key)=>n+(book?.level(key)||1),0)
     const inactive=Object.keys(elements).filter(e=>e!==current()).reduce((sum,e)=>sum+(save.dragonStable?.[e]?.learned.length||0),0)
     const total=inactive+names.reduce((sum,n)=>sum+data[n].learned.length,0)+schools.slice(1).reduce((sum,n)=>sum+(book?.learned(n).length||0),0)
+    const bound=fighting?.arts?.equipped(!isCombat(id),id)
     const nav=school?schools:names
     const list=nav.map(n=>{
       const value=school?book.points(n):points(n)
@@ -195,7 +200,7 @@ export function createSkills(save, onChange) {
     panel.innerHTML=`
       <header class="treeHead"><h2>${label}</h2><span title="Sum of the active disciplines, counting Magic once.">${total} / ${(names.length+schools.length-1+Object.keys(elements).length-1)*talentCount} talents &nbsp; · &nbsp; Total level ${totalLevel}</span>
        ${dragon?`<div class="bloodlines">${Object.values(elements).map(e=>`<button data-line="${e.id}" aria-pressed="${e.id===id}">${e.type}${e.id===current()?' ◆':''}</button>`).join('')}</div><button data-roost>Roost</button>`:''}
-       ${book?'<button data-styles>'+icon(school?'study':'cross')+(school?'All skills':'Fighting styles')+'</button>':''}
+       ${book?'<button data-training>Tidecourt</button><button data-styles>'+icon(school?'study':'cross')+(school?'All skills':'Fighting styles')+'</button>':''}
        <button data-dismiss aria-label="Close skills">${icon('close')}</button></header>
       <div class="treeList" aria-label="${school?'Fighting styles':'Disciplines'}">${list}</div>
       <section class="skillLayout">
@@ -204,6 +209,7 @@ export function createSkills(save, onChange) {
           const members=positions.map((_,i)=>i).filter(i=>lane(i)===side&&i!==masteryNode)
           return `<button class="${side}" data-jump="${side==='left'?18:side==='right'?19:20}"><span>${lanes[side]}</span> <small>${members.filter(own).length}/${members.length}</small></button>`
         }).join('')}</div>
+        <div class="artSelectors">${gates.map((gate,j)=>`<button data-jump="${gate}" class="${['left','middle','right'][j]} ${own(gate)?'unlocked':''}">${bound?.source===id&&bound.side===j?'◆ ':own(gate)?'✓ ':'◇ '}${branchArts[id][j].name}</button>`).join('')}</div>
         <div class="branchMap">${drawTree({id,edges,own,plan,state,nodes,selected,ult,icon})}</div>
         <div class="mapKey"><span>✓ Learned</span><span>＋ Available</span><span>∧ Both required</span><span>◆ Equipped</span></div>
         <div class="treeStats">
@@ -218,7 +224,7 @@ export function createSkills(save, onChange) {
        </div>
        <aside class="treeLore">
         <div class="inspector ${state(selected)} ${lane(selected)}" aria-live="polite">
-         <div class="skillPlate"><img src="art/skills/${plate(id,selected)}.webp" alt=""><h3>${name}</h3></div>
+         <div class="skillPlate"><img src="art/${plateImage}.webp" alt=""><h3>${name}</h3></div>
          <div class="treeLabel">${path}${ultimate?' · Ultimate':mastery?' · Mastery':''}<em>${other?'Preview':own(selected)?'✓ Learned':mastery?'Free bonus':cost>1?'Route · '+cost+' pts':'1 point'}</em></div>
          <p>${text}</p>
          ${requiresBoth&&!own(selected)?'<small class="bothParents">Requires '+need+'</small>':''}
@@ -229,6 +235,7 @@ export function createSkills(save, onChange) {
         </div>
         <div class="loreScroll">
          ${school?`<button data-equip ${save.style===school?'disabled':''}>${save.style===school?'Equipped':'Equip '+styles[school].name}</button>`:''}
+         ${branchCard(fighting?.arts,id,lane(selected),l,own,nodes,other,selected)}
          <details class="trainingSteps">
            <summary><span>${totalXP.toLocaleString()} XP earned · ${record.learned.length}/20 talents</span>
              <strong>${up?'Lv. '+up[0]+' · '+up[1]:'Level 99 · Mastered'}</strong>
@@ -260,9 +267,12 @@ export function createSkills(save, onChange) {
     const refund=btn.hasAttribute('data-refund')
     const confirmed=refund&&confirmRefund
     confirmRefund=refund&&!confirmed
+    if(btn.hasAttribute('data-training')){close();fighting.openBook?.(school||save.style);return}
     if(btn.hasAttribute('data-dismiss'))return close()
     if(btn.hasAttribute('data-roost'))return document.querySelector('#actions [data-key="KeyO"]').click()
-    if(refund){
+    if(btn.hasAttribute('data-bind-art')){
+      fighting.arts.equip(panel.dataset.tree,Number(btn.dataset.bindArt))
+    }else if(refund){
       if(confirmed){
         if(school&&school!=='magic')book.refund(school)
         else rules.refund(school||key)
@@ -280,6 +290,8 @@ export function createSkills(save, onChange) {
       if(!fighting.equip(school)){btn.textContent='Finish your move first';return}
     }else if(ult!=null){
       const n=ult===''?null:Number(ult)
+      const discipline=save.disciplines?.[school||key]
+      if(discipline)discipline.picks[2]=-1
       if(school)book.equip(school,n)
       else rules.equip(key,n)
     }else if(btn.hasAttribute('data-learn')){
@@ -287,12 +299,16 @@ export function createSkills(save, onChange) {
       else learn(school||key,selected)
     }else return
     draw()
+    if(jump!=null||knot!=null||btn.hasAttribute('data-mastery'))panel.querySelector('.loreScroll').scrollTop=0
     const tab=panel.querySelector('.treeList [aria-pressed=true]')
     const row=tab.parentElement
     if(tab.offsetLeft<row.scrollLeft||tab.offsetLeft+tab.offsetWidth>row.scrollLeft+row.clientWidth)row.scrollLeft=tab.offsetLeft
     const focus=art||id?tab:panel.querySelector('.gem[aria-pressed=true]')
     focus.focus({preventScroll:true})
     if(jump!=null||art||id||line||btn.hasAttribute('data-styles'))panel.scrollTop=0
+    if(jump!=null&&gates.includes(Number(jump))&&panel.scrollHeight>panel.clientHeight){
+      panel.querySelector('.inspector').scrollIntoView({block:'start'})
+    }
   })
   panel.addEventListener('keydown',e=>{
     if(!e.target.classList.contains('gem'))return

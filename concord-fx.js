@@ -44,7 +44,7 @@ const fragmentShader=`
 
 // Each of the five profiles is authored in Blender with +Y up in GLTF.
 // Only the current style's instanced mesh is drawn. Fixed capacity covers
-// three simultaneous beats with three strokes each.
+// overlapping base strikes and two partner beats.
 export function concordFx(scene,model,element,reduced){
  const flow=new T.TextureLoader().load('art/dragon/filaments.jpg')
  flow.wrapS=flow.wrapT=T.RepeatWrapping
@@ -58,8 +58,8 @@ export function concordFx(scene,model,element,reduced){
    const material=new T.ShaderMaterial({vertexShader,fragmentShader,transparent:true,depthWrite:false,
      side:armor?T.FrontSide:T.DoubleSide,uniforms:{...uniforms,armor:{value:armor}}})
    material.forceSinglePass=true
-   geometry.setAttribute('brightness',new T.InstancedBufferAttribute(new Float32Array(9),1))
-   const o=batches[style]=new T.InstancedMesh(geometry,material,9)
+   geometry.setAttribute('brightness',new T.InstancedBufferAttribute(new Float32Array(20),1))
+   const o=batches[style]=new T.InstancedMesh(geometry,material,20)
    o.name='Concord '+name
    o.visible=false;o.frustumCulled=false;o.renderOrder=3
    o.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -95,6 +95,7 @@ export function concordFx(scene,model,element,reduced){
      }else place(p,yaw,0,.39+.83*u,0,style==='magic'?.66:0,u*motion*2,.35,r,r,r,a)
    }
    if(beats)for(const b of beats){
+     if(b.partner===3&& !cast.finale)continue
      const dt=elapsed-b.delay
      if(dt<-.18||dt>.2)continue
      const f=smooth(dt,-.18,0),out=smooth(dt,0,.2),v=motion*(f-.82+out*.24)

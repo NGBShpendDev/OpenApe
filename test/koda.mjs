@@ -85,6 +85,14 @@ test('Koda, Windstep and both Mudwater endings in a private save',{
       camera.lookAt(p.x-.37,p.y+1,p.z-.2);draw(t,p)
       return buddy.gesture?.kind
     },
+    leap(){
+      teleport(0,12);go(2)
+      keys.add('KeyW');keys.add('ShiftLeft');go(10);handle('KeyC')
+      keys.add('KeyA');go(3)
+      const edge=steps.edge;handle('Space');go(3)
+      keys.clear()
+      return [edge,steps.spring,falling,velocity.length()]
+    },
     unlock(i){save.seals=i===1?3:7;save.crowned=i>1;save.bosses=i>2?7:0;go(2)},
     side(){
       camera.position.set(p.x+2.68,p.y+.77,p.z-1.85);camera.lookAt(p.x,p.y+.67,p.z);draw(t,p)
@@ -143,9 +151,12 @@ test('Koda, Windstep and both Mudwater endings in a private save',{
    assert.ok(slide[0]>.8)
    await call('side');await shot('side')
    const roll=await call('roll');console.log('roll',roll);assert.ok(roll[0]>.6)
-   assert.ok(await call('walk')<2.4)
+   const pace=await call('walk');assert.ok(1.8<pace&&pace<2.4)
    const quick=await call('skip');assert.ok(quick[0]&&quick[1]>.35&&quick[1]<.65)
    await shot('quick')
+   const leap=await call('leap');console.log('carve & leap',leap)
+   assert.ok(Math.abs(leap[0])>.4&&leap[1]>.45&&leap[2]&&leap[3]>8)
+   await shot('leap')
    for(let i=0;i<5;i++){
      const result=await call('seek',i)
      console.log('memory',i,result)
@@ -162,7 +173,7 @@ test('Koda, Windstep and both Mudwater endings in a private save',{
    assert.ok(combat[0]>combat[1]&&combat[2]>15)
    const aid=await call('aid')
    console.log('support',aid);assert.ok(aid[0]&&!aid[1]&&aid[2]>30&&aid[3]>20)
-   console.log('greet',await call('greet'));await shot('greet')
+   assert.equal(await call('greet'),'pat');await shot('greet')
    for(let i=1;i<4;i++){
      await call('unlock',i);await page.keyboard.press('j');await click('koda')
      await shot('seal'+i)

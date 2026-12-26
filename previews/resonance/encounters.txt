@@ -1,0 +1,75 @@
+gallery 0 [ 152, 408508 ]
+{ phase: 1, name: 'Odrik, the Kiln Below', draw: [ 129, 393590 ] }
+{
+  phase: 2,
+  name: 'Odrik, the Kiln Below',
+  move: 'Pouring iron',
+  draw: [ 137, 393750 ]
+}
+{
+  phase: 3,
+  name: 'Odrik, the Kiln Below',
+  move: 'Bellows collapse',
+  draw: [ 138, 393446 ]
+}
+gallery 1 [ 153, 395152 ]
+{ phase: 1, name: 'Ysra, Keeper of Silence', draw: [ 127, 382930 ] }
+{
+  phase: 2,
+  name: 'Ysra, Keeper of Silence',
+  move: 'Glacial iris',
+  draw: [ 135, 383878 ]
+}
+{
+  phase: 3,
+  name: 'Ysra, Keeper of Silence',
+  move: 'Splinter choir',
+  draw: [ 136, 382826 ]
+}
+gallery 2 [ 157, 424926 ]
+{
+  phase: 1,
+  name: 'Bramblecrown, the Last Grazer',
+  draw: [ 127, 407740 ]
+}
+{
+  phase: 2,
+  name: 'Bramblecrown, the Last Grazer',
+  move: 'Grafting knife',
+  draw: [ 140, 408096 ]
+}
+{
+  phase: 3,
+  name: 'Bramblecrown, the Last Grazer',
+  move: 'Thorn orchard',
+  draw: [ 138, 407058 ]
+}
+gallery 3 [ 154, 408596 ]
+{ phase: 1, name: 'Velis, Witness of Midnight', draw: [ 127, 392428 ] }
+{
+  phase: 2,
+  name: 'Velis, Witness of Midnight',
+  move: 'Blind meridian',
+  draw: [ 137, 393222 ]
+}
+{
+  phase: 3,
+  name: 'Velis, Witness of Midnight',
+  move: 'Black noon',
+  draw: [ 137, 392390 ]
+}
+gallery 4 [ 152, 405056 ]
+{ phase: 1, name: 'Old Toll, the Deep Ringer', draw: [ 128, 390798 ] }
+{
+  phase: 2,
+  name: 'Old Toll, the Deep Ringer',
+  move: 'Undertow',
+  draw: [ 136, 390778 ]
+}
+{
+  phase: 3,
+  name: 'Old Toll, the Deep Ringer',
+  move: 'Drowned bell',
+  draw: [ 136, 389822 ]
+}
+Passed all five halls, 15 phases, hidden champions, survival, world hunt and cleanup

@@ -34,7 +34,7 @@ export function techniqueProfile(a,bonus){
 // and leave a window after a stagger for an ordinary enemy to fight back.
 export function staggerTime(e,hit,t){
  const forced=['smash','fault','toll'].includes(hit.form)||hit.crush
- if(e.boss||e.seal||e.hp<=0||e.frozen>t||e.stunned>t||e.resistUntil>t)return 0
+ if(e.boss||e.seal||e.sovereign||e.hp<=0||e.frozen>t||e.stunned>t||e.resistUntil>t)return 0
  const threshold=1.28+.12*min(5,e.h)
  const carried=max(0,(e.pressure||0)-max(0,t-(e.lastPressure||0)-.48)*1.45)
  e.lastPressure=t
@@ -171,7 +171,7 @@ export function createReactions(scene,combat,origin,reduced,feedback,chip){
    if(seconds){
      combat.cancel(e);e.rush=null;e.stunned=t+seconds;e.cd=max(e.cd,.34)
    }
-   const braced=e.seal||e.boss
+   const braced=e.seal||e.boss||e.sovereign
    const kill=e.hp<=0,weight=kill?max(.76,h.weight):h.weight
    const strength=(.5+.78*weight)*(braced?.59:1)*(reduced()?.64:1)
    const dx=e.pos.x-origin.x,dz=e.pos.z-origin.z,len=hypot(dx,dz)||1

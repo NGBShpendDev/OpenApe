@@ -107,7 +107,7 @@ export function marchScenes({warmActors,renderer,camera,scene,world,realm,p,save
    }
    return e
  }
- function village(d,[source,room,gear,...people]){
+ function village(d,[source,room,gear,mantles,...people]){
    const {i}=d,{at,side}=coasts[i],yaw=-i*Math.PI/4
    const root=new T.Group(),walls=[],houses=[]
    root.name=d.village
@@ -150,7 +150,8 @@ export function marchScenes({warmActors,renderer,camera,scene,world,realm,p,save
      const fit=tailor(rig,i,j,low)
      if(fit)prime(rig.getObjectByName(villager(i,j)))
      const outfit=name=>{
-       const o=name.startsWith('Cap')&&(!fit||j)?mesh(source,'Hat'+j):mesh(gear,name)
+       const scarf=fit&&mantles&&name.startsWith('Mantle')&&villager(i,j)==='raven'
+       const o=scarf?mesh(mantles,'Scarf'+i):name.startsWith('Cap')&&(!fit||j)?mesh(source,'Hat'+j):mesh(gear,name)
        o.castShadow=!low
        return o
      }
@@ -252,7 +253,8 @@ export function marchScenes({warmActors,renderer,camera,scene,world,realm,p,save
    if(pending===d||t<retry)return
    if(gap(p,d.home)<24&&!files.has('marches/'+d.i))hud.toast('Arriving in '+d.village)
    pending=d
-   Promise.all([kit('marches/'+d.i),kit('ports/guilds'),kit('islanders/regalia'),...cast[d.i].map((n,j)=>load('highborn/'+villager(d.i,j)).catch(()=>load('story/t_'+n)))])
+   Promise.all([kit('marches/'+d.i),kit('ports/guilds'),kit('islanders/regalia'),
+     kit('highborn/mantles').catch(()=>null),...cast[d.i].map((n,j)=>load('highborn/'+villager(d.i,j)).catch(()=>load('story/t_'+n)))])
      .then(assets=>{
        if(current()!==d||town)return
        town=village(d,assets);town.update(t,0)

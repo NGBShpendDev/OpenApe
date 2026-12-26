@@ -111,7 +111,7 @@ test('Echo counts are per style, combo finishers accelerate them, and mastery re
    assert.match(track.hint(id),/1\/2/)
    assert.equal(track.land(id,99,false).power,move.power)
    assert.equal(track.hint(id),'')
-   assert.deepEqual(rewardsFor(id).map(r=>r[0]),[3,5,7,12,21,25,50,75,99])
+   assert.deepEqual(rewardsFor(id).map(r=>r[0]),[3,5,7,10,12,21,25,50,75,99])
  }
  track.land('magic',12,false)
  track.reset()

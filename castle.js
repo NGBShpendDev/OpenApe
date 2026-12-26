@@ -2,11 +2,13 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {hour,readTime} from './calendar.js'
 import {thresholds} from './court-plans.js'
+import {households} from './homestead-life.js'
+import {facilities,roostSockets} from './settlement.js'
 import {masonry} from './masonry.js'
 import {level as craftLevel} from './construction.js'
 import {guild,finishState,building,structure,lookout,blocks,inside,local,plot} from './architecture.js'
 import {wall} from './parkour.js'
-import {transform,palaceFurniture,collection,originals,deck,levels,lift,towers,available,confine,repeatable,presets,rug,hanging,invalid} from './castle-layout.js'
+import {transform,artisanFurniture,palaceFurniture,collection,originals,deck,levels,lift,towers,available,confine,repeatable,presets,rug,hanging,invalid} from './castle-layout.js'
 import {dialog} from './ui.js'
 
 const entry={type:'estate',key:'Lift',x:lift.x,z:lift.z,label:'Sun lift · Choose a floor'}
@@ -14,7 +16,7 @@ const names=['West','East','West watch','East watch']
 const {abs,hypot,min,max}=Math
 const mandatory=(type)=>['Bed','Hearth'].includes(type)
 export async function castle({load,scene,save,world,low,stops,pieces,craft}){
- const [asset,courts]=await Promise.all([load('home/atelier'),load('home/courts')])
+ const [asset,courts,settlers]=await Promise.all([load('home/atelier'),load('home/courts'),load('home/settlers')])
  const data=save.homestead,objects=new Map(),kit=new Map()
  const detail=new T.Group(),floors=new T.Group(),disk=asset.getObjectByName('Lift')
  scene.add(detail,floors,disk)
@@ -26,7 +28,7 @@ export async function castle({load,scene,save,world,low,stops,pieces,craft}){
  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.58,metalness:.075,side:T.DoubleSide})
  // Center the independent assets at the foot of each piece, retaining the old
  // anchor for saves made before free placement was available.
- for(const m of [...asset.children,...courts.children.filter(o=>Object.hasOwn(palaceFurniture,o.name))]){
+ for(const m of [...asset.children,...settlers.children.filter(o=>artisanFurniture[o.name]),...courts.children.filter(o=>Object.hasOwn(palaceFurniture,o.name))]){
    const id=m.name
    m.castShadow=!low;m.receiveShadow=true;m.material=metal
    if(m===disk)continue
@@ -37,7 +39,9 @@ export async function castle({load,scene,save,world,low,stops,pieces,craft}){
    g.translate(-c.x,-base,-c.z);g.computeBoundingSphere()
    kit.set(id,{name:collection[id]||originals[id][1],geometry:g,w:s.x,d:s.z,h:s.y,x:c.x,z:c.z+38,y:base})
  }
- const stonework=await masonry({load,craft,courts,low,kit,disk,metal,pieces,floors})
+ const stonework=await masonry({load,craft,courts,settlers,low,kit,disk,metal,pieces,floors})
+ const town=households({scene,save,settlers,metal,load,low,kit})
+ let services={}
  const stations=[],clockwork=[],wings=new Map(),grounds=new T.Group()
  scene.add(grounds)
  let tower=null,nearTower=null,links=[]
@@ -155,13 +159,17 @@ export async function castle({load,scene,save,world,low,stops,pieces,craft}){
      s.disabled=!row
      if(row){s.x=row.x;s.z=row.z;s.storey=row.level}
    }
+   const live=[...objects.values()]
+   services=facilities(live)
+   town.rebuild(live,services)
    bake();show(rows,level)
    if(tower)tower=position(tower.key)||null
  }
  function station(p){
-   if(level||ride)return null
+   if(tower||ride)return null
    let best=null,r=2.75
-   for(const s of stations){
+   for(const s of [...stations,...town.actions]){
+     if(s.disabled||(s.storey||0)!==level)continue
      const d=hypot(p.x-s.x,p.z-s.z)
      if(d<r){best=s;r=d}
    }
@@ -197,7 +205,7 @@ export async function castle({load,scene,save,world,low,stops,pieces,craft}){
  function travel(clear,resetMove,sound){
    clear()
    const target=nearTower
-   const stops=target?['Tower entrance',...Array(lookout(target.type)-1).fill(null),'Lookout']:levels
+   const stops=target?.type==='Moonspire'?['Tower entrance','Astral gallery','Star observatory']:target?['Tower entrance',...Array(lookout(target.type)-1).fill(null),'Lookout']:levels
    const box=dialog(target?.name||'Sun lift',`<div class="liftStops">${stops.map((name,i)=>!name?'':'<button data-stop="'+i+'" '+(level===i?'disabled':'')+'><b>0'+(i+1)+'</b><span>'+name+'<small>'+(target?(i?'Open lookout deck':'Return to the yard'):['Garden · Hall · Side wings','Window gallery · Tower rooms','Open battlements · Tower lookouts'][i])+'</small></span>'+(i===level?'Here':'↕')+'</button>').reverse().join('')}</div>`,null,'Crown keep')
    for(const b of box.querySelectorAll('[data-stop]'))b.onclick=()=>{
      const to=Number(b.dataset.stop)
@@ -255,7 +263,7 @@ export async function castle({load,scene,save,world,low,stops,pieces,craft}){
    for(const {m,o} of wings.values()){
      // Keep adjacent joined wings from hiding the player through a doorway.
      const near=!!p&&!level&&(room||open)&&[.35,.65].some(u=>inside(o,{x:p.x+(camera.x-p.x)*u,z:p.z+(camera.z-p.z)*u}))
-     stonework.cut(m,tower?.key===o.key?'lookout':room===o||near?'inside':'outside',o,camera)
+     stonework.cut(m,tower?.key===o.key?(o.type==='Moonspire'&&level===1?'gallery':'lookout'):room===o||near?'inside':'outside',o,camera)
    }
    const index=ride&&ride.time>ride.duration*.5?ride.to:level
    if(cut!==index){cut=index;show(rows,index)}
@@ -269,7 +277,7 @@ export async function castle({load,scene,save,world,low,stops,pieces,craft}){
  }
  function editorView(list,index,camera,style,exterior){
    stonework.style(style,list)
-   grounds.visible=false
+   town.hide();grounds.visible=false
    if(merged)merged.visible=false
    detail.visible=true
    disk.visible=access();disk.position.set(lift.x,deck[index]+.026,lift.z)
@@ -281,7 +289,7 @@ export async function castle({load,scene,save,world,low,stops,pieces,craft}){
    grounds.visible=true;cut=level;show(rows,level);detail.visible=!!level
    if(merged)merged.visible=!level
  }
- return {fromLayout:layout,piece,station,animateStations,wings,here,get tower(){return tower},refresh,reset,near,advance,travel,height,visible,floorView,editorView,finishEdit,position,kit,make,move,placed,detail,
+ return {town,get facilities(){return services},get roosts(){return roostSockets([...objects.values()])},fromLayout:layout,piece,station,animateStations,wings,here,get tower(){return tower},refresh,reset,near,advance,travel,height,visible,floorView,editorView,finishEdit,position,kit,make,move,placed,detail,
    get layout(){return rows},get level(){return level},get moving(){return !!ride},
    get above(){return level>0||!!ride},
    location(p){if(tower)return tower.name+' lookout';const i=towers.findIndex(([x,z],i)=>(i<2||rear())&&hypot(p.x-x,p.z-z)<2)

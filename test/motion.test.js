@@ -273,3 +273,47 @@ test('Mounted hands stay on the two grips through a bank reversal, dive and hard
     ape.step({ride:false,speed:0},dt)
   }
 })
+
+test('Mire grips plant both hands, free a casting arm on release, and preserve the shaft',()=>{
+  const actor=player(),plain=player()
+  const canopy={kind:'swing',theta:0,ax:0,az:0,high:2.13,fz:1}
+  const wild={run:0,swim:0,idle:0,canopy}
+  for(let i=0;i<90;i++){
+    actor.step({wild,airborne:true})
+    plain.step({airborne:true})
+  }
+  for(const side of ['l','r']){
+    const hand=actor.at('middle_01_'+side)
+    assert.ok(Math.abs(hand.y-canopy.high)<.09)
+    assert.ok(Math.abs(hand.z)<.13)
+  }
+  wild.canopy=null
+  for(let i=0;i<=12;i++){
+    const state={spell:1,cast:1-i/120/castDuration,airborne:true}
+    actor.step({...state,wild})
+    plain.step(state)
+  }
+  assert.ok(actor.shaft(1.1).distanceTo(plain.shaft(1.1))<.005)
+})
+
+test('Knuckle sprint alternates hand contacts. Dive, climb, sit and work remain finite on the live rig',()=>{
+  const a=player(),wild={run:1,swim:0,idle:0}
+  const contacts=new Set()
+  for(let i=0;i<240;i++){
+    a.step({speed:10,moveZ:1,wild,floor:()=>0})
+    for(const side of ['l','r']){
+      const hand=a.at('middle_01_'+side)
+      if(hand.y<.097)contacts.add(side)
+    }
+  }
+  assert.equal(contacts.size,2)
+  wild.run=0
+  for(const props of [{swim:1,depth:2},{canopy:{kind:'tree',phase:2}},{sit:true},{idle:6.7,rain:1},{action:'archive',reach:.85}]){
+    for(let i=0;i<72;i++)a.step({wild:{...wild,...props},floor:(x,z)=>.18*x+.29*z})
+    for(const n of ['foot_r','foot_l','upperarm_l','lowerarm_r','middle_01_l','head'])assert.ok(a.at(n).toArray().every(Number.isFinite))
+  }
+  for(const workType of ['fishing','craft','woodcutting','foraging','construction']){
+    for(let i=1;i<=60;i++)a.step({wild,workType,work:i/60})
+    assert.ok(a.shaft(1).toArray().every(Number.isFinite))
+  }
+})

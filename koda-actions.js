@@ -7,7 +7,7 @@ export function kodaActions({p,actor,save,sites,fx,hud,persist,hit,enemies,block
  const q=actor.position
  const markers=memories.map((_,i)=>landmark(sites,i))
  const timer={spark:0,guard:0,heal:0,storm:0,pat:0}
- let gesture=null,scan=0,local=-1,celebrate=false,wait=0
+ let gesture=null,scan=0,local=-1,celebrate=false
  const active=()=>k.read&&!k.stay&&allowed()
  const dist=a=>Math.hypot(a.x-p.x,a.z-p.z)
  const valid=e=>canAssist(e,q,p,blocked,sight)
@@ -78,13 +78,14 @@ export function kodaActions({p,actor,save,sites,fx,hud,persist,hit,enemies,block
    effect(p,0x6affef);hit(p,'Koda  ·  Shellguard','#7fffee')
    return true
  }
- function cancel(){gesture=null;local=-1;wait=scan=0}
+ function cancel(){gesture=null;local=-1;scan=0;celebrate=false}
  function tick(dt,locked){
    for(const id in timer)timer[id]=Math.max(0,timer[id]-dt)
    if(!active()){cancel();return}
-   wait-=dt;scan-=dt
+   scan-=dt
    if(gesture){
      const g=gesture
+     if(g.kind==='pat'&&!quiet()){gesture=null;return}
      g.u=Math.min(1,g.u+dt/g.duration)
      if(!g.fired&&g.u>=.45){g.fired=true;resolve(g)}
      if(g.u===1)gesture=null
@@ -105,7 +106,7 @@ export function kodaActions({p,actor,save,sites,fx,hud,persist,hit,enemies,block
        return
      }
    }
-   if(k.mode==='peace'||wait>0)return
+   if(k.mode==='peace')return
    const b=bond(k)
    if(!timer.heal&&b.level>=3&&health()<(k.mode==='guard'?.68:.46)){
      timer.heal=26;play('heal',1.1);return
@@ -140,6 +141,12 @@ export function kodaActions({p,actor,save,sites,fx,hud,persist,hit,enemies,block
    train(7)
    if(!gesture)play(kind==='foraging'?'searchWork':'cheer',.89)
  }
- return {tick,guard,cancel,command,train,gather,timer,get gesture(){return gesture},
+ function prompt(target){
+   if(!active())return ''
+   if(local>=0&&!(k.places&1<<local)&&dist(markers[local])<4.5)return 'Investigate with Koda'
+   if(k.mode==='peace'||!target||bond(k).level<4||!valid(target))return ''
+   return 'Bellstorm  ·  '+(timer.storm?Math.ceil(timer.storm)+'s':'Ready')
+ }
+ return {tick,guard,cancel,command,train,gather,timer,prompt,get gesture(){return gesture},
    get pat(){return gesture?.kind==='pat'?Math.sin(Math.PI*gesture.u):0}}
 }

@@ -38,8 +38,9 @@ export function rewardsFor(id){
    :['+10 base XP per job','Perfect work grants another pearl','Jobs restore 10 more stamina']
  return [
    [3,move?move.name:first],
-   [5,'First four points for a signature path'],
+   [5,move?'Art II · Branch echoes · Signature paths':'Art II · Four skill points'],
    [7,move?'Combo finishers trigger a 50% stronger echo':second],
+   [10,'Art III · Wider reach and an extra strike'],
    [12,move?'+4 charge per hit or counter':third],
    [21,move?'All talents affordable · +2 m echo radius':id==='dragon'?'All talents affordable · full size':'All talents affordable'],
    ...[25,50,75,99].map((lv,i)=>[lv,(lv===99?(move?'Echo every 2 hits · ':'Master · '):'')+'+'+((i+1)*5)+'% '+(move&&id!=='magic'?'cooldown recovery':speed)])

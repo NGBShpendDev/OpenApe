@@ -1,3 +1,4 @@
+import {initSettlement,settle} from './settlement.js'
 import {initConstruction} from './construction.js'
 import {castle} from './castle.js'
 import {projectMeshes,transform} from './castle-layout.js'
@@ -26,6 +27,7 @@ const vec=(...a)=>new T.Vector3(...a)
 export async function createEstate({scene,world,site,save,load,low}){
  const data=initHome(save)
  initConstruction(save)
+ initSettlement(save)
  const [root,craft]=await Promise.all([load('home/cypress'),load('home/guild')])
  const frames=new T.Group()
  scene.add(frames);frames.visible=false
@@ -215,8 +217,10 @@ export async function createEstate({scene,world,site,save,load,low}){
    if(u===1){ball.visible=false;drill=null;state.homeGoal=null;finish()}
  }
  function tick(dt,t,p,camera,look,aim,work,reduce,fx,pitch=.2,zoom=5.6){
+   settle(save,keep.facilities)
    if(job!==work){reset();if(work)start(work)}
    const dx=p.x,dz=p.z-38,dist=dx*dx+dz*dz
+   keep.town.tick(dt,p,keep.level,dist<42**2&&!keep.tower)
    root.visible=dist<(low?92:160)**2
    marker.visible=nell.root.visible=dist<37**2
    if(nell.root.visible){

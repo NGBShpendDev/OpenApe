@@ -1,0 +1,67 @@
+/* The witness book shares the Crown journal's controls and focus handling. */
+#saga[open]:has(.tideSheet){
+ width:min(1110px,97vw);max-height:96dvh;--accent:#9de4d8;
+ background:linear-gradient(107deg,#0d151ff7 5%,#172434e8 66%,#171519f5),url(art/regions/frostveil.webp) center/cover
+}
+#saga .tideTabs{display:flex;overflow-x:auto;gap:4px;scrollbar-width:thin}
+#saga .tideTabs button,#saga .tideList button{
+ font:600 14px/1.4 Inter;color:#e3d8c9;flex:auto;text-align:center;white-space:nowrap;
+ padding:10px 9px;border:0;border-bottom:1px solid #c8ac7447;background:#060e1a85
+}
+#saga .tideTabs button[aria-pressed=true]{color:#ffe2a7;box-shadow:inset 0 -2px #dfc07a;background:linear-gradient(#f9cc8308,#d595422e)}
+#saga .tideSheet{display:grid;grid-template-columns:minmax(240px,31%) 1fr;gap:1px;margin-top:10px;border:1px solid #dec08f50;background:#cda36e31}
+#saga .tideList{position:relative;display:flex;flex-direction:column;overflow:auto;background:#0e1622;max-height:clamp(300px,55dvh,610px);scrollbar-width:thin}
+#saga .tideList button{flex:none;white-space:normal;text-align:left;padding:13px 18px;min-height:58px}
+#saga .tideList button small{display:block;color:#99b3c6;font-size:12px;font-weight:400;margin-top:3px}
+#saga .tideList button[aria-pressed=true]{background:linear-gradient(90deg,#2b555f,#15283c);color:#ffedbf;box-shadow:inset 3px 0 #a8f1df}
+#saga :is(.tideTabs,.tideList) button:hover{color:white;background-color:#405472}
+#saga .tideDetail{background:linear-gradient(120deg,#101720,#15212f);padding:0 26px 24px;min-width:0}
+#saga .tideScene{height:clamp(72px,16dvh,172px);margin:0 -26px 10px;background-size:cover;background-position:50% 45%;position:relative}
+#saga .tideScene:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at right,#1017206e,transparent)}
+#saga .tideScene img{position:absolute;bottom:0;right:5%;height:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 5px 8px #000);mask-image:linear-gradient(black 80%,transparent)}
+#saga .tideDetail .eyebrow{color:#97dfd8}
+#saga .tideDetail h3{font:600 clamp(21px,2vw,34px)/1.22 var(--serif);color:#ffe8bc;margin:5px 0 10px}
+#saga .tideDetail p{font:16px/1.46 Georgia,serif;margin:10px 0;color:#e5dfd1}
+#saga .nextLead{font:600 14px/1.45 Inter;color:#ffdea0;border-left:2px solid #dcac67;background:linear-gradient(90deg,#b583452b,transparent);padding:11px 15px;margin:16px 0}
+#saga .tideDetail footer{margin-top:18px;gap:7px}
+#saga .tideDetail footer button{font:600 13px Inter;min-height:38px;padding:9px 14px}
+#saga .tideDetail footer button:first-child:enabled{background:#efd29a;color:#201609}
+#saga .tideDetail footer button:hover:enabled{background:#abf0ea;color:#121723}
+#saga .tideBonds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#saga .tideBonds span{background:#090f1c9c;padding:7px;text-align:center;color:#bdc7cf;font:12px Inter;text-transform:capitalize}
+#saga .tideBonds b{display:block;font:600 21px var(--serif);color:#a2e7d4;margin-top:3px}
+@media(max-width:740px){
+ #saga[open]:has(.tideSheet){width:100vw;max-height:100dvh;padding:22px 14px}
+ #saga .tideSheet{display:block}
+ #saga .tideTabs{display:grid;grid-template-columns:repeat(3,1fr)}
+ #saga .tideTabs button{font-size:12px;padding:8px}
+ #saga .tideList{flex-direction:row}
+ #saga .tideList button{max-width:57vw;padding:8px 12px}
+ #saga .tideScene{margin:0 -16px 10px;height:100px}
+ #saga .tideDetail{padding:0 16px 18px}
+ #saga .tideBonds{grid-template-columns:1fr 1fr}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduced) #saga .tideDetail{animation:openLeaf .25s ease-out}
+}
+@keyframes openLeaf{from{opacity:.36;transform:translateY(6px)}}
+
+@media(min-width:920px) and (min-height:540px){
+ body:has(#saga.witness[open]) #overlay{visibility:hidden}
+ #saga[open].witness:has(article){
+  margin:auto 5vw auto auto;width:min(45vw,625px);padding:clamp(30px,3.1vw,50px);
+  max-height:88dvh;background:linear-gradient(120deg,#10212df7,#11131bf2);
+  border:1px solid #c8a470a8;box-shadow:0 0 0 4px #09131ac7,0 18px 98px #030914a8
+ }
+ #saga[open].witness::backdrop{background:linear-gradient(90deg,#060d181a,transparent 30%,#040d1970 64%,#030818a1),linear-gradient(0deg,#030918aa,transparent 21%,transparent 86%,#03091877);backdrop-filter:none}
+ #saga[open].witness article aside{display:none}
+ #saga.witness article .eyebrow{color:#9de7d9}
+ #saga.witness article h2{font-size:clamp(23px,2vw,35px)}
+ #saga.witness article p:first-of-type{font-size:clamp(18px,1.45vw,23px)}
+ #saga.witness article footer{display:grid;gap:7px}
+ #saga.witness article footer button{text-align:left;padding:10px 14px;height:auto;white-space:normal}
+}
+@media(prefers-reduced-motion:no-preference){
+ #saga.witness[open] article{animation:riverLine .24s ease-out}
+ @keyframes riverLine{from{opacity:.3;transform:translateY(4px)}}
+}

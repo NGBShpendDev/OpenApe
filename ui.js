@@ -3,6 +3,7 @@ import {elementOf} from './dragon-elements.js'
 import {styles} from './styles.js'
 import {levelForXP} from './talents.js'
 import {audioEnabled,toggleAudio} from './foley.js'
+import {passTime} from './settlement.js'
 import {clockLabel,waitChoices,forecast} from './calendar.js'
 import {coastAt} from './shoals.js'
 import {checkpoints} from './frontier.js'
@@ -99,16 +100,16 @@ export function settings(back){
 }
 const topics=[
  ['Exploration',[
- ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Skills / pack / armory','K / I / U'],['Cycle weapon','[ or ]'],['Cycle outfit','Shift + [ or ]'],['Guide / sound','H / V'],['Pause / resume','Esc']
+ ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Broken Choir · dungeons and world hunts','Shift M'],['Skills / pack / armory','K / I / U'],['Cycle weapon','[ or ]'],['Cycle outfit','Shift + [ or ]'],['Guide / sound','H / V'],['Pause / resume','Esc']
  ],'Use Arrow on the quest panel to toggle directions. Choose Explore to follow waypoints. See J → Fieldwork for repeatable gear and skill rewards throughout the story. Choose Scout for the nearest unsurveyed landmark or use the atlas to mark your own route. Open J → Trails to find the four witnesses. Each trail leads to a hidden chamber off a shrine aisle. Follow the sandbars beyond the villages to eight islands. Read each camp log to unlock travel in J → The Unwritten Coast. Ask Ivo about The Fifth Ferry. Tap E in the gold band during a trade to earn a river pearl.'],
  ['Combat',[
- ['Koda · tactics','J → Koda → Companion'],['Bellstorm / investigate / greet','7'],['Style / talents','B / K'],['Style / dragon ultimate','Z / 6'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or tap right-click'],['Aim on foot','Hold right-click or C'],['Toggle HUD','Backquote'],['Parry / dodge','X / F'],['Twin strike','Hit → dragon L → hit'],['Boss rematches','J → Echo trials'],['Eat a meal','Q']
+ ['Move list / training','K → Tidecourt'],['Light / heavy / weapon art',', / . / ;'],['Koda · tactics','J → Koda → Companion'],['Bellstorm / investigate / greet','7'],['Style / talents','B / K'],['Style / dragon ultimate','Z / 6'],['Style art / field art','8 / 9'],['Tidecourt move book','Backslash'],['Arc Bolt','Click or hold 1'],['Fireburst','2'],['Soul Siphon','3'],['Glacial Lock','4'],['Stormcall','5'],['Lock target','T or tap right-click'],['Aim on foot','Hold right-click or C'],['Toggle HUD','Backquote'],['Parry / guard / dodge','X / Hold X / F'],['Twin strike','Hit → dragon L → hit'],['Boss rematches','J → Echo trials'],['Eat a meal','Q']
  ],'Vary attacks and parry to break a boss’s guard for +50% damage. Strike a healing enemy to interrupt Rally. Approach from behind for a +40% ambush. Press B to cycle styles. Train in K → Fighting styles. Hits and counters charge Z separately for each style. Land Z with a trained dragon ultimate for 25 dragon charge. Cast 6 at full charge within 5s for Concord (+20% damage and a follow-up based on your opening style and dragon). Preview all 15 combinations in O → Concord. With Arcane, follow Arc Bolt with Fireburst for 50% extra damage, or shatter ice with fire for double damage. Land three hits to empower Stormcall. Parry just before impact.'],
  ['Camp & mounts',[
- ['Pack, bags & bank','I'],['Nearby loot','Shift U'],['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['House plans & yard','Shift H or Home'],['Decorate on your plot','Shift I'],['Sun lift in the keep','E on the disk'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Dragon roost','O'],['Pet / feed dragon','P / N'],['Breath / ride','L / Y']
+ ['Pack, bags & bank','I'],['Nearby loot','Shift U'],['Gather / fish / cook','E near a site'],['Build / craft wards','E at Cypress Rise'],['House plans & yard','Shift H or Home'],['Settlement, crops and trade','Home → Settlement'],['Decorate on your plot','Shift I'],['Sun lift in the keep','E on the disk'],['Rest at home','G'],['Tame','E near a beast'],['Summon / dismount','R'],['Choose companion','I'],['Fly up / down','Space / C'],['Dragon roost','O'],['Pet / feed dragon','P / N'],['Breath / ride','L / Y']
  ],'Open the roost with O to check bond, set combat behavior and train Dragon talents. Earn XP through care, travel and combat. At 30 bond it assists in combat. At 100 you can fly together. Gather blue mushrooms and feed the Mosshorn two herbs. Fish by the skiff east of camp. Cook at the campfire or save fish for the Tideback. Cut cypresses and bring three logs south to build your first home.'],
  ['Parkour',[
- ['Precision walk','Hold C while moving'],['Quickstep','Shift + F'],['Fast descent','Hold C while falling'],['Carve a slide','Steer with movement keys'],['Slide leap','Space during a slide'],['Short / full jump','Tap / hold Space'],['Slide','Tap C at a sprint'],['Shimmy','Move along a ledge'],['Koda’s Windstep','After meeting Koda, tap Space again in air'],['Vault a low obstacle','Sprint straight at it'],['Wall run','Sprint alongside a wall'],['Kick off the wall','Space'],['Catch a ledge','Sprint or jump toward it'],['Hang','Release direction on catch'],['Pull up','Keep moving in or tap Space'],['Drop','C or move away']
+ ['Mire trails / mastery','Shift + J'],['Climb or swing','Jump and hold Space at a marked cypress'],['Dive / surface','C / Space'],['Sit or stand','End'],['Precision walk','Hold C while moving'],['Quickstep','Shift + F'],['Fast descent','Hold C while falling'],['Carve a slide','Steer with movement keys'],['Slide leap','Space during a slide'],['Short / full jump','Tap / hold Space'],['Slide','Tap C at a sprint'],['Shimmy','Move along a ledge'],['Koda’s Windstep','After meeting Koda, tap Space again in air'],['Vault a low obstacle','Sprint straight at it'],['Wall run','Sprint alongside a wall'],['Kick off the wall','Space'],['Catch a ledge','Sprint or jump toward it'],['Hang','Release direction on catch'],['Pull up','Keep moving in or tap Space'],['Drop','C or move away']
  ],'Look south from the Lantern Mire starting point. Sprint straight over the stone marked with a glowing arrow and keep going. The ape will run along the wall, catch the far ledge and pull up.'],
  ['Gear',[
  ['River Guild','I → River Guild'],['Merchant stalls','E by a gold coin'],['Inspect a pickup','U or click its card'],['Browse gear','← / →'],['Switch slot','↑ / ↓'],['Compare appearance','Hold C'],['Equip selection','Enter'],['Cycle weapons','[ or ]'],['Cycle outfits','Shift + [ or ]']
@@ -178,7 +179,7 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
    if(!stage.clientWidth)return
    pauseWatcher.disconnect()
    import('./armory.js').then(({mountFigure})=>{
-     if(box.open&&stage.isConnected)mountFigure(stage,v=>v.show(save.gear,'front',save.crowned))
+     if(box.open&&stage.isConnected)mountFigure(stage,v=>v.show(save.gear,'front',save.crowned,0,null,save.equipment?.owned,save.equipment?.look))
    })
  })
  pauseWatcher.observe(stage)
@@ -200,11 +201,11 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
  if(startAutoplay)box.querySelector('#startAutoplay').onclick=()=>{resume();startAutoplay()}
  if(position)box.querySelector('#waitUntil').onclick=()=>{
    const {x,z}=position,t=save.worldTime,choices=waitChoices(t,x,z)
-   dialog('Pass time',`<p>Only the sky and weather advance. Combat and recovery stay paused.</p>
+   dialog('Pass time',`<p>Seasons, weather and crops advance. Work shifts, market orders, combat and recovery stay paused.</p>
      <div class="pauseList">${choices.map(({name,time,label},i)=>`<button data-wait="${i}"><span>${name}<small>${label}</small></span>${clockLabel(time)}</button>`).join('')}</div>`,
      again,clockLabel(t)+' · '+forecast(t,x,z).label)
    for(const b of box.querySelectorAll('[data-wait]'))b.onclick=()=>{
-     save.worldTime=choices[Number(b.dataset.wait)].time
+     passTime(save,choices[Number(b.dataset.wait)].time)
      persist();resume()
    }
  }

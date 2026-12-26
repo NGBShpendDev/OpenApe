@@ -40,6 +40,41 @@ test('High road settlements, errands, inscriptions, charms and persistence',{
       },
 
       scene,combat,
+      exercise(i){
+        const e=enemies.find(o=>o.district===i&&o.guard===2)
+        combat.cancel(e)
+        const previous=[mana,stamina,iframe]
+        mana=stamina=10;iframe=1
+        e.phase=3;e.turn=2;e.beat=0
+        const wing=e.o.getObjectByName('ArmL')
+        const initial=wing.quaternion.clone()
+        const beats=[]
+        for(let n=0;n<3;n++){
+          const a=combat.plan(e,p)
+          combat.begin(e,p,a)
+          if(!a.zones.length)throw Error('Missing warning')
+          let moved=false
+          for(let j=0;j<64;j++){
+            const release=combat.advance(e,1/30)
+            e.o.animate('special',1/30)
+            moved ||= initial.angleTo(wing.quaternion)>.05
+            if(release){resolveStrike(e);break}
+          }
+          if(!moved||e.attack)throw Error('Incomplete animation '+a.name)
+          beats.push(a.beat)
+        }
+        if(Math.abs(e.openUntil-t-(i===7?2.6:1.6))>.001)throw Error('Incorrect recovery')
+        if(i===2||i===6){
+          // Resolve a deliberately missed cast at close range in this isolated slot.
+          e.pos.copy(p);e.pos.z-=5
+          combat.begin(e,p,combat.plan(e,p))
+          e.attack.zones=[]
+          mana=stamina=10;resolveStrike(e)
+          if(i===2?mana!==22:stamina!==28)throw Error('Missing lesson benefit')
+        }
+        ;[mana,stamina,iframe]=previous
+        return beats
+      },
       portrait(obj,reach,y,angle){
         const x=obj.x,z=obj.z,bottom=obj.y??floor(x,z)
         const saved=camera.clone(),vis=[hero.root.visible,dragon.root.visible]
@@ -182,7 +217,7 @@ test('High road settlements, errands, inscriptions, charms and persistence',{
           const a=i*Math.PI/4
           qa.look(site.x-2.4*Math.sin(a),site.z+2.4*Math.cos(a),a)
           qa.step(.93)
-          qa.portrait(site,1.96,1.15,a-.31)
+          qa.portrait(site,2.26,1.22,a-.31)
         },{i,part})
         await shot('Close'+part+i)
       }
@@ -251,7 +286,7 @@ test('High road settlements, errands, inscriptions, charms and persistence',{
     if(process.env.QA_DETAIL){
       await page.evaluate(i=>{
         const e=qa.enemies.find(o=>o.district===i&&o.guard===2)
-        qa.portrait(e.pos,7.28,2.78,-.19)
+        qa.portrait(e.pos,i===7?9:7.28,i===7?3.56:2.78,-.19)
       },i)
       await shot('CloseBoss'+i)
     }
@@ -262,6 +297,7 @@ test('High road settlements, errands, inscriptions, charms and persistence',{
       return [!!rig,boss.trained,pattern.beat,pattern.total,pattern.zones.length>0]
     },i)
     assert.deepEqual(cast,[true,true,3,3,true])
+    assert.deepEqual(await page.evaluate(i=>qa.exercise(i),i),[1,2,3])
     await defeat(i,2);await go(i,'loot');await act(0);await step()
     assert.ok(await page.evaluate(k=>qa.skills.power(k),d.skill)>base)
     await go(i,'exit');await step()

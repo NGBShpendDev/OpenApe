@@ -111,7 +111,7 @@ export function createEcology(enemies,world,ground){
       alert:0,start:0,attackAt:0,scatter:0,local,prey:null,nextHunt:0}
     groups.push(pack);circuit(route,pack)
     members.forEach((e,i)=>{
-      const state=e.roam={pack,slot:i,goal:{x:e.x,z:e.z},scout:scouts.has(e.id),
+      const state=e.roam={pack,slot:i,goal:{x:e.x,z:e.z},scout:scouts.has(e.id)||['predator','ambusher'].includes(e.family?.role),
         side:i%2?1:-1,mode:'patrol',swivel:0,offset:i===0?0:i===1?3.8:-4.8}
       pack.sample(state.goal,state.offset,0)
       e.pos.set(state.goal.x,ground(state.goal.x,state.goal.z),state.goal.z)
@@ -124,6 +124,13 @@ export function createEcology(enemies,world,ground){
     add(members,route,1.27+.13*(groups.length%4))
   }
   // The hunters have map pins, so they only range within their own clearing.
+  for(let i=0;i<5;i++){
+    const group=mobile.filter(e=>e.territory===i&&e.faction==='Wardens')
+    if(group.length){
+      const {x,z}=group[0]
+      add(group,[[x,z],[x+11,z+3],[x+6,z+8],[x-5,z+2]],1.46)
+    }
+  }
   for(const e of mobile)if(!e.roam){
     const r=hunters.has(e.name)?2.6:e.id==='spider'?5.5:6.7
     const {x,z}=e
@@ -182,8 +189,14 @@ export function createEcology(enemies,world,ground){
         const canSee=!sanctuary&&alt<2.5&&d<22&&sight(e.pos,player)
         const dot=((player.x-e.pos.x)*sin(e.o.rotation.y)+(player.z-e.pos.z)*cos(e.o.rotation.y))/max(.001,d)
         const watch=e.chasing?19:ai.scout?14:e.h>3?13:11
-        const recognized=canSee&&(d<3||d<watch*vision&&dot>-.27||pack.alert>t||e.angry>0)
-        if(recognized)signal(e,t,player)
+        // Eyes lie in wait until a noisy cast, a close pass or pack alarm.
+        const lurking=e.family?.role==='ambusher'&&pack.alert<=t&&!e.angry&&casting<=0
+        ai.lurking=!!(lurking&&canSee&&d>6&&d<15)
+        const recognized=!ai.lurking&&canSee&&(d<3||d<watch*vision&&dot>-.27||pack.alert>t||e.angry>0)
+        if(recognized){
+          if(lurking&&d<=6){e.counterCast=true;e.cd=min(e.cd,.22)}
+          signal(e,t,player)
+        }
         else if(!sanctuary&&alt<2.5&&pack.alert<=t&&d<noisy&&!(pack.investigate>t)){
           // A footstep points to where it happened, not a live target.
           pack.investigate=t+2.8
@@ -227,7 +240,7 @@ export function createEcology(enemies,world,ground){
     for(const a of [0,.57,-.57,1.1,-1.1,1.55,-1.55,2.14,-2.14]){
       const c=cos(a),s=sin(a)*sign,u=(c*dx+s*dz)/d,w=(c*dz-s*dx)/d
       const x=pos.x+u*n,z=pos.z+w*n,x1=pos.x+u*ahead,z1=pos.z+w*ahead
-      if(!habitat(x,z)||blocked(x,z,.37))continue
+      if((!e.outer&&!habitat(x,z))||blocked(x,z,.37))continue
       const h=ground(x1,z1)
       const score=c-abs(h-pos.y)*.75-(h<-.36&&pos.y>-.1?.61:0)-(blocked(x1,z1,.55)?1.65:0)
       if(score>best){best=score;bx=x;bz=z}
@@ -239,11 +252,15 @@ export function createEcology(enemies,world,ground){
   }
   function patrol(e,t,dt){
     const {pack,goal,slot,mode}=e.roam
+    if(e.roam.lurking&&!e.roam.safe&&!pack.prey){
+      e.o.animate('idle',dt,.17)
+      return
+    }
     const aim=mode==='search'?e.roam.search:mode==='hunt'?pack.prey:goal
     const x=e.pos.x,z=e.pos.z,d=hypot(aim.x-x,aim.z-z)
     const speed=mode==='search'?2.65:mode==='hunt'?4.2:min(3.8,pack.pace+max(0,d-.5)*.45)
     const walked=d>.42&&steer(e,aim.x,aim.z,dt*speed)
-    const angle=walked?Math.atan2(e.pos.x-x,e.pos.z-z):aim.yaw+.64*sin(t*1.7+slot)
+    const angle=walked?Math.atan2(e.pos.x-x,e.pos.z-z):(aim.yaw??0)+.64*sin(t*1.7+slot)
     const gap=angle-e.o.rotation.y
     e.o.rotation.y+=Math.atan2(sin(gap),cos(gap))*(1-Math.exp(-dt*8))
     const pace=walked?min(2,.24+speed*.47):.7

@@ -32,7 +32,7 @@ try{
    }
  },mages)
  for(const item of Object.values(additions).flat()){
-   if(!!item.magic!==mages)continue
+   if(['helmet','gloves','boots','chest'].includes(item.slot)||!!item.magic!==mages)continue
    const data=await page.evaluate(it=>window.portrait(it),item)
    await writeFile(new URL('../art/armory/icon-'+item.id+'.webp',import.meta.url),Buffer.from(data,'base64'))
  }

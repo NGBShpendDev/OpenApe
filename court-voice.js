@@ -27,6 +27,18 @@ export function dialogue(){
  }
  async function play(line,following){
   stop()
+  if(!line.cue){
+   // Approximate vowels and closed lips, leaving a rest at punctuation.
+   const vowels={a:'AE',e:'EH',i:'IH',o:'OW',u:'UW',p:'P',m:'M',b:'B'}
+   phones=[];failed=false
+   let tick=14
+   for(const letter of line.text.toLowerCase()){
+     if(vowels[letter])phones.push([tick,9,vowels[letter]])
+     tick+=/[.!?,]/.test(letter)?19:4
+   }
+   duration=tick/100
+   return
+  }
   const current=token,bus=dialogueBus(),cue=cues[line.cue]
   phones=cue?.phones||[]
   const last=phones.at(-1)
@@ -43,7 +55,7 @@ export function dialogue(){
   source.buffer=clip;volume.gain.value=1.86
   source.connect(volume);volume.connect(bus.master)
   started=ac.currentTime+.035;source.start(started)
-  if(following)buffer(following.cue)
+  if(following?.cue)buffer(following.cue)
  }
  function sample(age){
   const t=source?Math.max(0,ac.currentTime-started):waiting?0:age

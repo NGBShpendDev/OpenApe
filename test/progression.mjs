@@ -127,7 +127,7 @@ test('Train, save, retrain, and trigger each style echo in Mudtopia',{
    await shot('branches')
    await click('.trainingSteps summary')
    assert.match(await page.$eval('.treeRank',el=>el.innerText),/99/)
-   assert.equal(await page.$$eval('.trainingSteps .done',rows=>rows.length),9)
+   assert.equal(await page.$$eval('.trainingSteps .done',rows=>rows.length),10)
    assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })

@@ -16,7 +16,7 @@ const moves=[
  ['Snowdrift','Ice quills','White crossing','Sleet claws','Shattering sky'],
  ['Shell tide','Salt lash','Black current','Breaker','Undertow'],
  ['Molten glass','Prism fan','Sun furnace','Refraction','Glass rain'],
- ['Spore print','Sapping roots','Witch circle','Sapping roots','Fruitfall'],
+ ['Spore print','Sapping roots','Witch circle','Root siphon','Fruitfall'],
  ['Stoking fire','Furnace grate','Bellows blast','Rail sparks','Slagfall'],
  ['Sounding bell','Drowned voice','First knell','Second knell','Stillness'],
  ['Thorn cage','Briar rake','Closing branches','Low thorns','Heartwood dive']
@@ -76,5 +76,5 @@ export function highRoadCast(e,p,{disc,lane,petals,yaw,d}){
      else{cut(a+.43);cut(a-.43);disc(p,8,6.4)}
  }
  const duration=(beat>1?1.15:beat?1.68:e.captain?1.49:1.32)+(i===0&&e.trained?.35:0)
- return {name:moves[i][step],element:e.element,special:true,beat,total,low,duration}
+ return {name:moves[i][step],gesture:step,siphon:i===4&&(step===1||step===3),element:e.element,special:true,beat,total,low,duration}
 }

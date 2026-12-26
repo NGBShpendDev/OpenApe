@@ -220,3 +220,49 @@
 }
 @keyframes skillShine{to{box-shadow:0 0 0 2px #351a0a,0 0 12px #ffce68}}
 @keyframes skillLearn{from{filter:brightness(2.8);transform:scale(1.24)}}
+
+/* Art gateways and the two shared cooldown slots. */
+#artBook .branchBoard{grid-template-rows:auto auto 1fr auto auto}
+#artBook .artSelectors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#artBook .artSelectors button{color:#e1d6c6;font:500 12px/1.55 Inter;justify-content:center;padding:3px 0}
+#artBook .artSelectors button:is(:hover,.unlocked){color:var(--hue)}
+#artBook .branchCard{padding:14px 20px 16px;background:linear-gradient(105deg,color-mix(in srgb,var(--ore) 14%,transparent),transparent);border-bottom:1px solid var(--edge)}
+#artBook .branchCard h4{font:600 18px/1.35 var(--serif);color:#fff0cb;margin:6px 0 3px}
+#artBook .branchCard b,#artBook .branchCard .treeLabel{color:var(--hue)}
+#artBook .branchCard em{font-style:normal}
+#artBook .branchCard .artSpec{color:#dfc8a1;font:11px/1.5 Inter}
+#artBook .branchCard p{margin-top:5px;font:12px/1.4 Inter;color:#baa998}
+#artBook .branchCard p:first-of-type,#artBook .branchCard p.earned{color:#f6eadd}
+#artBook .branchCard button{font:600 12px Inter;justify-content:center;color:var(--hue);border:1px solid var(--hue);width:100%;padding:8px;margin-top:10px}
+#artBook .branchCard button:enabled:hover{background:#fff1}
+#artBook .branchCard button:disabled{border-color:transparent;cursor:default;background:#ffffff09}
+#bar #styleMeter button.artHotkey{min-width:0;flex:1 1 auto;max-width:31%;gap:4px;padding-inline:6px;color:var(--art);background:linear-gradient(90deg,var(--art) var(--progress),#fff2 0) bottom/100% 3px no-repeat,#0e1422ed}
+#bar #styleMeter .artHotkey[hidden]{display:none}
+#bar #styleMeter .artHotkey small{color:var(--art);min-width:11px}
+#bar #styleMeter .artHotkey.recovering span{opacity:.62}
+#bar #styleMeter:has(.artHotkey:not([hidden])) button{min-width:0;gap:4px;padding-inline:5px}
+#bar #styleMeter:has(.artHotkey:not([hidden])) button:last-of-type{flex:auto}
+#bar #styleMeter:has(.artHotkey:not([hidden])) button span{min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#bar #styleMeter .artHotkey kbd{display:inline-grid;place-items:center;flex:none}
+@media(max-width:1000px){
+ #artBook .artSelectors button{font-size:10px}
+ #bar #styleMeter:has(.artHotkey:not([hidden])) button:first-child span{max-width:5em}
+}
+@media(max-width:760px){
+ #artBook .artSelectors button{font-size:clamp(9px,2.55vw,12px)}
+ #bar #styleMeter:has(.artHotkey:not([hidden])) button{padding-inline:3px;gap:2px}
+ #bar #styleMeter .artHotkey small{display:none}
+}
+@media(max-width:420px){
+ #bar #styleMeter:has(.artHotkey:not([hidden])) button:first-child span{max-width:3.6em}
+}
+
+/* Keep art names legible without making the combat dock wider. */
+#bar #styleMeter:has(.artHotkey:not([hidden])){flex-wrap:wrap;row-gap:3px}
+#bar #styleMeter:has(.artHotkey:not([hidden])) button:is(:first-child,:last-of-type){order:1;flex:1 0 40%}
+#bar #styleMeter:has(.artHotkey:not([hidden])) button.artHotkey{flex:1 0 40%;max-width:none}
+#bar #styleMeter:has(.artHotkey:not([hidden])) button span{max-width:none}
+@media(max-width:760px){
+ #bar #styleMeter:has(.artHotkey:not([hidden])) button.artHotkey small{display:block;font-size:10px}
+}
+#bar #styleMeter button.artHotkey.pairReady{color:#ffedb1;outline:1px solid #ffd788;box-shadow:0 0 12px #ffcc652e,inset 0 0 16px #ffc17433}

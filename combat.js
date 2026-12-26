@@ -1,5 +1,6 @@
 // Every damaging shape is sampled in the same local coordinate frame used
 // to paint the warning on the terrain. No hidden extension beyond the rim.
+import {chant} from './resonance.js'
 import {formation,major} from './battlecraft.js'
 import {highRoadCast} from './high-road-arts.js'
 import {signature,lead} from './encounters.js'
@@ -14,8 +15,8 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const hues=[0xff562b,0xff5416,0x52dcff,0xca58ff,0xff358c]
 const castType={ashknight:1,hellhound:1,iceshard:2,frostclaw:2,bogfiend:3,thorncaller:3,dreadling:4,shadeguard:4}
 const casters=new Set(['iceshard','thorncaller','dreadling','witch'])
-export const ranged=e=>e.district!=null||e.form==='Ray'||e.form==='Moth'||(!!e.captain&&e.hall==null)||casters.has(e.id)||!!e.boss||!!e.seal
-export const phaseOf=e=>e.boss||e.captain?(e.hp<=e.max*.32?3:e.hp<=e.max*.66?2:1):e.seal&&e.hp<e.max*.5?2:1
+export const ranged=e=>!!e.family||e.district!=null||e.form==='Ray'||e.form==='Moth'||(!!e.captain&&e.hall==null)||casters.has(e.id)||!!e.boss||!!e.seal
+export const phaseOf=e=>e.boss&&e.hp<=e.max*.15?4:e.boss||e.captain?(e.hp<=e.max*.32?3:e.hp<=e.max*.66?2:1):e.seal&&e.hp<e.max*.5?2:1
 
 // A spell can cover several non-overlapping islands or intersecting lanes.
 // Resolve the union once so crossing two boundaries cannot double hit.
@@ -45,6 +46,7 @@ function plan(e,target,velocity){
   const fan=(n,width)=>{
     for(let i=-n;i<=n;i++)lane(yaw+i*.36,width,max(d+5,15))
   }
+  if(e.family||e.boss&&tier===4)return {...chant(e,p,{disc,lane,petals,yaw,d}),zones,yaw,d}
   if(e.district!=null)return {...highRoadCast(e,p,{disc,lane,petals,yaw,d}),zones,yaw,d}
   if(e.beat||tier>1&&seq>0&&seq%4===0){
     return {...signature(e.captain?{...e,boss:element}:e,p,{disc,lane,petals,yaw,d}),zones,yaw,d}

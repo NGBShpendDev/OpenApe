@@ -107,6 +107,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
  }
  function objective(){
   if(typeof c.focus!=='string')return
+  if(/^(tide|leaf|friend):/.test(c.focus))return api.tides.objective()
   if(c.focus.startsWith('trail:'))return api.journeys.objective()
   if(c.focus==='echo'&&c.loss){
    const {x,z}=c.loss
@@ -209,7 +210,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
   }
   talk('The lost hours · Final choice','One more minute',['A boy and an old man lean over the glass together. “Where would you spend it?” the boy asks.','This blessing is permanent.'],['kin','road'].map(k=>[gift(k),()=>choose(k)]))
  }
- const tabs={quests:'Quests',koda:'Koda',fieldwork:'Fieldwork',first:'First light',trails:'Trails',hours:'Lost hours',beasts:'Bestiary',trials:'Echo trials',races:'Contracts',letters:'Chronicle'}
+ const tabs={quests:'Quests',tides:'Undertow',koda:'Koda',fieldwork:'Fieldwork',first:'First light',trails:'Trails',hours:'Lost hours',beasts:'Bestiary',trials:'Echo trials',races:'Contracts',letters:'Chronicle'}
  function nav(tab,ops){
   return '<div class="roadTabs">'+Object.entries(tabs).map(([id,label])=>{
    ops[id]=()=>id==='quests'?journal():pages(id)
@@ -217,6 +218,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
   }).join('')+'</div>'
  }
  function pages(tab,index=0){
+  if(tab==='tides')return api.tides.page()
   if(tab==='koda')return api.koda.page()
   const ops={unpin:()=>pin(null),echo:()=>pin('echo')}
   const header='<div class="eyebrow">The borrowed sun</div><h2>'+tabs[tab]+'</h2>'+nav(tab,ops)

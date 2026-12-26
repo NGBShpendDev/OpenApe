@@ -6,7 +6,8 @@ const {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier}=require('meshoptimizer')
 const sharp=require('sharp')
 const fs=require('node:fs')
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder})
-const list=['home/atelier','home/courts','home/masonry','home/cypress','world/streets','ruins/Abbey','hero/ape','sage','razz','dragon/starters/fire','dragon/starters/ice','dragon/starters/dark','dragon/cinder','spider','witch','colossus','gatorking','serpent','turtle','world/regalia','world/wayhouse','world/arcade','world/vespers','world/procession','ruins/Underkeep','ruins/Votives','monsters/rootbound','armory/tide']
+const list=['home/settlers','home/atelier','home/courts','home/masonry','home/cypress','world/streets','ruins/Abbey','hero/ape','sage','razz','dragon/starters/fire','dragon/starters/ice','dragon/starters/dark','dragon/cinder','spider','witch','colossus','gatorking','serpent','turtle','world/regalia','world/wayhouse','world/arcade','world/vespers','world/procession','ruins/Underkeep','ruins/Votives','monsters/rootbound','armory/tide',
+ 'ferry-heart','armory/clasps','armory/mages','chronicle/dial','dragon/sanctum','hero/grove','hero/reedbound','koda/7623','koda/cargo','pilgrimage/dragon','pilgrimage/wayside','resonance/choir','ruins/Parkour','story/bench','tidecourt/court','dragon/starters/breath']
 const structure=doc=>{
  const r=doc.getRoot()
  return [r.listNodes().map(n=>n.getName()),r.listAnimations().map(a=>a.getName()),r.listSkins().map(s=>s.listJoints().map(j=>j.getName())),r.listMeshes().map(m=>m.listPrimitives().map(p=>p.getAttribute('POSITION').getCount()))]

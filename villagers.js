@@ -1,3 +1,5 @@
+import {routine} from './undertow.js'
+import {surfaceLimit} from './biomes.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {Person} from './art/story/person.js'
@@ -245,7 +247,7 @@ function inhabitant(person,tool,actor,boardHeight,seed,effects){
     if(!pose.has(bone))pose.set(bone,new T.Quaternion())
     pose.get(bone).setFromEuler(angles.set(x,y,z,order))
   }
-  return (t,dt,pace,facing,working,collect,visitor,visitorPitch)=>{
+  return (t,dt,pace,facing,working,collect,visitor,visitorPitch,activity)=>{
     if(visitor&&!nearby)greeting=1.44
     nearby=visitor
     greeting=max(0,greeting-dt)
@@ -304,6 +306,20 @@ function inhabitant(person,tool,actor,boardHeight,seed,effects){
       turn('lowerarm_'+side,-.24-.32*work-.27*gather-.56*hello-.63*gesture,-s*.17,-s*hello*(.53+.34*sin(t*15)))
       turn('hand_'+side,.06+.26*gesture,0,.27*hello*sin(t*16))
     }
+    // Deliberately leave the lantern arm free on watch.
+    if(!visitor&&stride<.12){
+      if(activity==='Sleeping'){
+        turn('spine_03',.29);turn('head',.4,.03,.23)
+        turn('lowerarm_l',-1.42);turn('upperarm_l',-.54,0,-.62)
+      }else if(activity==='Eating'){
+        const sip=.5+.5*sin(t*2.6+seed)
+        turn('head',.17-.18*sip);turn('upperarm_l',-.53-.31*sip,0,-.55)
+        turn('lowerarm_l',-1.22-.79*sip,-.4,-.18)
+      }else if(activity==='Celebrating'||activity==='Socialising'){
+        turn('upperarm_l',-.6+.38*breath,0,activity==='Celebrating'?.45:-.97)
+        turn('lowerarm_l',-.97-.41*arc);turn('head',.07*arc,.14,.12)
+      }
+    }
     rig.apply(pose)
     // Ground reference comes from the source trainer's actual soles.
     person.pivot.position.y=0
@@ -356,7 +372,7 @@ export async function buildVillagers({scene,world,load,site,save}){
   // Let the main loader cache all five existing character templates.
   await Promise.all(territories.flatMap((r,region)=>residents[region].map(async(row,index)=>{
     const [name,role,id,job,h,opening,tip,after]=row
-    const actor={name,role,job,region,get lines(){
+    const actor={name,role,job,region,shift:index,get lines(){
       const restored=region===3?!!save.story?.ending:!!(save.story?.complete&(1<<region))
       const lines=restored?[opening,after]:[opening,tip]
       if(job==='watch'){
@@ -404,31 +420,83 @@ export async function buildVillagers({scene,world,load,site,save}){
     o.position.y=height(station.x,station.z)
     const event=site('story',station.x,station.z,'Talk to '+name,{kind:'villager',actor,range:2.94})
     const aura=patrol?glow(0xffbb5c,1.35,.5):null
+    Object.defineProperty(event,'speaker',{value:{person,name,props:[tool,aura]}})
     if(aura)scene.add(aura)
+    const mess=place(side*(patrol?5.3:7.7),patrol?-6:-.3)
+    // Meet along the open lane. Approach each actual stall from the road
+    // instead of cutting between it and the back of a lodge.
+    const square=place((index-1)*1.85,patrol?-4.5:-3.2)
+    const shopSide=region===3?-1:1,shopZ=[8.6,-7.6,-8.6,-7.7][region]
+    const market=place(shopSide*(region===2?8.7:7.6),shopZ+(index-1)*1.3)
+    const corner=place(shopSide*7.4,-1.3)
+    const queue=[]
+    const shopping=a=>a==='Shopping'||a==='Market day'
+    const trail=v()
+    let previous='',away=false
+    actor.activity='Working'
     let dest=station,waiting=patrol?.01:index===0?7+region*.67:2+region*.68,speed=0,visit=false
     updates.push((t,p,dt)=>{
+      const hired=save.undertow?.partner===name
+      if(hired&&scene.userData.bellTheatre){
+        o.visible=tool.visible=false
+        if(aura)aura.visible=false
+        return
+      }
+      const following=hired&&p.x<surfaceLimit&&!scene.userData.crewAway
+      if(away!==following){
+        away=following;previous='';speed=0;visit=false;queue.length=0
+        if(!away)o.position.copy(station)
+        collider.r=away?0:.29
+      }
+      if(away&&hypot(p.x-o.position.x,p.z-o.position.z)>14)o.position.set(p.x-1.8,p.y,p.z+1.3)
+      event.x=collider.x=o.position.x;event.z=collider.z=o.position.z
+      // Travelling companions never form a wall across a bridge.
+      if(away)collider.x=1e6
       const dist=hypot(p.x-o.position.x,p.z-o.position.z)
       if(table)table.visible=dist<55
       o.visible=tool.visible=dist<49
       if(aura)aura.visible=o.visible
-      if(!o.visible)return
       const {night=0,rain=0}=scene.userData
-      const shelter=!patrol&&(rain>.45||night>.58&&index!==1)
-      if(shelter&&dest!==station){dest=station;waiting=0}
-      visit=dist<(visit?3.28:2.94)
-      if(!visit&&waiting>0&&!shelter){
-        waiting-=dt
-        if(waiting<=0)dest=dest===station?supply:station
+      const activity=actor.activity=away?'In company':routine(save,region,index,rain)
+      const shelter=activity==='Sheltering'||activity==='Sleeping'
+      const route=activity==='Travelling'||patrol&&['Night watch','Storm patrol','Working'].includes(activity)
+      if(away){
+        const delta=dist>2.2?(dist-2.2)/dist:0
+        trail.copy(o.position).lerp(p,delta);dest=trail
+        visit=dist<=2.25;waiting=visit?1:0
+      }else{
+        if(previous!==activity){
+          const target=activity==='Eating'?mess:shopping(activity)?market:route?supply:
+           ['Socialising','Celebrating','Vigil'].includes(activity)?square:station
+          queue.length=0
+          if(shopping(activity)!==shopping(previous))queue.push(corner)
+          queue.push(target)
+          dest=queue.shift()
+          if(!o.visible&&!away){
+            dest=target;queue.length=0
+            o.position.copy(dest);o.position.y=height(dest.x,dest.z)
+            event.x=collider.x=dest.x;event.z=collider.z=dest.z
+          }
+          waiting=0
+        }
+        visit=dist<(visit?3.28:2.94)
+        if(!visit&&waiting>0&&route){
+          waiting-=dt
+          if(waiting<=0)dest=dest===station?supply:station
+        }
       }
+      previous=activity
+      if(!o.visible)return
       const dx=dest.x-o.position.x,dz=dest.z-o.position.z,d=hypot(dx,dz)
       const walking=waiting<=0&&!visit
       const face=visit?atan2(p.x-o.position.x,p.z-o.position.z):walking?atan2(dx,dz):
-        patrol?origin+(dest===supply?PI:0):dest===station?origin:origin+side*PI/2
+        dest===market?origin+shopSide*PI/2:dest===square?origin+(index===1?PI:index===0?1.05:-1.05):dest===mess?origin-side*PI/2:patrol?origin+(dest===supply?PI:0):dest===station?origin:origin+side*PI/2
       const angle=atan2(sin(face-o.rotation.y),cos(face-o.rotation.y))
       o.rotation.y+=T.MathUtils.clamp(angle*(1-Math.exp(-6*dt)),-4.1*dt,4.1*dt)
-      const aim=walking?min((patrol?1.62+night*.53:shelter?1.46:1.04),d*4)*max(0,cos(angle)):0
+      const aim=walking?min((away?9:patrol?1.62+night*.53:shelter?1.46:1.04),d*4)*max(0,cos(angle)):0
       speed=damp(speed,aim,11,dt)
       if(walking&&d<.022){
+        if(queue.length){dest=queue.shift();speed=0;return}
         waiting=patrol?1.5+abs(sin(seed+t))*2:dest===station?10+region:2.5
       }
       if(d>.001&&speed>.001){
@@ -436,19 +504,20 @@ export async function buildVillagers({scene,world,load,site,save}){
         o.position.x+=dx*step/d;o.position.z+=dz*step/d
       }
       o.position.y=height(o.position.x,o.position.z)
-      event.x=collider.x=o.position.x
+      event.x=o.position.x;collider.x=away?1e6:event.x
       event.z=collider.z=o.position.z
+      if(!patrol)event.label='Talk to '+name+' · '+activity
       const aligned=!shelter&&!patrol&&!visit&&waiting>0&&abs(angle)<.39
       const pitch=atan2(o.position.y+h*.82-(p.y+1.64),max(.8,dist))
-      animate(t,dt,speed,angle,aligned&&dest===station,aligned&&dest===supply?sin(PI*min(1,waiting/2.5)):0,visit,T.MathUtils.clamp(pitch,-.36,.32))
+      animate(t,dt,speed,angle,aligned&&dest===station&&activity==='Working',aligned&&(dest===supply||dest===market)?.55+.22*sin(t*3):0,visit&&!away,T.MathUtils.clamp(pitch,-.36,.32),activity)
       if(patrol){
         lightAnchor.set(0,-.255,.04).applyQuaternion(tool.quaternion).add(tool.position)
-        const safe=!!(save.bosses&1<<region)
+        const safe=!away&&!!(save.bosses&1<<region)
         aura.position.copy(lightAnchor)
         aura.material.color.setHex(safe?0x68ffdf:0xffae52)
         aura.material.opacity=(safe?.49:.12)+night*.23
         if(safe&&dist<7)scene.userData.haven=true
-        event.label=safe?'Talk to '+name+' · Mana sanctuary':'Talk to '+name
+        event.label=safe?'Talk to '+name+' · Mana sanctuary':'Talk to '+name+' · '+activity
       }
     })
   })))

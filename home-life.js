@@ -1,3 +1,6 @@
+import {sanctuaryPanel} from './dragon-sanctuary.js'
+import {activities} from './settlement.js'
+import {settlementBook} from './settlement-ui.js'
 import {extraTabs,guildBar,guildPage} from './construction-ui.js'
 import {fittings,jobFor,specialized,enqueue,queuePlan,projectXP} from './construction.js'
 import {dialog} from './ui.js'
@@ -13,6 +16,7 @@ export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,r
  const data=save.homestead
  let tab='Rooms',section='Materials',batch=1
  const c=save.construction,improvement=k=>c.upgrades[k]||0
+ const book=settlementBook({save,skills,estate,clear,sound,persist,canDecorate,decorate,open})
  const atBench=()=>estate.keep.station(p)?.key==='Joiner'
  function open(){
    clear()
@@ -37,6 +41,7 @@ export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,r
    }).join('')
    const box=dialog('Cypress Rise',`<section class="estate">
     ${guildBar(save,skills)}
+    <button data-town>Settlement <span>Fields · Trades · Residents · Market ›</span></button>
     ${extraTabs.includes(tab)?'':`<div class="sitePlan">${portrait(shells[n]||'Keep')}<div><h3>${next?'Build '+next.toLowerCase():'Crown keep complete'}</h3>
     <p>Nell · “${hint}”</p></div>
     ${here?`<button data-start ${save.logs<cost?'disabled':''}>${next?(n?'Upgrade':'Build'):'Craft ward'} · ${inventory({logs:cost})}</button>`:
@@ -50,6 +55,7 @@ export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,r
      for(const b of box.querySelectorAll('[data-'+attr+']'))b.onclick=()=>fn(b.dataset[attr])
    }
    const redraw=()=>{const y=box.scrollTop;persist();open();box.scrollTop=y}
+   bind('town',()=>book('Residents'))
    bind('skills',()=>{box.close();skills.focus('construction')})
    bind('section',key=>{section=key;open()})
    bind('batch',n=>{batch=Number(n);open()})
@@ -93,12 +99,16 @@ export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,r
    const box=dialog('Dragon den',`<section class="den">${portrait('Roost')}
     <p>Bond ${Math.floor(save.dragon.bond)} / 100 · Stay in the den until the exercise ends.</p>
     ${['fetch','train'].map((k,i)=>'<button data-drill="'+k+'" '+(remaining(k)>0?'disabled':'')+'>'+(i?'Target drill · '+(45+20*improvement('Roost'))+' dragon XP':'Play fetch · 8 bond')+(remaining(k)>0?' · '+remaining(k)+'s':'')+'</button>').join('')}</section>`,null,'Cypress Rise')
+   const sanctuary=document.createElement('div')
+   box.querySelector('.den').append(sanctuary)
+   sanctuaryPanel(sanctuary,save,dragon,true)
    for(const button of box.querySelectorAll('[data-drill]'))button.onclick=()=>{
      const kind=button.dataset.drill,fetch=kind==='fetch'
      box.close()
      estate.play(kind,p,()=>{
        data.ready[kind]=save.worldTime+65
        const xp=(fetch?15:45)+20*improvement('Roost')
+       dragon.relate(fetch?'play':'train')
        dragon.train(xp)
        hud.toast((fetch?'Perfect catch':'Three bullseyes')+' · +'+xp+' dragon XP')
        dragon.earn(fetch?8:3);persist();sound('take')
@@ -155,7 +165,10 @@ export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,r
    gain(skill,30+(key==='Library'?25*improvement(key):0),msg)
    return msg
  }
- function interact(key){
+ function interact(key,field){
+   if(key==='Eyrie')return rideOn(3)
+   if(key==='FourPoster')return rest()
+   if(activities[key])return book(activities[key],undefined,field)
    if(key==='Joiner'){tab='Workshop';section='Materials';return open()}
    if(['Vesper','Meridian','Mill'].includes(key)){
      if(remaining(key)>0){wait(key);return}
@@ -201,5 +214,5 @@ export function homeLife({decorate,canDecorate,save,p,hud,skills,estate,dragon,r
    }
    fx.emit(p,0xffcc72,1.36);sound('take')
  }
- return {open,interact,remaining}
+ return {open,interact,remaining,market:region=>book('Trade',region)}
 }

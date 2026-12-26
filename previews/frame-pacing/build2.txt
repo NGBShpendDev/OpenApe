@@ -1,0 +1,6 @@
+Idle callback ms 0.4
+Terrain worker true
+Cold 6887 ms 63549 KiB
+village {"adapter":"ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)","gpu":[6.68,11],"programs":164,"px":[1600,900],"dist":18,"peak":1,"burst":639,"fps":102.6,"frame":[8.7,14.7,40.8],"overBudget":6,"late":3,"simulation":[2.2,4.7,6.2],"render":[4.9,9.3,28.9],"calls":341.16,"triangles":1239967.87}
+battle {"adapter":"ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)","gpu":[7.22,10.78],"programs":171,"px":[1600,900],"dist":0,"peak":12,"burst":210,"fps":108.8,"frame":[7.8,13.9,64.6],"overBudget":3,"late":3,"simulation":[1.9,5,7.3],"render":[3.9,6.8,54],"calls":329.23,"triangles":927329.33}
+flight {"adapter":"ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)","gpu":[5.35,8.59],"programs":175,"px":[1600,900],"dist":108,"peak":1,"burst":81,"fps":102.6,"frame":[8,14.7,55.3],"overBudget":8,"late":6,"simulation":[2.5,5.3,9.4],"render":[4,9.8,50.9],"calls":379.98,"triangles":1464565.81}

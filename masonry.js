@@ -5,12 +5,12 @@ import {deck} from './castle-layout.js'
 
 // The GLB holds one copy of each independent skin, floor, window and roof.
 // Combine just the chosen parts on changes, then share them across placements.
-export async function masonry({load,craft,courts,low,kit,disk,metal,pieces,floors}){
+export async function masonry({load,craft,courts,settlers,low,kit,disk,metal,pieces,floors}){
  const source=await load('home/masonry'),variants=new Map(),original=new Map(),built=new Map()
  const overlay=new T.Mesh(undefined,metal)
  overlay.receiveShadow=true;overlay.visible=false;overlay.name='FloorFinish'
  floors.add(overlay)
- for(const m of [...source.children,...courts.children]){
+ for(const m of [...source.children,...courts.children,...settlers.children]){
    const [key,kind]=m.name.split('_')
    if(!variants.has(key))variants.set(key,[])
    variants.get(key).push({kind,geometry:m.geometry})
@@ -57,6 +57,7 @@ export async function masonry({load,craft,courts,low,kit,disk,metal,pieces,floor
      }else if(building(id)){
        for(const key of ['Floor','Left','Right','Front','Back','Roof'])append(key)
        if(lookout(id)){
+         if(id==='Moonspire')append('Gallery',deck[1]-deck[0])
          append('Deck',deck[lookout(id)]-deck[0])
          group.add(part(disk.clone(),'Lift',.026))
        }
@@ -121,7 +122,7 @@ export async function masonry({load,craft,courts,low,kit,disk,metal,pieces,floor
    for(const m of group.children){
      const role=m.userData.role
      if(mode==='outside'){m.visible=role==='Outside'||role.endsWith('Hand');continue}
-     m.visible=role==='Floor'||role==='Lift'||!role||mode==='lookout'&&role==='Deck'
+     m.visible=role==='Floor'||role==='Lift'||!role||mode==='lookout'&&role==='Deck'||mode==='gallery'&&role==='Gallery'
      if(mode==='inside'&&!rel&&['Left','Right','Back','Front'].includes(role)){
        m.visible=true;m.scale.y=.12
      }

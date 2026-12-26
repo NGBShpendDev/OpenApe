@@ -1,3 +1,5 @@
+import {duelPose} from './duel-motion.js'
+import {branchPose} from './branch-motion.js'
 import {MathUtils} from 'three'
 const {smoothstep:s}=MathUtils
 const {sin,PI}=Math
@@ -10,6 +12,8 @@ export function techniquePose(a){
  if(!a)return rest
  const {m,age:t,chain}=a,f=m.form,c=m.contact,d=m.duration
  const pose={...rest}
+ if(m.duel)return duelPose(a,pose)
+ if(m.art)return branchPose(a,pose)
  const spin=f==='spin'||f==='cut'&&chain===2
  const weight=s(t,0,c*.55)*(1-s(t,d*.76,d))
  const stroke=at=>s(t,at-Math.min(.19,c*.72),at+.045)*(1-s(t,at+.08,Math.min(d,at+.36)))

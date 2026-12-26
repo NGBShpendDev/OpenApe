@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+import {accessories} from '../../wardrobe.js'
 import {createHero} from '../../hero.js'
 import {load} from '../../scene.js'
 import {loadKit,displayPart} from './tide.js'
@@ -49,12 +50,12 @@ export async function studio(){
     }
     const {weapon}=loadout(gear)
     const aspect=width/height,figure=hero.root.visible,detail=view==='detail'
-    const span=view==='piece'?Math.max(2.7,2.55/aspect):view==='cloak'?Math.max(1.49,1.23/aspect):
+    const span=view==='piece'?Math.max(2.7,2.55/aspect):view==='cloak'?Math.max(1.86,1.23/aspect):
       figure?Math.max(3.26,2.48/aspect):detail?Math.max(.97,.84/aspect):Math.max(2.69,1.36/aspect)
     const top=span*.5*zoom,right=top*aspect
     Object.assign(camera,{left:-right,right,top,bottom:-top})
     camera.updateProjectionMatrix()
-    const y=view==='piece'?0:view==='cloak'?1.015:figure?1.33:detail?weapon.id==='frost'?1.008:weapon.focus-.081:.244
+    const y=view==='piece'?0:view==='cloak'?.976:figure?1.33:detail?weapon.id==='frost'?1.008:weapon.focus-.081:.244
     camera.position.set(5*Math.sin(facing)*Math.cos(pitch),y+5*Math.sin(pitch),5*Math.cos(facing)*Math.cos(pitch))
     camera.lookAt(0,y,0)
     renderer.render(scene,camera)
@@ -68,16 +69,26 @@ export async function studio(){
     renderer.setSize(Math.round(w*ratio),Math.round(h*ratio),false)
     redraw()
   }
-  function show(data,mode,crowned=false,step=0,slot){
+  function show(data,mode,crowned=false,step=0,slot,ranks,look){
     const previous=view,from=angle
     gear=data;view=mode==='piece'&&!data[slot]?'front':mode
     const figure=['figure','front','cloak'].includes(view),detail=view==='detail'
-    hero.equip(data)
+    const robe=slot==='chest'||slot==='outfit'
+    // Inspect the underlying outfit independently of the equipped outer robe.
+    hero.equip(slot==='outfit'&&['piece','cloak'].includes(view)?{...data,chest:null}:data,ranks,look)
     hero.update(0,1.36,{crowned})
     hero.root.visible=figure
     if(prop)scene.remove(prop)
     if(view==='piece'){
-      prop=displayPart(kit,data[slot])
+      if(robe){
+        hero.root.updateMatrixWorld(true)
+        const garment=hero.robe.clone()
+        garment.bindMode=T.DetachedBindMode
+        garment.bindMatrixInverse.copy(hero.robe.bindMatrixInverse)
+        garment.applyMatrix4(hero.robe.parent.matrixWorld)
+        prop=new T.Group()
+        prop.add(garment)
+      }else prop=accessories[slot]?hero.accessory(slot):displayPart(kit,data[slot])
       const bounds=new T.Box3().setFromObject(prop,true)
       const scale=1/bounds.getBoundingSphere(new T.Sphere()).radius
       prop.position.sub(bounds.getCenter(new T.Vector3())).multiplyScalar(scale)

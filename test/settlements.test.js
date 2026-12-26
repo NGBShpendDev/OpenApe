@@ -220,3 +220,47 @@ test('Rootbound claw reaches the floor at telegraph expiry without offsetting th
  }
  assert.deepEqual(shared.values,source)
 })
+
+test('High Road rigs keep both levels of detail intact through charge, release and collapse',async()=>{
+ const {districts}=await import('../marches.js')
+ const {species,embody}=await import('../highborn.js')
+ const gear=await load('highborn/crests')
+ const mesh=(kit,key)=>new T.Mesh(kit.getObjectByName(key).geometry)
+ for(const d of districts){
+   const name=species[d.i],master=await load('highborn/'+name)
+   const e={x:d.i,rank:'warden',pos:new T.Vector3(),o:new T.Group(),turn:3,phase:3,attack:{gesture:4},duration:1,wind:1}
+   const p=new T.Vector3()
+   embody(e,d,[master,gear],mesh,p,false)
+   const skin=e.o.getObjectByName(name)
+   assert.notEqual(skin.skeleton,master.getObjectByName(name).skeleton)
+   assert.ok(skin.material.map)
+   for(const range of [6,28]){
+     p.z=range
+     for(let f=0;f<=32;f++){
+       e.wind=1-f/32
+       e.o.animate('special',1/32)
+       if(f!==22&&f!==32)continue
+       e.o.updateMatrixWorld(true)
+       const {index,attributes:{position}}=skin.geometry
+       assert.equal(index.count>60000,range===6)
+       // A hard left/right weight split can pull adjacent root tips apart.
+       const posed=new Float32Array(position.count*3),v=new T.Vector3()
+       for(let j=0;j<position.count;j++)skin.getVertexPosition(j,v).toArray(posed,j*3)
+       const a=new T.Vector3(),b=new T.Vector3()
+       let tear=0
+       for(let j=0;j<index.count;j++){
+         const x=index.getX(j),y=index.getX(j%3===2?j-2:j+1)
+         const before=a.fromBufferAttribute(position,x).distanceTo(b.fromBufferAttribute(position,y))
+         if(before<.015)tear=Math.max(tear,a.fromArray(posed,x*3).distanceTo(b.fromArray(posed,y*3))-before)
+       }
+       assert.ok(tear<.09,d.village+' · '+range+' m · '+f+' · '+tear)
+     }
+   }
+   e.attack=null
+   for(let j=0;j<42;j++)e.o.animate('death',1/30)
+   assert.ok(e.o.children[0].scale.x<.04)
+   e.o.animate('idle',1/30)
+   assert.equal(e.o.children[0].scale.x,1)
+   e.o.userData.release()
+ }
+})

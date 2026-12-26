@@ -1,3 +1,5 @@
+import {styleSlots,accessoryKey,cuts} from './wardrobe.js'
+import {patterns} from './settlement.js'
 import {gearCatalog,recipes,synergy,maxForge} from './equipment.js'
 import {targetSlot,slotNames} from './tide.js'
 import {sound} from './foley.js'
@@ -7,7 +9,7 @@ const labels={logs:'Logs',herbs:'Herbs',fish:'Fish',meals:'Meals',ward:'Wards'}
 const units={damage:'% damage',guard:'% resist',mana:' mana/s',health:' health',stamina:' stamina/s'}
 const format=(key,n)=>(n>0?'+':'')+n+units[key]
 const formatAll=stats=>Object.entries(stats).map(([k,n])=>format(k,n)).join(' · ')
-const filters={all:'All',owned:'Owned',weapon:'Weapons',outfit:'Outfits',armor:'Armor',jewels:'Jewelry',craft:'Recipes'}
+const filters={all:'All',owned:'Owned',weapon:'Weapons',outfit:'Robes',armor:'Armor',jewels:'Jewelry',craft:'Recipes'}
 const eligible=(item,f,bag)=>f==='all'||f===item.slot||f==='armor'&&['helmet','chest','gloves','boots'].includes(item.slot)||f==='jewels'&&['ring','amulet'].includes(item.slot)||f==='craft'&&item.id in recipes||f==='owned'&&Object.hasOwn(bag.owned,item.id)
 
 export function workshop(root,save,bag,apply,inspect,back,id='tideglass'){
@@ -27,6 +29,7 @@ export function workshop(root,save,bag,apply,inspect,back,id='tideglass'){
    const list=items.filter(item=>eligible(item,filter,bag))
    if(!list.some(item=>item.id===id))id=list[0].id
    const item=gearCatalog[id],job=bag.plan(id)
+   const legendary=bag.inventory.find(id,[Object.values(save.inventory.worn),...bag.inventory.carried()])?.artisan?.legendary
    const preview={...save.gear,[targetSlot(save.gear,item)]:id}
    const next=bag.totals(preview),bonus=synergy(preview)
    find('header small').textContent=Object.keys(bag.owned).length+' / '+items.length+' collected'
@@ -39,9 +42,12 @@ export function workshop(root,save,bag,apply,inspect,back,id='tideglass'){
        ${img(k)}<span>${it.name}${rank(k)}</span><small>${state}</small></button>`
    }).join('')
    find('.savedSets').innerHTML='<h3>Saved loadouts</h3>'+bag.presets.map((pair,i)=>{
-     const same=pair&&Object.keys(slotNames).every(s=>pair[s]===save.gear[s])
+     const look=bag.presetLooks[i]
+     const same=pair&&[...Object.keys(styleSlots),'color'].every(k=>look[k]===bag.look[k])&&Object.keys(slotNames).every(s=>pair[s]===save.gear[s])
+     const custom=Object.keys(styleSlots).filter(k=>look[k]).map(k=>cuts[accessoryKey(pair,k,look)].name+' '+styleSlots[k].toLowerCase())
+     if(look.color)custom.push(`<i style="display:inline-block;width:10px;height:10px;border:1px solid #ebcf95;background:${look.color}"></i> ${look.color.toUpperCase()}`)
      return `<div><b>0${i+1}</b>${pair?img(pair.weapon)+img(pair.outfit):''}
-       <span>${pair?gearCatalog[pair.weapon].name+' · '+gearCatalog[pair.outfit].name+' · '+Object.keys(pair).length+' pieces':'Empty loadout'}</span>
+       <span>${pair?gearCatalog[pair.weapon].name+' · '+gearCatalog[pair.outfit].name+' · '+Object.keys(pair).length+' pieces':'Empty loadout'}${pair&&custom.length?'<small>'+custom.join(' · ')+'</small>':''}</span>
        <button data-store="${i}" ${same?'disabled':''}>${pair?'Overwrite':'Save worn'}</button>
        ${pair?`<button data-wear="${i}" ${same?'disabled':''}>${same?'Active':'Wear'}</button>`:''}</div>`
    }).join('')
@@ -53,8 +59,8 @@ export function workshop(root,save,bag,apply,inspect,back,id='tideglass'){
      `<span class="${save[key]>=n?'':'loss'}">${labels[key]} <b>${save[key]||0} / ${n}</b></span>`).join(''):''
    find('.pattern').style.setProperty('--jewel',item.rarity.color)
    find('.pattern').innerHTML=`<div class="sample">${img(id)}</div>
-     <small>${item.rarity.name} · ${item.kind} · Level ${bag.required(id)}</small>
-     <h3>${item.name}${rank(id)}</h3>
+     <small>${legendary?"Legendary":item.rarity.name} · ${item.kind} · Level ${bag.required(id)}</small>
+     <h3>${legendary?patterns[item.slot][0]+" · ":""}${item.name}${rank(id)}</h3>
      <p>${formatAll(bag.itemStats(id))||'Standard issue'}</p>
      ${bonus?`<p class="gain">${bonus.name} · ${formatAll(bonus.stats)}</p>`:id in recipes?'<p>Pair Duskflight with Tideglass or Stormbell for a set bonus.</p>':''}
      ${changes?`<div class="compareGear">If equipped ${changes}</div>`:''}

@@ -15,20 +15,22 @@ export function terrainMaterial(tex,player,weather,low){
     s.vertexShader=`
       attribute float road;
       attribute vec4 region;
+      attribute vec3 earthTint;
       varying vec4 vTerrain,vRegion;
-      varying vec3 vGround;
+      varying vec3 vGround,vTint;
     `+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vTerrain=vec4(position,road);
       vRegion=region;
       vGround=normal;
+      vTint=earthTint;
     `)
     s.fragmentShader=`
       uniform sampler2D setts,courses,soil,bedding,fracture;
       uniform vec3 walker;
       uniform vec4 conditions;
       varying vec4 vTerrain,vRegion;
-      varying vec3 vGround;
+      varying vec3 vGround,vTint;
     `+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 q=vTerrain.xz;
       float vUp=normalize(vGround).y;
@@ -78,6 +80,14 @@ export function terrainMaterial(tex,player,weather,low){
         shade=mix(shade,vec3(.044,.049,.054),vRegion.w);
         shade*=clamp(.11+1.24*strata+.43*grit,.13,1.72);
         diffuseColor.rgb=mix(diffuseColor.rgb,shade,cliff*.94);
+      }
+      if(vTint.r>.01){
+        vec3 marl=vTint*vTint*(.25+.71*grit)*(.63+.55*stones);
+        float dune=smoothstep(.68,.84,vTint.r)*(1.-smoothstep(.31,.62,vTint.b));
+        float ripple=.5+.5*sin(q.x*3.8+sin(q.y*.94+drift.x)*1.3+q.y*1.2);
+        marl*=1.+dune*(.22*ripple-.11);
+        float pigment=.32+.49*dune-.19*cliff;
+        diffuseColor.rgb=mix(diffuseColor.rgb,marl,pigment*dry*(1.-path*.78));
       }
       float gritMask=mix(.21,.72,path)+.28*cliff;
       diffuseColor.rgb*=max(.63,1.+(stones-.5)*gritMask);

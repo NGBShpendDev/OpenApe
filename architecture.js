@@ -44,7 +44,14 @@ export const courts={
  Peonies:['Peony border',2.4,.88,1.07],GroveGate:['Wisteria arbor',4,1.36,4.05],
  BeaconLamp:['Trident lamp',1.16,.68,4.14]
 }
-export const modules={...courts,...guild,
+export const hamlet={
+ Croft:['Rose cottage',4,4,6.3],Smithhall:['Foundry workshop',5.4,4.6,7.4],Manor:['Highgarden manor',7,5.4,6.7],
+ Moonspire:['Astral tower',4.8,4.8,13.5,2],Citadel:['Crown bastion',6,6,7.9,1],
+ Footing:['Inlaid foundation',2,2,.08],Span:['Lantern bridge',4,2.4,1.7],Wardwall:['Banner curtain wall',4,.66,3.24],
+ Allotment:['Raised crop bed',3.1,1.88,.54],Rosewalk:['Rose garden',3,.76,1.34],
+ Eyrie:['Dragon roost platform',4,4,2.59],Bazaar:['River market stall',3.2,1.8,2.87]
+}
+export const modules={...courts,...guild,...hamlet,
  Parlor:['Garden room',4.4,4.4,6.7],Orangery:['Orangery',6,4.6,6.7],
  Turret:['Lantern tower',4,4,6.6,1],Belfry:['High spire',4.4,4.4,12.7,2],
  MoonGate:['Moon gate',3.6,.68,4.4],Rampart:['Castle wall',3,.52,2.53],
@@ -53,11 +60,11 @@ export const modules={...courts,...guild,
 }
 export const plot={half:19,min:29,max:55}
 export const structure=id=>Object.hasOwn(modules,id)
-export const building=id=>['Parlor','Orangery','Turret','Belfry','GrandHall','Crossing','StarHouse','Horloge'].includes(id)
+export const building=id=>['Parlor','Orangery','Turret','Belfry','GrandHall','Crossing','StarHouse','Horloge','Croft','Manor','Smithhall','Citadel','Moonspire'].includes(id)
 export const lookout=id=>modules[id]?.[4]||0
-export const path=id=>['Pavers','Rosette','Parterre'].includes(id)
+export const path=id=>['Footing','Pavers','Rosette','Parterre'].includes(id)
 export const gateway=id=>['MoonGate','Portcullis','GroveGate'].includes(id)
-export const linear=id=>path(id)||['Rampart','Hedge','Balustrade','Peonies','CypressPair','BeaconLamp','Sentry'].includes(id)
+export const linear=id=>path(id)||['Span','Wardwall','Rosewalk','Rampart','Hedge','Balustrade','Peonies','CypressPair','BeaconLamp','Sentry'].includes(id)
 const {sin,cos,abs}=Math
 export function local(o,p){
  const x=p.x-o.x,z=p.z-o.z
@@ -72,7 +79,9 @@ export function blocks(o){
  function part(x,z,w,d){
    out.push({x:o.x+x*cos(a)+z*sin(a),z:o.z-x*sin(a)+z*cos(a),w,d,a})
  }
- if(o.type==='Willow')part(0,0,.63,.63)
+ if(o.type==='Span')for(const s of [-1,1])part(0,s*1.1,4,.2)
+ else if(o.type==='Eyrie')for(const s of [-1,1])part(s*1.26,1.1,.51,.51)
+ else if(o.type==='Willow')part(0,0,.63,.63)
  else if(gateway(o.type)){
    const [offset,width,depth]=o.type==='Portcullis'?[2.07,1.74,1.74]:o.type==='GroveGate'?[1.6,.62,.63]:[1.5,.5,.52]
    for(const s of [-1,1])part(offset*s,0,width,depth)

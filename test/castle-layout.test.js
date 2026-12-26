@@ -51,7 +51,7 @@ test('Fully furnishing the cottage leaves room in the save for later unlocks',()
 test('The interior kit contains the furniture, upper architecture and catalog images',()=>{
  const read=file=>readFileSync(new URL('../art/home/'+file,import.meta.url))
  const gltf=name=>{const b=read(name+'.glb');return JSON.parse(b.subarray(20,20+b.readUInt32LE(12)))}
- const ids=new Set([...gltf('atelier').nodes,...gltf('courts').nodes].map(o=>o.name))
+ const ids=new Set([...gltf('settlers').nodes,...gltf('atelier').nodes,...gltf('courts').nodes].map(o=>o.name))
  for(const type of [...Object.keys(collection),...Object.keys(originals)]){
    if(['Guardian','Silk'].includes(type)){
      const model=gltf(type)

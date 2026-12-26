@@ -1,3 +1,4 @@
+import {shrines} from './wilds/regions.js'
 import {crossings} from './crossing.js'
 import {vaults} from './depths.js'
 import {weights} from './biomes.js'
@@ -11,7 +12,7 @@ export const glades = [[0,7,14,1.32],[-40,-18,9,1.6],[43,-25,9,1],[0,-74,16,2.5]
   [-111,-81,11,1.9],[112,-91,11,2.1],[-36,129,11,.74],[85,117,11,2.3]]
 const arenas=[[-270,0,22,6.2],[270,0,22,4.1],[0,270,22,2.1],[0,-300,25,7.6]]
 const gates=vaults.map(d=>d.gate)
-const waypoints=[...crossings.map(d=>[d.x,d.z,14,1.6]),...arenas,...gates.map(([x,z])=>[x,z,7,1.6]),...wrecks.map(([,x,z])=>[x,z,8,1.6])]
+const waypoints=[...shrines.map(s=>[s.x,s.z,6,s.y]),...crossings.map(d=>[d.x,d.z,14,1.6]),...arenas,...gates.map(([x,z])=>[x,z,7,1.6]),...wrecks.map(([,x,z])=>[x,z,8,1.6])]
 for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) {
   waypoints.push([a*180,b*180,9,1.6],[a*220,b*220,10,2.1])
 }

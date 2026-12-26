@@ -214,8 +214,12 @@ test('Mudtopia playthrough and save reload', {
           if(button.disabled)throw Error('Cannot learn '+art+' talent '+index)
           button.click()
         }
-        const speed=['magic','vitality','dragon'].includes(art)?1.5:1.65
-        if(skills.points(art)!==0||!skills.has(art)||skills.speed(art)!==speed||skills.power(art)<2.15-1e-6)
+        // 6000 XP passes level 21. Account for the earned speed honours
+        // and mastery ranks as well as each tree's own passive budget.
+        const level=skills.level(art),honours=[25,50,75,99].filter(n=>level>=n).length
+        const speed=(['magic','vitality','dragon'].includes(art)?1.5:1.65)+honours*.05
+        const power=(art==='magic'?1.95:['taming','vitality'].includes(art)?2.3:2.15)+.005*(level-21)
+        if(level<21||skills.points(art)!==0||!skills.has(art)||Math.abs(skills.speed(art)-speed)>1e-6||!(skills.power(art)>=power-1e-6))
           throw Error('Talent bonuses for '+art)
       }
       if(count()!==schools+180)throw Error('Talent total')

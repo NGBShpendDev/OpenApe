@@ -5,7 +5,7 @@ import {sound} from './foley.js'
 
 // One active formation per mount. A target in overlapping circles gets the
 // hit only once. Every ray must clear the terrain and nearby structures.
-export function aerialCombat({scene,camera,dragon,aim,p,fx,hud,enemies,blocked,damage,solids,floor,reduced,low}){
+export function aerialCombat({chain,scene,camera,dragon,aim,p,fx,hud,enemies,blocked,damage,solids,floor,reduced,low}){
  const {id,tint,core}=dragon.element,move=sortie(id)
  const dark=id==='dark',ice=id==='ice'
  const draw=aerialFx(scene,dragon.element,low)
@@ -48,7 +48,7 @@ export function aerialCombat({scene,camera,dragon,aim,p,fx,hud,enemies,blocked,d
      if(!clear(point,impact))return
    }
    if(damage(e,8,1,{amount:move.power,label:move.name,color:core})){
-     if(!struck.size)dragon.train(16)
+     if(!struck.size){dragon.train(16);chain?.('volley')}
      struck.add(e)
    }
  }

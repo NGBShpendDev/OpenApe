@@ -5,7 +5,7 @@ export function companionBook({k,save,buddy,show,close,btn,persist,chronicle,bac
    const ops={back,leave:close},nav=chronicle.nav('koda',ops)
    const b=bond(k),mode=k.mode||'assist'
    const list=[
-     [1,'Tide spark',b.power+' damage every '+b.interval+'s'+(b.level>=5?' · Arcs to a second foe':''),'spark'],
+     [1,'Tide spark',b.power+' damage every '+b.interval+'s'+(b.level>=5?' · Arcs to a second foe':' · Chain at Lv 5'),'spark'],
      [2,'Shellguard','Blocks a hit every '+b.ward+'s','guard'],
      [3,'Spring water','Heals '+b.heal+' HP below '+(mode==='guard'?68:46)+'% · 26s','heal'],
      [4,'Bellstorm','7 in battle · '+b.storm+' damage + chain · 17s','storm']
@@ -36,7 +36,7 @@ export function companionBook({k,save,buddy,show,close,btn,persist,chronicle,bac
      <div class="kbHero"><img src="art/koda/storm.png" alt="Koda casting">
        <div class="kbLevel"><b>Level ${b.level}</b><span>${b.next?b.xp+' / '+b.next+' XP':'Mastered'}</span>
        <progress aria-label="Koda experience" value="${b.progress}" max="1"></progress>
-       <small>Earn XP from victories, trades and memories together.</small></div>
+       <small>Win fights, finish trades and recover memories together.</small></div>
      </div>
      <div class="kbKit"><div class="kbTabs">${modes}</div>
      <p>${mode==='peace'?'Travel together with combat abilities off.':mode==='guard'?'Koda attacks less often and heals earlier.':'Koda targets engaged foes and favors your lock.'}</p>

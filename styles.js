@@ -139,7 +139,8 @@ export function createSchools(save,skills,persist){
  function trainingBonus(id){
    // Magic scales through its existing levels. Additional technique talents
    // keep the other disciplines competitive as the campaign progresses.
-   return Math.max(0,Math.min(6,learned(id).length)-1)*10
+   // Staff commits to close range and spends two cuts building Thresh.
+   return Math.max(0,Math.min(6,learned(id).length)-1)*(id==='staff'?12:10)
  }
  const record=id=>id==='magic'?save.skills.magic:data[id]
  const equipped=id=>chosen(record(id))

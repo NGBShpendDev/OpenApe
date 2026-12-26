@@ -24,8 +24,8 @@ export function steer(v,x,z,target,air,dt){
 }
 
 export function stride(){
- let tired=false,slide=0,start=0,braking=false
- const neutral={grade:0,wade:0,care:0,edge:0,brake:0,dive:0,bound:0,spring:0,pivot:0,quick:false}
+ let tired=false,slide=0,start=0,braking=false,pace=1
+ const neutral={grade:0,wade:0,care:0,edge:0,brake:0,dive:0,bound:0,spring:0,quick:false}
  const state={...neutral,cut:false,chain:0,weight:0,
    // Sample grade in the actual travel direction, ignoring cliffs. Ramps
    // change the target speed smoothly, never the fixed vault trajectory.
@@ -47,7 +47,14 @@ export function stride(){
      state.brake=move||air||!active?0:max(0,state.brake-dt/.32)
      state.spring=air?max(0,state.spring-dt/.52):0
      state.bound=air?max(0,state.bound-dt/.44):0
-     return active&&!air?(care?.39:1)*(1-state.grade*.42):1
+     // Wind into the low gait over one plant. Take shorter, quicker steps
+     // across a reversal and push off in the new direction immediately.
+     const speed=hypot(v.x,v.z)
+     const facing=speed>.5?(dir.x*v.x+dir.z*v.z)/speed:1
+     const brakingTurn=max(0,-facing)*min(1,speed/6)
+     const target=care?.39:1-.27*brakingTurn
+     pace=active&&!air?pace+(target-pace)*(1-exp(-dt*(care?19:14))):1
+     return active&&!air?pace*(1-state.grade*.42):1
    },
    carve(v,dir,dt,jump){
      if(!slide)return
@@ -62,7 +69,7 @@ export function stride(){
      }
    },
    reset(){
-     Object.assign(state,neutral);braking=tired=false;slide=state.chain=state.weight=0;state.cut=false
+     Object.assign(state,neutral);pace=1;braking=tired=false;slide=state.chain=state.weight=0;state.cut=false
    },
    sprint(held,energy){
      if(!held||energy>=19)tired=false

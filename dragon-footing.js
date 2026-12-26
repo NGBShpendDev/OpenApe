@@ -19,7 +19,7 @@ export function dragonFooting(kind,root,model,b,floor){
  const a=vec(),d=vec(),err=vec(),goal=vec(),axis=new T.Vector3(1,0,0)
  const spin=quat(),parent=quat(),lower=quat(),padRotation=quat(),flat=quat(),euler=new T.Euler()
  const last=vec(),inverse=new T.Matrix4()
- let active=false,pitch=0,bank=0,heave=0,twist=0,sway=0,lean=0,lastYaw=0,lastScale=0
+ let effort=0,inertia=0,lastSpeed=0,active=false,pitch=0,bank=0,heave=0,twist=0,sway=0,lean=0,lastYaw=0,lastScale=0
 
  function solve(leg,blend){
    const {upper,shin,paw,pad,target}=leg
@@ -131,8 +131,19 @@ export function dragonFooting(kind,root,model,b,floor){
    const settle=reset?1:1-exp(-dt*10)
    sway=lerp(sway,clamp(.052*balance+.11*bank+.019*pace*(flight?.turnRate||0),-.105,.105),settle)
    lean=lerp(lean,.037*load+.12*pitch+.052*frame.load,settle)
+   // Transfer weight uphill through the hind legs. On a stop the chest
+   // absorbs momentum first, then the spine and neck settle over the paws.
+   const acceleration=reset?0:(frame.speed-lastSpeed)/max(.001,dt)
+   lastSpeed=frame.speed
+   inertia=lerp(inertia,clamp(acceleration/22,-1,1),reset?1:1-exp(-dt*7))
+   effort=lerp(effort,clamp(slope*2.7,-1,1)*pace,settle)
+   const drive=(.083*effort+.041*inertia)*blend
+   b.Withers.rotation.x+=drive
+   b.Neck.rotation.x-=.68*drive
+   b.Tail0.rotation.x-=drive*.81
+   pelvis.rotateX(-.42*drive)
    model.position.x=sway*blend
-   model.position.z=lean*blend
+   model.position.z=(lean+.064*inertia-.08*effort)*blend
    const gap=clamp((center-pos.y)/scale,-.28,.28)
    frame.pitch+=pitch*blend
    frame.bank+=bank*blend
@@ -158,7 +169,12 @@ export function dragonFooting(kind,root,model,b,floor){
      const top=max(leg.ground,toe-grade*h,heel+grade*h,right-tilt*w,left+tilt*w)
      const rise=min(.065*scale,.68*(top-leg.ground))
      const swing=leg.lift
-     target.y=leg.ground+rise+scale*(.008+swing*(.145+.115*frame.run))
+     const ahead=h+.28*scale*pace
+     const ledge=swing>.01?clamp((floor(x+fx*ahead,z+fz*ahead)-leg.ground)/scale,0,.32):0
+     const clearance=swing*(.145+.115*frame.run+ledge+.068*abs(effort))
+     leg.upper.position.z+=blend*(ledge*swing*.34+.038*effort*(leg.front?swing:-leg.weight))
+     leg.upper.updateMatrixWorld(true)
+     target.y=leg.ground+rise+scale*(.008+clearance)
      const curl=-.36*sin(frame.steps[leg.name].phase)*swing
      padRotation.setFromEuler(euler.set(atan(grade)+curl,atan(tilt),0)).premultiply(flat)
      solve(leg,blend)

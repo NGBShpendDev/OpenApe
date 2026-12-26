@@ -1,6 +1,6 @@
 import {schools,magePiece} from './mages.js'
 // Stable keys are shared by saves, Blender meshes, drop pools and item portraits.
-export const slotNames={weapon:'Weapons',outfit:'Outfits',helmet:'Helmets',chest:'Chest',gloves:'Gloves',boots:'Boots',ring:'Ring I',ring2:'Ring II',amulet:'Amulets'}
+export const slotNames={weapon:'Weapons',outfit:'Robes',helmet:'Wizard hats',chest:'Overrobes',gloves:'Gloves',boots:'Boots',ring:'Ring I',ring2:'Ring II',amulet:'Amulets'}
 export const parts=['helmet','chest','gloves','boots','ring','amulet']
 export const sockets=[...parts,'ring2']
 export const baseSlot=k=>k==='ring2'?'ring':k
@@ -23,7 +23,7 @@ export function regionFor(e){
  return orders[e.boss||(e.coast!=null?e.element:e.dungeon?e.vault+1:styles[e.id])||0]||orders[0]
 }
 const cost={helmet:1,chest:1.5,boots:.8,gloves:.85,ring:1.1,amulet:1.3,weapon:2}
-const nouns=['Helm','Cuirass','Grips','Treads','Signet','Pendant']
+const nouns=['Wizard Hat','War Robe','Gloves','Boots','Signet','Pendant']
 export const additions=Object.fromEntries([...parts,'weapon'].map((slot,j)=>[slot,orders.map((s,index)=>{
  const t=s.tier,attack=[6,20,15,11,27][index]
  const stats=[

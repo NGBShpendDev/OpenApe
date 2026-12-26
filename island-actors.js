@@ -73,7 +73,7 @@ export function resident({source,i,j,event,gear,low,local}){
  const detail=local?.fitLOD?.()
  actions(person.anim,i)
  const [z,y,k,width]=local?.fit??fittings.fits[name]
- const cap=gear('Cap'+i),cape=gear('Mantle'+j),tool=gear('Tool'+(j?7+j:i))
+ const cap=gear('Cap'+i),cape=gear('Mantle'+j),tool=gear('Tool'+(local?.tool??(j?7+j:i)))
  cap.position.set(0,h*y,h*z);cap.scale.setScalar(h*k/1.83)
  if(local?.fit)cap.rotation.x=-.15
  bones.head.attach(cap)

@@ -8,7 +8,7 @@ test('Six Magic talents keep their casting benefits within the level 7 spell dam
  assert.equal(tree.strength('magic'),1)
  tree.award('magic',threshold(7))
  for(let i=0;i<6;i++)assert.ok(tree.learn('magic',i))
- assert.ok(Math.abs(tree.strength('magic')-1.52)<1e-6)
+ assert.ok(Math.abs(tree.strength('magic')-1.44)<1e-6)
  assert.equal(tree.speed('magic'),1.3)
  assert.equal(manaCost(tree,1),18.75)
 })
@@ -38,7 +38,7 @@ test('Every skill has two linked paths after mastery and twenty spendable points
    for(let i=10;i<20;i++)assert.equal(tree.learn(key,i),true)
    assert.equal(tree.points(key),0)
    assert.equal(tree.speed(key),['dragon','vitality','magic'].includes(key)?1.5:1.65)
-   assert.ok(Math.abs(tree.strength(key)-(key==='magic'?1.95:['taming','vitality'].includes(key)?2.3:2.15))<.001)
+   assert.ok(Math.abs(tree.strength(key)-(key==='magic'?1.87:['taming','vitality'].includes(key)?2.3:2.15))<.001)
    assert.deepEqual(tree.progress(key),[0,threshold(22)-threshold(21)])
  }
  assert.equal(writes,189)

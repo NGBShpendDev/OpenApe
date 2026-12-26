@@ -45,7 +45,7 @@ export const floor=(x,z)=>Math.max(-.52,height(x,z))
 export function warmRealm(){
  const assets=['world/regalia','sage','monsters/rootbound','world/procession','world/vespers','home/cypress','home/atelier','home/Guardian','home/Silk','story/t_granny','b_shrooms','b_skiff','b_camp','p_lantern','p_brazier','ruins/Abbey','kings-throne',...beasts.map(b=>b.id),...enemyDefs.map(e=>e[0])]
  assets.push('glowtoad','zipwing','ashfang','ferry-heart','pyreloup','monsters/archer','monsters/imp','monsters/ghoul','monsters/golem','monsters/bloat','monsters/brute','monsters/cultist','monsters/heron')
- assets.push('home/guild','home/courts','home/masonry','world/streets','world/wayhouse','world/arcade','ruins/Underkeep','ruins/Votives','pilgrimage/wayside','story/bench')
+ assets.push('home/settlers','home/guild','home/courts','home/masonry','world/streets','world/wayhouse','world/arcade','ruins/Underkeep','ruins/Votives','pilgrimage/wayside','story/bench')
  return Promise.all([...new Set(assets)].map(preload))
 }
 export async function furnish(scene,world,save){
@@ -170,6 +170,27 @@ export async function furnish(scene,world,save){
  }
  site('construction',0,32,'Build at Cypress Rise')
  const estate=await createEstate({scene,world,site,save,load,low})
+ // Ore uses the fieldwork timing game. Pick dry points on each approach.
+ const minerals=await load('home/settlers')
+ const orePaint=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.19})
+ for(const [index,[u,v]] of [[-9,22],[10,24],[31,-13],[-36,12],[-195,21],[199,12],[10,197],[-8,-198],[-236,-25],[232,-41],[-33,241],[44,-238]].entries()){
+   const rare=index===3||index>=8
+   let x=u,z=v
+   for(let n=0;n<130;n++){
+     x=u+Math.sqrt(n)*Math.cos(n*2.4);z=v+Math.sqrt(n)*Math.sin(n*2.4)
+     if(height(x,z)>.32&&!world.solids.some(b=>Math.hypot(b.x-x,b.z-z)<(b.r||1)+1.6)&&!sites.some(b=>Math.hypot(b.x-x,b.z-z)<3.2))break
+   }
+   const bush=new T.Mesh(minerals.getObjectByName(rare?'Geode':'Vein').geometry,orePaint)
+   bush.position.set(x,Math.max(height(x,z),0),z);bush.castShadow=!low;scene.add(bush)
+   site('foraging',x,z,rare?'Mine star geode':'Mine bog iron',{vein:'ore'+index,rare,bush})
+   if(index>=4){
+     const dx=x>0?-4:4
+     const tree=world.tree(x+dx,z,6,index+219)
+     world.solids.push({x:x+dx,z,r:.55});site('woodcutting',x+dx,z,'Cut regional timber',{tree})
+     const cluster=await prop('b_shrooms',x,z+4,.85,x,0,Math.max(0,height(x,z+4)))
+     site('foraging',x,z+4,'Gather wild fibres',{bush:cluster})
+   }
+ }
  const build=estate.refresh
  for(const b of beasts){
    const o=await prop(b.id,b.x,b.z,b.h,b.id==='turtle'?0:-Math.PI/2,0,Math.max(-.3,height(b.x,b.z)))
@@ -233,7 +254,7 @@ export async function furnish(scene,world,save){
   lights.forEach((s,i)=>s.material.opacity=.88+.12*Math.sin(t*6+i))
   for(const s of sites){
     if(s.tree)s.tree.scale.y=s.ready>t?.17:1
-    if(s.bush)s.bush.visible=s.ready<=t&&(!p||s.bush.position.distanceToSquared(p)<68*68)
+    if(s.bush)s.bush.visible=(!s.vein||!(save.settlement.mined[s.vein]>save.worldTime))&&s.ready<=t&&(!p||s.bush.position.distanceToSquared(p)<68*68)
   }
  }}
 }

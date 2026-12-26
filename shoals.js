@@ -1,3 +1,4 @@
+import {driftAt,relief} from './wilds/regions.js'
 import {surfaceLimit,radius} from './biomes.js'
 // The eight bearings on Ivo's chart. Distances measured from Lantern Mire.
 const {sin,cos,PI,round,atan2,abs,hypot,min,max}=Math
@@ -79,6 +80,12 @@ function node(x,z,road=false){
  }
  const r=hypot(x,z)
  if(r<346)return road?0:-4
+ const island=driftAt(x,z)
+ if(island){
+   const h=relief(island,x-island.x,z-island.z,road)
+   if(!road)row[k]=h
+   return h
+ }
  const i=bearing(x,z),a=i*PI/4,u=x*cos(a)+z*sin(a),v=x*sin(a)-z*cos(a)
  if(r>764){
    const value=upland(x,z,r,i,u,v,road)

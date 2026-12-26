@@ -1,0 +1,78 @@
+// Run on the local game server in a fresh Chrome profile. Only still captures.
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+const {default:puppeteer}=await import(process.env.PUPPETEER_CORE||'puppeteer-core')
+const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']})
+try{
+  const page=await browser.newPage(),errors=[]
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+  page.on('console',m=>{if(m.type()==='error'){console.error(m.text());errors.push(m.text())}})
+  const src=await readFile(new URL('../../main.js',import.meta.url),'utf8')
+  const body=src.replace('frame(0);','window.fit={hero,save,equipment};frame(0);')
+  await page.setRequestInterception(true)
+  page.on('request',r=>r.url().endsWith('/main.js')?r.respond({contentType:'text/javascript',body}):r.continue())
+  const view=(width,height)=>page.setViewport({width,height})
+  const click=async s=>{await page.waitForSelector(s,{visible:true,timeout:5000});await page.click(s)}
+  const wait=ms=>new Promise(r=>setTimeout(r,ms))
+  const shot=async name=>{
+    await wait(500)
+    await page.screenshot({path:(process.env.QA_SHOTS||'previews/wizards')+'/'+name+'.jpg',quality:96})
+  }
+  const start=async()=>{
+    await page.reload({waitUntil:'networkidle0'})
+    await click('#play')
+    await page.waitForFunction(()=>window.fit&&!document.querySelector('#overlay').hidden,{timeout:60000})
+  }
+  await view(1440,900)
+  await page.goto('http://127.0.0.1:'+(process.env.PORT||4173)+'/?low=1',{waitUntil:'networkidle0'})
+  await page.evaluate(()=>localStorage.setItem('openape.mudtopia.1',JSON.stringify({gear:{weapon:'mire',outfit:'silk'},skills:{magic:{xp:2050,learned:[]}}})))
+  await start()
+  const stats=()=>page.evaluate(()=>[fit.save.gear,fit.equipment.stats])
+  const before=await stats()
+  await page.keyboard.press('u')
+  await click('[data-mix]')
+  await click('[data-part="robe"]')
+  await click('[data-cut="dusk"]')
+  await click('[data-part="helmet"]')
+  await click('[data-cut="meridian"]')
+  await click('[data-part="gloves"]')
+  await click('[data-cut="pyre"]')
+  await click('[data-part="boots"]')
+  await click('[data-cut="rime"]')
+  await click('[data-dye="#703dc1"]')
+  await page.$eval('.bespoke input',el=>{el.value='#2e7897';el.dispatchEvent(new Event('input'))})
+  await shot('mix')
+  await view(390,844)
+  await shot('mobile')
+  await click('.mixActions [data-save]:enabled')
+  const expected={robe:'dusk',helmet:'meridian',gloves:'pyre',boots:'rime',color:'#2e7897'}
+  const check=async()=>{
+    assert.deepEqual(await stats(),before)
+    assert.deepEqual(await page.evaluate(()=>fit.equipment.look),expected)
+    assert.ok(await page.evaluate(()=>['Robe_dusk','meridian-helmet','pyre-hand','rime-boots'].every(id=>fit.hero.root.getObjectByName(id)?.visible)))
+  }
+  await check()
+  await view(1440,900)
+  await click('[data-manage]')
+  await click('[data-store="0"]')
+  await shot('preset')
+  await start()
+  await check()
+  await page.keyboard.press('u')
+  await click('[data-mix]')
+  await click('[data-clear]')
+  await click('[data-cancel]')
+  await check()
+  await click('[data-mix]')
+  await click('[data-clear]')
+  await click('.mixActions [data-save]')
+  assert.deepEqual(await page.evaluate(()=>fit.equipment.look),{})
+  await click('[data-manage]')
+  await click('[data-store="1"]')
+  await click('[data-wear="0"]:enabled')
+  await check()
+  await click('[data-wear="1"]:enabled')
+  assert.deepEqual(await page.evaluate(()=>fit.equipment.look),{})
+  assert.deepEqual(errors,[])
+  console.log('Mix, dye, reload, cancel, reset and preset recall passed')
+}finally{await browser.close()}

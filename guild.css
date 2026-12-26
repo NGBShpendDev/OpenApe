@@ -121,3 +121,50 @@
 .ridingDragon #setPowers,.watching #setPowers,#overlay:has(#gearNotice:not([hidden])) #setPowers{display:none}
 @media(max-width:830px),(max-height:560px){#setPowers{bottom:8px;right:6px}}
 @media(max-width:660px){#setPowers{display:none}}
+
+/* Cosmetic fittings use the same rotating stage as the gear comparison. */
+#sheet .atelier .outfitSlots [data-mix]{grid-column:1/-1;--gem:#e5bb74;display:flex;align-items:center;justify-content:center;gap:8px;padding:7px;color:#ffe4aa;font-size:13px}
+[data-mix] i{width:16px;aspect-ratio:1;border-radius:50%;border:1px solid #ffe4aa;background:conic-gradient(#f4b949,#c55175,#7952c4,#37aaa7,#f4b949)}
+#sheet .atelier:not([data-mixing]) :is(.mixRack,.mixControls),
+#sheet .atelier[data-mixing] :is(.rack,.inscription,.compare,.turn,.position,[data-view]:not([data-view=front],[data-view=figure])),
+#sheet .atelier[data-mixing]+.gearKeys{display:none}
+#sheet .atelier :is(.mixRack,.mixControls){display:flex;flex-direction:column;gap:10px;min-width:0;font:500 13px Inter;color:#ddd6c6}
+#sheet .atelier :is(.mixRack,.mixControls) button{padding:7px 5px;font:600 12px Inter;border:1px solid #ad915552;letter-spacing:0;text-transform:none}
+#sheet .atelier .mixRack .switch{gap:3px;padding:0;border:none;background:transparent}
+#sheet .atelier .swatches{height:0;flex:auto;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:5px;scrollbar-width:thin;scrollbar-color:#967543 transparent}
+#sheet .atelier .swatches button{position:relative;padding:2px 0 6px;font-size:10px;background:radial-gradient(ellipse at top,#3e3c31,#151715)}
+#sheet .atelier .swatches img{display:block;margin:auto;width:min(100%,9vh);aspect-ratio:1}
+#sheet .atelier .swatches i{font:600 9px Inter;position:absolute;top:1px;left:1px;color:#f5ddac;padding:2px 4px;background:#100d0ccc}
+#sheet .atelier .mixRack button:is(:hover,[aria-pressed=true]){border-color:var(--gold);box-shadow:inset 0 0 18px #ffc15742;color:#ffe4aa}
+#sheet .atelier .mixControls{justify-content:center;gap:clamp(6px,1.4vh,16px)}
+.mixControls h3{margin:0;color:#ffe0a4;font:600 26px var(--serif)}
+.choices>div,.colorTitle,.bespoke,.mixActions{display:flex;align-items:center;gap:10px}
+.choices>div{border-bottom:1px solid var(--line);padding:2px 0;color:#b8c3c0}
+.choices b,.bespoke output,.colorTitle button{margin-left:auto;color:#f6d9a2}
+#sheet .atelier .choices img{width:clamp(32px,5vh,56px)}
+.pigments{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#sheet .atelier .pigments button{background:linear-gradient(130deg,#ffffff30,transparent 50%,#0003),var(--pigment);height:clamp(26px,4vh,42px);border-color:#fff3}
+#sheet .atelier .mixControls [aria-pressed=true]{outline:1px solid #ffdc9e;outline-offset:2px}
+#sheet .atelier .bespoke input{padding:0;border:0;background:none;width:36px;height:30px;cursor:pointer}
+.mixActions button{flex:1}
+#sheet .atelier .mixActions [data-save]{flex:1.5;padding:11px;background:linear-gradient(#f8dc9f,#d6ae6d);color:#152125;font:700 16px var(--serif)}
+#sheet .atelier .mixActions [data-save]:disabled{opacity:.45}
+@media(max-width:1000px){
+ #sheet .atelier .mixControls{grid-column:1/-1;gap:7px}
+ #sheet .atelier .mixControls :is(.choices,h3){display:none}
+ #sheet .atelier .swatches{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #sheet .atelier .mixRack .switch button{padding:6px 1px;font-size:11px}
+}
+@media(max-width:720px){
+ #sheet .atelier .outfitSlots [data-mix]{grid-column:auto;flex-direction:column;padding:3px 0;font-size:10px}
+ #sheet .atelier .outfitSlots [data-mix] i{width:22px}
+ #sheet .atelier[data-mixing]{gap:7px}
+ #sheet .atelier .mixRack{display:grid;grid-template-columns:auto 1fr;gap:5px}
+ #sheet .atelier .mixRack>:nth-child(n+3){grid-column:1/-1}
+ #sheet .atelier .mixRack small{display:none}
+ #sheet .atelier .swatches{height:auto;display:flex}
+ #sheet .atelier .swatches button{flex:none;width:76px;font-size:10px}
+ #sheet .atelier .swatches img{width:52px}
+ #sheet .atelier[data-mixing] .display{min-height:clamp(246px,36vh,340px)}
+ #sheet .atelier .pigments{grid-template-columns:repeat(12,1fr);gap:4px}
+}

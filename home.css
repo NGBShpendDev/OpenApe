@@ -97,3 +97,32 @@
 .estate .rankList summary{cursor:pointer;color:var(--gold);padding:9px 12px;background:#10282c}
 .estate .rankList div{display:grid;grid-template-columns:minmax(110px,30%) 1fr;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line)}
 .estate .rankList .achieved strong{color:var(--mint)}
+
+.estate [data-town],.townTop,.townHero,.townStock{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.estate [data-town]{width:100%;margin-bottom:12px;justify-content:space-between;background:linear-gradient(100deg,#264b44,#152e33);color:var(--gold);font:600 18px var(--serif);padding:10px 14px}
+.estate [data-town] span,.townTop{font:12px Inter,sans-serif;color:var(--mint)}
+.townTop{justify-content:space-between;margin:0 0 12px}
+.townTop button{padding:7px 12px}
+.townHero{background:linear-gradient(105deg,#2d5148,#132b31 80%);border-block:1px solid #e6c79450;padding:6px 18px;flex-wrap:nowrap;gap:22px}
+.townHero img{width:115px;height:94px;object-fit:contain;filter:drop-shadow(0 7px 6px #05121899)}
+.townHero h3{font-size:25px}
+.townStock{margin:12px 0;gap:6px}
+.townStock span{background:#27413d85;padding:6px 10px;color:#cbdad8;font:12px Inter,sans-serif}
+.townStock b,.town summary{color:var(--gold)}
+.town .orders em,.townResult{color:var(--mint);font:12px Inter,sans-serif}
+.townResult:not(:empty){padding:9px 12px;background:#1a403e;border-left:2px solid var(--mint)}
+.town .orders button:enabled{color:#ffdfa9;border-color:#b49c6999}
+.town .orders button:disabled{font-size:11px;background:#122024;color:#9eb7b6;max-width:42%}
+.town select{border:1px solid var(--line);background:#103333;color:var(--cream);padding:8px;font:13px Inter,sans-serif}
+.town summary{font:600 15px var(--serif);cursor:pointer;padding:10px 0}
+.town progress{width:100%;accent-color:var(--mint)}
+@media(max-width:650px){
+ .townHero img{width:68px;height:72px}
+ .townHero{padding:6px;gap:10px}
+ .townHero h3{font-size:19px}
+ .town .orders>div{flex-wrap:wrap;gap:6px;padding:8px}
+ .town .orders span{min-width:125px}
+ .town .orders img{width:52px;height:48px}
+ .town .orders button{padding:9px 6px;font-size:11px}
+ .town .orders strong{font-size:16px}
+}

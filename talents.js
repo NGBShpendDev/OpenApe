@@ -19,7 +19,7 @@ export const skillNames=Object.keys(branches)
 export const bonuses=[.1,.15,.15,0,0,.2,.15,0,0,0]
 // Magic's first branch also gains cooldown refunds, faster casts and Starfall.
 // Keep those payoffs intact and budget the passive spell damage separately.
-const spellBonuses=[.08,.10,.10,0,0,.12]
+const spellBonuses=[.06,.08,.08,0,0,.10]
 export const talentBonus=(key,i)=>(key==='magic'?spellBonuses[i]:undefined)??bonuses[i]??0
 
 export function progression(save,onChange){

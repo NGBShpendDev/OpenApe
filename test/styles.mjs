@@ -102,7 +102,9 @@ test('Five disciplines, trees, chains, counters, charge and finishers',{
    assert.ok((await step(540,1)).wet)
    assert.ok((await step(760,3)).frozen)
    st=await step(820,4)
-   assert.equal(st.harm,21+36+122)
+   // Water followed by ice triggers Permafrost on hit two. Shatter
+   // consumes that setup and must not receive the multiplier again.
+   assert.equal(st.harm,21+Math.round(36*1.22)+122)
    assert.ok(!st.wet&&!st.frozen)
    await prepare('warden',4)
    await step(440,2)

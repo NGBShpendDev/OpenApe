@@ -243,6 +243,16 @@ export async function createMonster(id,h,load,insignia){
     body.position.set(id==='sporeheart' ? .315*h : 0,h*(sway+flight*(1-dead)-dead*.19),h*(offset+.073*strike-.052*hit))
     body.rotation.x=(drive||animal?1.24*dead:0)+(animal?-.32*wind+.16*strike-.16*hit:0)
     body.rotation.z=animal ? .05*run*cos(phase) : 0
+    // Choreograph the actual windup fraction, including chill and trial tempo.
+    // The mesh moves inside its root so hit tests never follow a flourish.
+    if(boss&&root.tell&&!dying){
+      const u=root.tell
+      const lift=sin(Math.PI*u),sweep=sin(Math.PI*2*u)
+      if(id==='pyreking'){body.rotation.x-=.24*sweep;body.rotation.z+=.12*lift}
+      if(id==='rimewing'){body.position.y+=h*.18*lift;body.rotation.z+=.26*sweep}
+      if(id==='sporeheart'){body.rotation.z+=.16*sweep;body.position.z+=h*.13*lift}
+      crest.uniforms.radiance.value+=3*lift
+    }
   }
   root.animate('idle',0)
   return root

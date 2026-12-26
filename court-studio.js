@@ -1,5 +1,5 @@
 import {building,doorways,modules,guild,palettes,emblems,finishes,colors,finishState,path} from './architecture.js'
-import {palaceFurniture} from './castle-layout.js'
+import {artisanFurniture,palaceFurniture} from './castle-layout.js'
 import {roomTypes,roomSets,attach,roomKit,repeatLine} from './court-plans.js'
 
 export const picture=id=>'<img alt="" draggable="false" src="art/home/atelier/'+id+'.webp">'
@@ -9,7 +9,7 @@ export function styleMenu(style,room){
  const themes=Object.entries(palettes).map(([id,p])=>'<button data-theme="'+id+'"><i style="background:linear-gradient(110deg,'+colors.walls[p.walls]+' 50%,'+colors.tiles[p.tiles]+' 50%)"></i>'+id+'</button>').join('')
  const badges=emblems.map((id,n)=>'<button data-finish="crest" data-value="'+n+'" aria-pressed="'+((style.crest||0)===n)+'">'+(n?picture(id):'')+id+'</button>').join('')
  const options=Object.entries(finishes).map(([k,values])=>{
-   if(room&&(k==='roof'&&modules[room.type][4]||k==='windows'&&!['Orangery','GrandHall','Belfry','Horloge'].includes(room.type)))return ''
+   if(room&&(k==='roof'&&modules[room.type][4]||k==='windows'&&!['Orangery','GrandHall','Belfry','Horloge','Moonspire','Citadel','Manor','Smithhall'].includes(room.type)))return ''
    const swatches=colors[k]
    const buttons=values.map((name,i)=>'<button type="button" data-finish="'+k+'" data-value="'+i+'" title="'+name+'" aria-label="'+name+'" aria-pressed="'+(style[k]===i)+'">'+(swatches?'<i style="background:'+swatches[i]+'"></i>':name)+'</button>').join('')
    return '<section><div>'+labels[k]+'<span>'+(swatches?values[style[k]]:'')+'</span></div><div class="'+(swatches?'swatches':'shapes')+'">'+buttons+'</div></section>'
@@ -20,10 +20,10 @@ export function styleMenu(style,room){
   (room?'':btn('resetDesign','Original finishes'))
 }
 export function category(id,build){
- if(!build)return palaceFurniture[id]?'Palace':'Classic'
+ if(!build)return artisanFurniture[id]?'Artisans':palaceFurniture[id]?'Palace':'Classic'
  if(building(id))return 'Rooms'
- if(guild[id])return 'Workshop'
- return ['Portcullis','Sentry','Balustrade','MoonGate','Rampart'].includes(id)?'Walls':'Garden'
+ if(guild[id]||id==='Bazaar')return 'Workshop'
+ return ['Span','Footing','Wardwall','Portcullis','Sentry','Balustrade','MoonGate','Rampart'].includes(id)?'Walls':'Garden'
 }
 export function courtTools(keep,check){
  let exit=0,amount=3,proposals=[]

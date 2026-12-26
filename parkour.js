@@ -10,6 +10,10 @@ export function wall(x,z,w,d,top,yaw=0,profile=null){
 const along=(a,x,z)=>(x-a.x)*a.c-(z-a.z)*a.s
 const across=(a,x,z)=>(x-a.x)*a.s+(z-a.z)*a.c
 function heightAt(a,x,z){
+  if(a.stairs){
+    const u=clamp((a.x+a.w-x)/(2*a.w),0,1)
+    return a.top-a.stairs*u
+  }
   if(!a.profile)return a.top
   return a.profile[column(along(a,x,z))]
 }
@@ -56,6 +60,10 @@ export function createTraversal(floor){
     spent=false;cancelInput()
   }
   function surface(x,z){
+    if(support?.stairs&&distanceTo(support,x,z)<.47){
+      const u=clamp((support.x+support.w-x)/(2*support.w),0,.9999)
+      return max(floor(x,z),support.top-support.stairs*Math.floor(u*16)/16)
+    }
     if(support&&distanceTo(support,x,z)<.47)return max(floor(x,z),heightAt(support,x,z))
     return floor(x,z)
   }
@@ -84,7 +92,7 @@ export function createTraversal(floor){
     const {x,z}=input,speed=hypot(v.x,v.z)
     if(!input.enabled||input.drop||kick>.06||!(x||z))return
     for(const a of near){
-      if(a.top==null||a===blocked)continue
+      if(a.top==null||a===blocked||a.stairs||support?.stairs&&a.top===support.top)continue
       const gap=distanceTo(a,p.x,p.z)
       if(gap<.32||gap>2.05)continue
       const {nx,nz,depth,room}=face(a,p.x,p.z)
@@ -92,7 +100,7 @@ export function createTraversal(floor){
       const ax=p.x-nx*gap,az=p.z-nz*gap
       const common={a,nx,nz,ax,az,top,x:p.x,z:p.z,y:p.y,age:0,fx:-nx,fz:-nz}
       if(into>.66&&room>.28){
-        if(!airborne&&(input.sprint||input.jump)&&speed>1.3&&gap<1.47&&rise>.15&&rise<=1.36&&depth<=2.35){
+        if(!airborne&&(input.sprint||input.jump)&&speed>1.3&&gap<1.47&&rise>.32&&rise<=1.36&&depth<=2.35){
           const endX=ax-nx*(depth+1.05),endZ=az-nz*(depth+1.05)
           const endY=floor(endX,endZ)
           if(abs(endY-p.y)>.72||!free(endX,endZ,endY,a))continue
@@ -120,14 +128,14 @@ export function createTraversal(floor){
         }
       }
       // Project momentum onto the wall, in either direction. Require enough
-      // uninterrupted masonry ahead, and only one wall run per flight.
-      if(!a.w||wallUsed||!(input.sprint||airborne)||speed<4||abs(into)>.56||gap>.94||rise<1.9||room<0||depth>2)continue
+      // uninterrupted masonry. Mastery allows a transfer to another wall.
+      if(!a.w||(wallUsed&&(!(input.rank>=3)||wallUsed===a))||!(input.sprint||airborne)||speed<4||abs(into)>.56||gap>.94||rise<1.9||room<0||depth>2)continue
       const sign=x*nz-z*nx>0?1:-1,fx=sign*nz,fz=-sign*nx
       const length=a.w-sign*(p.x-a.x)*nz+sign*(p.z-a.z)*nx-.18
       if(length<1.65||heightAt(a,p.x+fx*1.4,p.z+fz*1.4)<p.y+1.75)continue
       const pace=clamp(speed,5.5,8.55)
       action={...common,kind:'wall',fx,fz,side:sign,speed:pace,duration:min(.93,length/pace),gap}
-      wallUsed=true
+      wallUsed=a
       launch(0)
       return
     }
@@ -205,7 +213,7 @@ export function createTraversal(floor){
   }
   function advance(dt,p,v,solids,input){
     near=solids
-    let stepped=false
+    let stepped=false,impact=0,leapt=false
     if(input.jump&&!action){queued=.145;short=false}
     if(input.cut){
       if(queued)short=true
@@ -224,7 +232,8 @@ export function createTraversal(floor){
       else{
         if(queued>0&&(!airborne||grace>0)&&(input.jump||input.enabled)){
           const tap=short
-          launch(tap?3.55:7.3);variable=!tap
+          leapt=!tap&&!!input.leap
+          launch(tap?3.55:leapt?(input.rank>=1?9.5:8.6):7.3);variable=!tap
         }else if(input.jump&&input.enabled&&input.windstep&&canStep(p)){
           // Near touchdown, prefer a buffered ground jump to spending stamina.
           launch(6.55);spent=stepped=true
@@ -241,23 +250,27 @@ export function createTraversal(floor){
         for(const a of near){
           if(distanceTo(a,p.x,p.z)>.4)continue
           let top=heightAt(a,p.x,p.z)
+          // Only the feet need to cross the seam to the landing. A torso
+          // radius of clearance here would push the ape off the last tread.
+          if(support?.stairs&&a!==support&&a.top===support.top&&distanceTo(a,p.x,p.z)>.06)continue
           // When crossing a stepped wall, collide with the next riser
           // instead of ejecting the player out of the whole wall.
-          if(a.profile&&p.y<top-.045&&p.y>=heightAt(a,fromX,fromZ)-.045){
+          const step=!airborne&&(input.enabled||a.stairs||support?.stairs)&&!a.home&&!a.person&&top!=null&&top-p.y<=.32
+          if(!step&&a.profile&&p.y<top-.045&&p.y>=heightAt(a,fromX,fromZ)-.045){
             const i=along(a,fromX,fromZ),j=along(a,p.x,p.z)
             const edge=(column(i)-3)*1.16+Math.sign(j-i)*.5799
             p.x+=a.c*(edge-j);p.z-=a.s*(edge-j)
             top=heightAt(a,p.x,p.z)
           }
-          if(top!=null&&p.y>=top-.045){
+          if(step||top!=null&&p.y>=top-.045){
             if(top>=base){base=top;under=a}
           }else repel(p,a)
         }
-        if(!airborne&&support&&p.y>base+.12){launch(0);grace=.105}
+        if(!airborne&&(support||p.y-base>6&&floor(fromX,fromZ)-base>6)&&p.y>base+.12){launch(0);grace=.105}
         if(airborne){
           const gravity=input.plunge&&dy<0&&dy>-14?44:20
           p.y+=h*(dy-.5*gravity*h);dy-=gravity*h
-          if(p.y<=base&&dy<=0){p.y=base;airborne=wallUsed=spent=variable=false;dy=grace=0}
+          if(p.y<=base&&dy<=0){impact=-dy;p.y=base;airborne=wallUsed=spent=variable=false;dy=grace=0}
         }else p.y=under?base:mix(p.y,base,1-Math.exp(-h*28))
         support=airborne?null:under
       }
@@ -265,7 +278,7 @@ export function createTraversal(floor){
     }
     if(!airborne)spent=false
     const pose=action&&{...action,face:atan2(action.fx,action.fz)}
-    return {pose,airborne,dy,stepped,ground:surface(p.x,p.z)}
+    return {pose,airborne,dy,stepped,impact,leapt,ground:surface(p.x,p.z)}
   }
   return {advance,reset,canStep,cancelInput,surface,launch,get active(){return action},get coast(){return kick>0},get supported(){return !!support}}
 }

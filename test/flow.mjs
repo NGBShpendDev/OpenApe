@@ -27,6 +27,8 @@ test('Follow, shoulder cast and dodge',{
        const e=enemies.find(o=>o.seal===1)
        teleport(e.x,e.z);resetEnemy(e);cool.fill(0);mana=stamina=100;e.hp=e.max=5000;e.stunned=t+60
        yaw=-Math.PI/6;pitch=.07;zoom=arm=5.6;save.worldTime=17.5*40
+       // The former approach is now a swimmable pool. Aim and dodge need land.
+       for(let i=0;i<24&&footing(e.x-d*sin(yaw),e.z+d*cos(yaw))<.25;i++)yaw+=Math.PI/12
        const x=e.x-d*sin(yaw),z=e.z+d*cos(yaw)
        p.set(x,floor(x,z),z);lock(e);hero.root.rotation.y=Math.PI-yaw
      },

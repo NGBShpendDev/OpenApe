@@ -122,7 +122,7 @@ test('River Guild, visible armor, set effects and presets',{
   assert.equal(hits[0][0]-hits[1][0],24)
   assert.equal(hits[0][1],true)
   await shot('proc')
-  assert.match(await page.$eval('#setPowers',e=>e.textContent),/Flare\d+s/)
+  await page.waitForFunction(()=>/Flare\d+s/.test(document.querySelector('#setPowers').textContent),{timeout:4000})
   await page.keyboard.down('w');await wait(580);await shot('run');await page.keyboard.up('w')
   const count=await page.evaluate(()=>{
     const stalls=qa.sites.filter(s=>s.type==='merchant')

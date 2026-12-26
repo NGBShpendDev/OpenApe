@@ -1,3 +1,5 @@
+import {styleSlot} from './wardrobe.js'
+import {tailor} from './art/armory/tailor.js'
 import {explain} from './items.js'
 import {slotNames,baseSlot,sockets,targetSlot,orderByKey,setsFor} from './tide.js'
 import {setPanel} from './market.js'
@@ -50,7 +52,7 @@ export function gearHud(save,apply,equipment){
     shortcut.title=equipped.weapon.name+' · '+equipped.outfit.name+'\nU · Armory\n[ ] · Change weapon\nShift + [ ] · Change outfit'
     if(!changed)return
     const item=equipped[changed],notice=document.getElementById('gearNotice')
-    notice.innerHTML=`<small>${changed} equipped</small><strong>${item.name}</strong>`
+    notice.innerHTML=`<small>${changed==='helmet'?'Wizard hat':changed} equipped</small><strong>${item.name}</strong>`
     notice.hidden=false
     clearTimeout(timer)
     timer=setTimeout(()=>notice.hidden=true,1900)
@@ -97,6 +99,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
       <div class="catalogLabel"></div>
       <div class="pieces"></div>
     </div>
+    <div class="mixRack"></div>
     <div class="display">
       <div class="dial" aria-hidden="true"></div>
       <div class="model">Preparing preview…</div>
@@ -116,13 +119,42 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
       <div aria-live="polite" class="description"></div>
       <div class="commit">${apply?'<button data-equip></button><small></small>':'<small>Preview only · Saves stay unchanged</small>'}</div>
     </div>
+    <div class="mixControls"></div>
     </section>
     <div class="gearKeys">${shop?'<button data-market>River Guild &nbsp; <span class="crowns">'+equipment.gold+' Mudmarks</span></button>':''}<span><kbd>←</kbd><kbd>→</kbd> Browse</span><span><kbd>↑</kbd><kbd>↓</kbd> Switch slot</span>
       ${apply?'<span><kbd>Enter</kbd> Equip</span><span><kbd>Esc</kbd> Close</span>':''}</div>`
   const find=sel=>root.querySelector(sel)
   const stage=find('.model')
   const compare=find('.compare')
-  let fullSet=false
+  let fullSet=false,mixer,look=equipment?.look||{}
+  function previewLook(){
+    if(fullSet)return {color:look.color}
+    const style={...look}
+    if(view==='piece'||selected[slot]!==equipped[slot])delete style[styleSlot(slot)]
+    return style
+  }
+  function mix(){
+    compareWithWorn(false)
+    const data=apply?equipped:selection()
+    mixer=tailor(frame,{gear:data,equipment,look,
+      show:(gear,mode,draft)=>preview?.show(gear,mode,crowned,0,null,equipment?.owned,draft),
+      close(draft){
+        if(draft){
+          if(apply&&apply({...equipped,look:draft},'look')===false)return
+          look=equipment?.look||draft
+          if(apply)selected={...equipped}
+          else selected={...data}
+          slot=selected.chest?'chest':'outfit'
+          view='front'
+        }
+        delete frame.dataset.mixing
+        mixer=null
+        if(draft)choose(slot)
+        else draw()
+        find('[data-mix]').focus({preventScroll:true})
+      }
+    })
+  }
   function selection(){
     const data=apply?{...equipped,[slot]:selected[slot]}:{...selected}
     if(fullSet){
@@ -138,7 +170,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
     if(compare.hidden||held===(compare.getAttribute('aria-pressed')==='true'))return
     compare.setAttribute('aria-pressed',held)
     compare.textContent=held?'Showing equipped':'Hold C to compare'
-    preview?.show(held?equipped:selection(),view,crowned,0,slot)
+    preview?.show(held?equipped:selection(),view,crowned,0,slot,equipment?.owned,held?look:previewLook())
   }
   function draw(step=0){
     const data=selection()
@@ -151,7 +183,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
       const icon=piece||gearCatalog[list[k][0].id]
       return `<button data-slot="${k}" title="${slotNames[k]} · ${piece?.name||'Empty'}" class="${piece?'':'vacantSlot'}" style="--gem:${icon.rarity.color}">
         ${portrait(icon)}<span>${slotNames[k]}</span></button>`
-    }).join('')
+    }).join('')+'<button data-mix><i aria-hidden="true"></i>Mix &amp; dye</button>'
     frame.style.setProperty('--stone',item.rarity.color)
     frame.style.setProperty('--vista','url(art/regions/'+item.land.toLowerCase().replaceAll(' ','-')+'.webp)')
     find('.position').textContent=fullSet?'Full set':String(index+1).padStart(2,'0')+' / '+String(items.length).padStart(2,'0')
@@ -162,7 +194,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
         if(key==='item')el.classList.toggle('worn',!!apply&&el.dataset.item===equipped[slot])
         if(key==='view'){
           const mode=el.dataset.view
-          el.hidden=mode==='piece'?!sockets.includes(slot):mode==='cloak'?slot!=='outfit':['detail','whole'].includes(mode)&&slot!=='weapon'
+          el.hidden=mode==='piece'?!sockets.includes(slot)&&slot!=='outfit':mode==='cloak'?!['outfit','chest'].includes(slot):['detail','whole'].includes(mode)&&slot!=='weapon'
         }
       }
     }
@@ -189,7 +221,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
       compare.setAttribute('aria-pressed',false)
       compare.textContent='Hold C to compare'
       compare.hidden=same&&!fullSet
-      equip.textContent=fullSet?'Preview only':clash?'Worn on other hand':remove?'Unequip':same?'✓  Equipped':!owned?'Not collected':locked?'Requires level '+required:'Equip '+baseSlot(slot)
+      equip.textContent=fullSet?'Preview only':clash?'Worn on other hand':remove?'Unequip':same?'✓  Equipped':!owned?'Not collected':locked?'Requires level '+required:'Equip '+(slot==='helmet'?'wizard hat':baseSlot(slot))
       const source=item.source.startsWith('Craft ')?item.source:'Drops from '+item.source
       const info=find('.commit small')
       info.textContent=!owned?source:locked?'Collected · Hero level '+equipment.level():
@@ -199,6 +231,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
         info.textContent=explain(equipment.check(item.id))
         if(!locked)equip.textContent='Requirements unmet'
       }
+      if(look[styleSlot(slot)]&&!equip.disabled)info.textContent='Mix & dye controls the visible style for this slot.'
       if(fullSet)info.textContent='Return to a single item to equip or buy it.'
       if(!fullSet&&!owned&&shop&&item.price){
         const buy=document.createElement('button')
@@ -218,7 +251,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
       if(d<0)scroller.scrollTop+=d
       else if(d+active.offsetHeight>scroller.clientHeight)scroller.scrollTop+=d+active.offsetHeight-scroller.clientHeight
     }
-    preview?.show(data,view,crowned,step,slot)
+    preview?.show(data,view,crowned,step,slot,equipment?.owned,previewLook())
   }
   function suffix(id){
     return equipment?.owned[id]?' +'+equipment.owned[id]:''
@@ -272,6 +305,8 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
   frame.onclick=e=>{
     const b=e.target.closest('button')
     if(!b)return
+    if(mixer)return mixer.click(b)
+    if(b.hasAttribute('data-mix'))return mix()
     const {slot:category,item,step:delta,view:mode,worn}=b.dataset
     if(b.dataset.purchase)return shop(b.dataset.purchase)
     if(b.hasAttribute('data-try')){
@@ -298,6 +333,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
   }
   frame.onfocusout=e=>{if(!frame.contains(e.relatedTarget))compareWithWorn(false)}
   frame.onkeydown=e=>{
+    if(mixer)return
     if(e.altKey||e.ctrlKey||e.metaKey)return
     if(e.code==='KeyC'||e.target===compare&&['Space','Enter'].includes(e.code)){
       e.preventDefault()
@@ -313,7 +349,7 @@ export function armory(root,{gear,crowned=false,apply,back,equipment,inspect,man
   }
   choose(slot)
   frame.focus({preventScroll:true})
-  mountFigure(stage,v=>{preview=v;draw()})
+  mountFigure(stage,v=>{preview=v;if(mixer)mixer.render();else draw()})
 }
 
 // Values reflect the whole loadout after exchanging only the selected slot.

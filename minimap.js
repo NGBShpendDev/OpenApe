@@ -26,7 +26,8 @@ export function createMinimap(canvas,p,enemies,merchants=[],sites=[],save={},per
  function draw(yaw,gx,gz,pin){
    if(canvas.closest('[hidden]'))return
    const floor=depthIndex(p.x)
-   if(inside!==floor){inside=floor;rooms=inside<0?null:layout(inside)}
+   if(p.underway){inside=floor;rooms=p.underway}
+   else if(inside!==floor||rooms?.roster){inside=floor;rooms=inside<0?null:layout(inside)}
    const k=inside<0?3/scale:4.2
    const label=Math.round(mid/k)+' m'
    if(label!==range.textContent)range.textContent=label
@@ -67,6 +68,10 @@ export function createMinimap(canvas,p,enemies,merchants=[],sites=[],save={},per
      ctx.fillStyle='#714324';ctx.fillRect(X(x)-3,Y(z)-6,6,12)
    }
    for(const a of sites){
+     if(a.type==='choir'){
+       if(!a.disabled&&Math.hypot(a.x-p.x,a.z-p.z)*k<146)dot(a.x,a.z,'#ffbc56',7)
+       continue
+     }
      if(a.kind==='waystone'&&inside<0&&Math.hypot(a.x-p.x,a.z-p.z)*k<146){
        dot(a.x,a.z,surveyed(save,a)?'#83ecce':'#ffdc87',10)
        dot(a.x,a.z,'#162231',4)

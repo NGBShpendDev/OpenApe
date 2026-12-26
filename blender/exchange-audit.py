@@ -4,9 +4,11 @@ import bpy, json, math, sys
 from pathlib import Path
 from mathutils import Matrix,Vector
 folder=Path(__file__).resolve().parents[1]
+paired='--pairs' in sys.argv
+branches='--branches' in sys.argv
 trades='--trades' in sys.argv
 links='--links' in sys.argv
-samples=json.loads(Path('/tmp/openape-links.json' if links else '/tmp/openape-trades.json' if trades else '/tmp/openape-exchange.json').read_text())
+samples=json.loads(Path('/tmp/openape-pairs.json' if paired else '/tmp/openape-branches.json' if branches else '/tmp/openape-links.json' if links else '/tmp/openape-trades.json' if trades else '/tmp/openape-exchange.json').read_text())
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(folder/'art/hero/ape.glb'),bone_heuristic='BLENDER')
 arm=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE')
@@ -67,5 +69,5 @@ for i in range(1,len(samples['frames'])):
     print('Checking pose',i,frame['label'],'max joint error',error)
     obj.location=center+Vector((-5,4.3,1.8))
     obj.rotation_euler=(center-obj.location).to_track_quat('-Z','Y').to_euler()
-    scene.render.filepath=f'/tmp/openape-link-{i}.png' if links else f'/tmp/openape-trade-{i}.png' if trades else f'/tmp/openape-contact-{i}.png'
+    scene.render.filepath=f'/tmp/openape-pair-{i}.png' if paired else f'/tmp/openape-branch-{i}.png' if branches else f'/tmp/openape-link-{i}.png' if links else f'/tmp/openape-trade-{i}.png' if trades else f'/tmp/openape-contact-{i}.png'
     bpy.ops.render.render(write_still=True)

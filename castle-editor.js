@@ -3,7 +3,7 @@ import {designXP,level} from './construction.js'
 import {btn,picture,styleMenu,category,courtTools,recolor} from './court-studio.js'
 import {guild,inside,linear,finishState,building,structure,modules,plot} from './architecture.js'
 import * as T from 'three'
-import {transform,collection,levels,deck,invalid,repeatable,changes,rug,hanging,maxCopies} from './castle-layout.js'
+import {snapPlacement,transform,collection,levels,deck,invalid,repeatable,changes,rug,hanging,maxCopies} from './castle-layout.js'
 
 const {sin,cos,min,max,round,PI}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
@@ -22,11 +22,11 @@ export function createDesigner({scene,camera,estate,save,p,hud,skills,persist,he
    </aside>
    <section class="blueRoom"><header><div class="floors"></div><div>${btn('cancel','Cancel')}${btn('save','Save layout')}</div></header>
    <div class="surface" aria-label="3D furniture placement area"></div>
-   <div class="editTools">${btn('undo','↶','Undo · Ctrl Z')}${btn('redo','↷','Redo · Ctrl Shift Z')}${btn('out','−','Zoom out')}${btn('in','+','Zoom in')}${btn('orbit','⟳','Rotate view')}${btn('center','Center')}${btn('snap','Snap')}${btn('outside','Exterior')}${btn('top','Plan')}</div>
+   <div class="editTools">${btn('undo','↶','Undo · Ctrl Z')}${btn('redo','↷','Redo · Ctrl Shift Z')}${btn('out','−','Zoom out')}${btn('in','+','Zoom in')}${btn('orbit','⟳','Rotate view')}${btn('center','Center')}${btn('snap','Snap','Snap to nearby doorways, edges and the 0.5 m grid')}${btn('outside','Exterior')}${btn('top','Plan')}</div>
    <div class="editNote" role="status"></div>
    <div class="editTray"><div class="itemName"></div><div class="fine"><label>Rotation <output></output><input type="range" aria-label="Rotation" min="0" max="359" step="1"></label>
    <label>Height <output></output><input type="range" aria-label="Height" min="0" max="4.5" step=".025"></label></div>
-   <div class="pieceActions">${btn('turn','Rotate','Rotate 15° · R')}${btn('copy','Copy')}${btn('carry','Move floor')}${btn('paint','Style room')}${btn('dress','Room sets')}${btn('extend','Connect')}${btn('row','Repeat row')}${btn('loadRoom','Move contents')}${btn('west','West wing')}${btn('east','East wing')}${btn('store','Store')}${btn('done','Done')}</div></div>
+   <div class="pieceActions">${btn('quarter','90°','Quarter turn · Q')}${btn('turn','Rotate','Rotate 15° · R')}${btn('copy','Copy')}${btn('carry','Move floor')}${btn('paint','Style room')}${btn('dress','Room sets')}${btn('extend','Connect')}${btn('row','Repeat row')}${btn('loadRoom','Move contents')}${btn('west','West wing')}${btn('east','East wing')}${btn('store','Store')}${btn('done','Done')}</div></div>
    <div class="carryList" hidden></div></section>`
  document.body.append(box)
  const $=sel=>box.querySelector(sel),op=id=>$('[data-op="'+id+'"]'),surface=$('.surface'),find=$('input[type=search]')
@@ -166,7 +166,7 @@ export function createDesigner({scene,camera,estate,save,p,hud,skills,persist,he
    op('furnish').ariaPressed=String(!build&&!design)
    op('build').ariaPressed=String(build)
    op('design').ariaPressed=String(design)
-   $('footer').textContent=design?'Finishes apply to the estate. Use Exterior or Plan to inspect your changes.':build?'Drag to place. Rooms have two arches. Choose a wing to connect one to the hall.':'Drag a piece to move it. Drag empty space to pan. Scroll to zoom.'
+   $('footer').textContent=design?'Finishes apply to the estate. Use Exterior or Plan to inspect your changes.':build?'Snap joins arches and edges. Q turns 90°. Repeat foundations and bridges in rows.':'Drag a piece to move it. Drag empty space to pan. Scroll to zoom.'
    if(special){
      if(drawer)$('footer').textContent=drawer==='paint'?'A custom finish stays with this room. Match estate to restore shared finishes.':'Hover to preview. Click to place. Undo removes the whole group.'
      const scroll=panel.scrollTop
@@ -175,7 +175,7 @@ export function createDesigner({scene,camera,estate,save,p,hud,skills,persist,he
      return
    }
    if(!filters.hidden){
-     const groups=build?['All','Rooms','Walls','Garden','Workshop']:['All','Palace','Classic']
+     const groups=build?['All','Rooms','Walls','Garden','Workshop']:['All','Palace','Artisans','Classic']
      if(!groups.includes(filter))filter='All'
      filters.innerHTML=groups.map(k=>'<button data-filter="'+k+'" aria-pressed="'+(k===filter)+'">'+k+'</button>').join('')
    }
@@ -216,7 +216,7 @@ export function createDesigner({scene,camera,estate,save,p,hud,skills,persist,he
    }
    op('slots').disabled=!!reason
    const note=$('.editNote')
-   note.textContent=reason||status||(tab==='design'?'Choose finishes · Drag to pan · Scroll to zoom':selected?'Drag to move · R to rotate · Arrow keys to nudge':'Select a piece in the scene or choose one from the catalog')
+   note.textContent=reason||status||(tab==='design'?'Choose finishes · Drag to pan · Scroll to zoom':selected?`X ${selected.x.toFixed(2)} · Z ${selected.z.toFixed(2)} m · Q 90° · R 15° · Arrows ${snap?"50":"5"} cm`:'Select a piece in the scene or choose one from the catalog')
    note.classList.toggle('invalid',!!reason)
    op('save').disabled=!!reason;op('undo').disabled=!undo.length;op('redo').disabled=!redo.length
    op('outside').ariaPressed=String(expose);op('outside').disabled=!!index;op('snap').ariaPressed=String(snap);op('top').ariaPressed=String(top)
@@ -352,6 +352,7 @@ export function createDesigner({scene,camera,estate,save,p,hud,skills,persist,he
        cx=selected.x;cz=selected.z
      }
      if(id==='turn'){record();selected.a+=PI/12}
+     if(id==='quarter'){record();selected.a=(round(selected.a*2/PI)+1)*PI/2}
      if(id==='copy'&&repeatable(selected.type)&&!reason)return add(selected.type,selected.a)
      if(id==='store'&&!op('store').disabled){
        record()
@@ -402,6 +403,7 @@ export function createDesigner({scene,camera,estate,save,p,hud,skills,persist,he
    if(e.target===find)return
    const key=e.code
    if((e.ctrlKey||e.metaKey)&&key==='KeyZ'){e.preventDefault();return run(e.shiftKey?'redo':'undo')}
+   if(key==='KeyQ'&&selected)return run('quarter')
    if(key==='KeyR'&&selected)return run('turn')
    if(key==='Delete'||key==='Backspace'){e.preventDefault();return run('store')}
    if(selected&&key.startsWith('Arrow')&&e.target.type!=='range'){
@@ -442,7 +444,7 @@ export function createDesigner({scene,camera,estate,save,p,hud,skills,persist,he
    }else{
      drag.moved=true
      selected.x=drag.x+dx;selected.z=drag.z+dz
-     if(snap){selected.x=round(selected.x*2)/2;selected.z=round(selected.z*2)/2}
+     if(snap)Object.assign(selected,snapPlacement(selected,rows))
      update()
    }
  }

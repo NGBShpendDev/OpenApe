@@ -1,3 +1,4 @@
+import {artHud} from './branch-ui.js'
 import {routes,windowSeconds} from './combat-links.js'
 import {styles} from './styles.js'
 
@@ -32,6 +33,7 @@ export function createStyleHud(save,book,fighting,handle){
  row.id='styleMeter'
  row.innerHTML='<button title="Cycle styles with B or Shift + B. Train with K."><kbd>B</kbd><span></span></button><button><kbd>Z</kbd><span></span><small></small></button><output></output>'
  const [cycle,ultimate,hint]=row.children
+ const updateArts=artHud(row,ultimate,fighting,handle)
  const streakText=row.appendChild(document.createElement('span'))
  streakText.className='streak'
  for(let i=0;i<5;i++)bar.children[i].appendChild(document.createElement('span')).className='linkTime'
@@ -40,7 +42,7 @@ export function createStyleHud(save,book,fighting,handle){
  ultimate.onclick=()=>{ultimate.blur();handle('KeyZ')}
  let current=''
  function update(spellQueue,streak){
-   const id=save.style,s=styles[id],z=book.moveFor(id,5)
+   const id=save.style,s=styles[id],z=fighting.duel?.apex()||book.moveFor(id,5)
    if(current!==z.name){
      current=z.name
      bar.style.setProperty('--style',s.color)
@@ -55,6 +57,7 @@ export function createStyleHud(save,book,fighting,handle){
        b.setAttribute('aria-label',m.name+' · '+(i+1))
      }
    }
+   updateArts()
    const value=fighting.charge+'%'
    ultimate.style.setProperty('--charge',value)
    ultimate.classList.toggle('primed',fighting.charge===100)
@@ -73,7 +76,10 @@ export function createStyleHud(save,book,fighting,handle){
      b.classList.toggle('linkNext',next)
      if(next)b.style.setProperty('--link-time',100*link.remaining/windowSeconds+'%')
    }
-   const text=queued!=null?'Next · '+s.moves[queued].name:a?.m.ultimate?'':cue||fighting.hint()||a?.m.name||''
+   const wind=fighting.duel?.chargeTime()
+   hint.classList.toggle('charging',wind!=null)
+   if(wind!=null)hint.style.setProperty('--wind',Math.min(100,100*wind)+'%')
+   const text=queued!=null?'Next · '+(s.moves[queued]?.name||fighting.arts?.equipped(queued===7)?.name||'Art'):a?.m.ultimate?'':fighting.duel?.hint()||cue||fighting.hint()||a?.m.name||''
    hint.classList.toggle('linkChoice',link.stage===2)
    row.classList.toggle('inCombat',!!(text||score))
    if(hint.textContent!==text)hint.textContent=text

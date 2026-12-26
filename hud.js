@@ -10,8 +10,10 @@ import {bindGuide,guideContent,icon,bookNav} from './ui.js'
 import {spells,manaCost,spellNotes,cooldown,damageFor} from './magic.js'
 import {major} from './battlecraft.js'
 import {landmarks,beasts} from './realm.js'
+import {driftAt} from './wilds/regions.js'
 import {coastAt} from './shoals.js'
 import {progress,toggleGuide} from './fieldwork.js'
+import {schools as elementalSchools} from './resonance.js'
 import {objective,tracking,pageNames,territories} from './frontier.js'
 import {districts,record} from './marches.js'
 import {ports,portState} from './ports.js'
@@ -91,7 +93,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  $('overlay').querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{btn.blur();handle(btn.dataset.key)})
  $('close').onclick=()=>panel.close()
  let route
- const quest=()=>p.x>surfaceLimit?vaultGoal(save,depthIndex(p.x)):route?.()??objective(save,tracking(save))
+ const quest=()=>p.underway?p.underway.route():p.x>surfaceLimit?vaultGoal(save,depthIndex(p.x)):route?.()??objective(save,tracking(save))
  const story=save.story??={},arrow=$('guideArrow'),guide=$('guideToggle'),roam=$('roamToggle')
  let bearing=0
  guide.onclick=()=>{
@@ -108,7 +110,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  }
  function compass(yaw){
   bearing=yaw
-  const free=!!story.roam,enabled=story.arrow!==false
+  const free=!p.underway&&!!story.roam,enabled=story.arrow!==false
   const inside=depthIndex(p.x)
   if(inside<0&&waypoints.length&&dist(p,...waypoints[0])<4){
     setRoute(waypoints.slice(1));toast(waypoints.length?'Waypoint reached · Next stop marked':'Waypoint reached')
@@ -125,15 +127,15 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   const town=villageAt(p.x,p.z),chapter=inside>=12?11:inside>=4?10:inside>=0?7:tracking(save)
   $('quest').querySelector('.eyebrow').textContent=free?'Fieldwork · Journal [J]':category||['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults','Ferry route','Outer islands','Island guilds','High road'][chapter]
   $('quest').querySelector('strong').textContent=free?'Hunts '+progress(save,'hunts')+' · Trades '+progress(save,'trades'):heading?heading:chapter===5?(save.story?.ending==='share'?'Keeper of the Dawn':save.story?.ending==='bind'?'Sovereign of the Sun':'King Ape of Mudtopia'):pageNames[chapter]
-  const region=marchAt(p.x,p.z),shore=coastAt(p.x,p.z)
+  const island=driftAt(p.x,p.z),region=!island&&marchAt(p.x,p.z),shore=coastAt(p.x,p.z)
   const [gx,gz]=leading?pin:[x,z]
   const pinText=pin?'Waypoint · '+compassHeading(pin[0]-p.x,pin[1]-p.z)+' · '+lengthLabel(dist(p,...pin))+(waypoints.length>1?'  +'+(waypoints.length-1):''):''
-  $('objective').textContent=free?(region?discoveries(save,region.points)+' / 3 surveyed in '+region.name:'High road · '+discoveries(save)+' / 24 surveyed'):title+'  ·  '+lengthLabel(dist(p,x,z))
+  $('objective').textContent=free?(island?((save.drift?.opened&1<<island.i)?'Reliquary opened':(save.drift?.steps?.[island.i]||0)+' / 3 stones singing'):region?discoveries(save,region.points)+' / 3 surveyed in '+region.name:'High road · '+discoveries(save)+' / 24 surveyed'):title+'  ·  '+lengthLabel(dist(p,x,z))
   arrow.hidden=scout||guide.disabled||!enabled||dist(p,gx,gz)<3
   arrow.classList.toggle('teal',leading)
   if(!arrow.hidden)arrow.style.transform='rotate('+(Math.atan2(gx-p.x,p.z-gz)-yaw)+'rad)'
   const district=region&&districts[region.i]
-  $('region').textContent=(district&&dist(p,...district.home)<26?district.village:region?.name)||(shore&&dist(p,...shore.camp)<27?ports[shore.i].village:shore?.name)||(inside>=0?interior(inside).name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0])
+  $('region').textContent=p.underway?.name||island?.name||(district&&dist(p,...district.home)<26?district.village:region?.name)||(shore&&dist(p,...shore.camp)<27?ports[shore.i].village:shore?.name)||(inside>=0?interior(inside).name:town>=0?vaults[town].village:Math.hypot(p.x,p.z)>152?territories[Math.abs(p.x)>Math.abs(p.z)?(p.x<0?0:1):(p.z>0?2:3)].name:landmarks.reduce((a,b)=>dist(p,...b.slice(1))<dist(p,...a.slice(1))?b:a)[0])
   const g=dial.createLinearGradient(0,0,900,0)
   for(const [s,c] of [[0,'#fff1ce00'],[.2,'#ffeaca'],[.8,'#ffeaca'],[1,'#fff1ce00']])g.addColorStop(s,c)
   dial.clearRect(0,0,900,104);dial.fillStyle=g;dial.fillRect(0,66,900,2)
@@ -185,7 +187,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   ailment.classList.toggle('ice',chilled)
   $('overlay').classList.toggle('inCombat',!!e)
   const a=$('target');a.hidden=!e;a.classList.toggle('boss',!!(e?.boss||e?.seal||e?.captain))
-  if(e){a.firstChild.firstChild.textContent=(e.locked?'◇  ':'')+e.name+(e.phase>1?'   ·   '+['','I','II','III'][e.phase]:'')
+  if(e){a.firstChild.firstChild.textContent=(e.locked?'◇  ':'')+e.name+(e.phase>1?'   ·   '+['','I','II','III','IV'][e.phase]:'')
     const vitality=a.querySelector('output')||a.firstChild.appendChild(document.createElement('output'))
     vitality.textContent='  '+Math.ceil(e.hp/e.max*100)+'%'
     const warning=a.querySelector('small')
@@ -200,15 +202,16 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
       const rank=e.trial?e.trial.name+' · '+e.trialTime.toFixed(1)+'s   /   ':''
       posture.textContent=rank+(cracked?'Broken':e.braceUntil>time?'Braced':'Break '+Math.floor(pct)+'%')
     }
-    const incoming=e.wind/((e.trial?.tempo||1)*(e.frozen>time?.46:1))
+    const incoming=e.wind/((e.tempo||1)*(e.trial?.tempo||1)*(e.frozen>time?.46:1))
     if(e.linkUntil>time&&e.bondStep===2)ailment.textContent='Twin strike · Attack now  '+(e.linkUntil-time).toFixed(1)+'s'
     else if(e.linkUntil>time&&!ailment.textContent&&e.bondStep===1)ailment.textContent='Call dragon · L'
     else if(!ailment.textContent&&e.roam?.searching)ailment.textContent='Searching · Stay out of sight'
-    a.dataset.phases=e.boss?3:e.seal?2:0
+    if(!ailment.textContent&&e.family)ailment.textContent=e.guardTime>time?'Braced · Flank or wait':e.shell>0?'Armour '+e.shell+' · Heavy attacks break it':e.injured?'Limping · Weak to '+elementalSchools[e.family.weak]:'Weak to '+elementalSchools[e.family.weak]+' · Resists '+elementalSchools[e.family.resist]
+    a.dataset.phases=e.boss?4:e.sovereign?3:e.seal?2:0
     warning.classList.toggle('exposed',open)
     const count=cast?.beat?'  '+cast.beat+'/'+cast.total:''
     warning.textContent=e.rally?'Rally · Interrupt   '+e.rally.left.toFixed(1)+'s':e.wind>0?(e.telegraph||'Incoming strike')+count+(cast?.low?' · Jump':'')+'  ·  '+incoming.toFixed(1)+'s':
-      cracked?'Guard broken · +50% damage':open?'Exposed   ·   +25% damage':e.risingUntil>time?'◆  '+(e.phase===3?'Final phase':'Phase II')+'  ◆':''
+      cracked?'Guard broken · +50% damage':open?'Exposed   ·   +25% damage':e.risingUntil>time?'◆  '+(e.phase===4?'Last stand':e.phase===3?'Phase III':e.phase===2?'Phase II':'Awakening')+'  ◆':''
     warning.style.setProperty('--wind',100*(e.rally?1-e.rally.left/1.75:open?Math.min(1,(e.openUntil-time)/(cracked?2.35:1.6)):1-e.wind/(e.duration||1))+'%')
     a.querySelector('i').style.width=100*e.hp/e.max+'%'}
  }
@@ -255,6 +258,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
     timers[i].textContent=remaining>.15&&i!==0?remaining.toFixed(1):''
   })
  }
+ let tradeGoods
  function open(code,dragon,preview){
   const loot=code==='Loot'
   if(loot)code='KeyI'
@@ -265,6 +269,10 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   current=code
   if(code==='Market'){
     market(sheet,save,skills.equipment,id=>{inspection=id;open('KeyU')},dragon??local,inspection)
+    const supplies=document.createElement('button')
+    supplies.textContent='Trade goods ›';supplies.className='regionalGoods'
+    supplies.onclick=()=>{panel.close();tradeGoods(local)}
+    sheet.querySelector('.shopfront').append(supplies)
     inspection=null
     bookNav(panel,'KeyI')
     panel.showModal()
@@ -371,5 +379,5 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
    }).join('')
    if(content!==lastPowers){powers.innerHTML=content;lastPowers=content}
  }
- return {route:fn=>route=fn,setRoute,travel:fn=>travel=fn,pinHome:()=>setRoute([[0,32]]),setPowers,open,toast,stats,reveal,prompt,target,compass,cycleGear:gear.cycle,inspectDrop:id=>inspection=id}
+ return {setTradeGoods:fn=>tradeGoods=fn,route:fn=>route=fn,setRoute,travel:fn=>travel=fn,pinHome:()=>setRoute([[0,32]]),setPowers,open,toast,stats,reveal,prompt,target,compass,cycleGear:gear.cycle,inspectDrop:id=>inspection=id}
 }

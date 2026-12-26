@@ -32,14 +32,15 @@ export function weaponTrail(scene,hero,low,reduced){
    side:T.DoubleSide,forceSinglePass:true,vertexColors:true,blending:T.AdditiveBlending}))
  trail.frustumCulled=trail.visible=false;scene.add(trail)
  const tip=V(),grip=V(),q=V(),bands=[.63,.24,.03,-.045]
- let style
+ let style,lastTint
  return (dt,a)=>{
    const life=reduced()?.074:style==='sky'?.16:.132
    for(const row of rows)row.age+=dt
    while(rows.length&&rows.at(-1).age>life+.061)spare.push(rows.pop())
-   if(a&&(a.id==='staff'||a.id==='sky')&&dt>0){
-     if(style!==a.id){
-       style=a.id;trail.material.color.setHex(tint(style))
+   if(a&&(a.m?.duel||a.m?.art||a.id==='staff'||a.id==='sky')&&dt>0){
+     const color=a.m?.color??tint(a.id)
+     if(style!==a.id||lastTint!==color){
+       style=a.id;lastTint=color;trail.material.color.setHex(color)
        while(rows.length)spare.push(rows.pop())
      }
      const row=spare.pop()||rows.pop()

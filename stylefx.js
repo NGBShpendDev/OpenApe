@@ -1,3 +1,4 @@
+import {artEffects} from './branch-fx.js'
 import {ultimateWakes,wakeMaterial,rippleMaterial} from './ultimate-wakes.js'
 import {strikeFlow} from './strike-flow.js'
 import {comboMaterial,createFinishers} from './combo-fx.js'
@@ -79,7 +80,7 @@ function edgeMaterial(tint,atlas){
  })
 }
 
-export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,reduced,impacts,comboForms,flowForms){
+export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,reduced,impacts,comboForms,flowForms,insignia){
  const low=new URLSearchParams(location.search).get('low')==='1'
  const active=[],short=crescent(PI*1.09,low?32:56),wide=crescent(tau*.99,low?44:64)
  // Reuse common trail materials and instance buffers across actions.
@@ -124,10 +125,10 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    if(count||g===short||g===wide||g===ripple)o.userData.fxKey=key
    return o
  }
- function batch(g,c,n,d,pose,owner){
+ function batch(g,c,n,d,pose,owner,opacity=1){
    const o=mesh(g,c,n)
    add(o,d,u=>{
-     o.material.opacity=fade(u)*(g===geo('Spire')?.55:.86)
+     o.material.opacity=opacity*fade(u)*(g===geo('Spire')?.55:.86)
      if(g.userData.combo||g.userData.flow){
        const uniforms=o.material.uniforms
        uniforms.fade.value=o.material.opacity*(reduced()?.72:1)
@@ -246,6 +247,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    })
  }
  function begin(a){
+   if(a.raptor||a.harvest)arts.followThrough(a)
    strokes.begin(a)
    const {m,dir}=a,f=m.form,c=colorOf(a),d=m.contact,yaw=atan2(dir.x,dir.z)
    if(f==='guard')flow.technique(a,[],c)
@@ -485,5 +487,85 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    if(branch)sparks(point,spells[i].color,atan2(point.x-p.x,point.z-p.z),i===4?-PI/2:PI/2,
      i===4?1.3:i===3?PI:tau,i===2)
  }
- return {begin,contact,tick,reflect,defend,tide,finishLink,castSpell,spellHit,clear:()=>tick(Infinity)}
+ const arts=artEffects({p,insignia,hero,combat,fx,batch,geo,glyph,low,reduced,arc,burst,impacts,spires})
+ const hues={fire:0xff6923,dark:0xbf76ff,ice:0x91ebff,lightning:0xffde75,water:0x46dfff,wind:0x77ffc9}
+ function duelBegin(a){
+   const {m,id}=a,c=hues[m.element],calm=reduced()
+   const flame=glow(c,1.32)
+   add(flame,m.contact,u=>{
+     hero.tip.getWorldPosition(flame.position)
+     flame.scale.setScalar((m.ultimate&&!calm?2.7:1.18)*sin(PI*u))
+   },a)
+   if(!m.ultimate||calm)return
+   const origin=p.clone(),n=low?4:8
+   const yaw=atan2(a.dir.x,a.dir.z),crown=m.route==='crown'
+   // A separate silhouette for each school. Stage it behind or outside
+   // the caster, leaving the centre clear for threat indicators.
+   if(id==='sky'){
+     batch(geo('Pinions'),crown?0xff9847:0xbca5ff,2,m.duration,(q,u,i)=>{
+       const side=i?1:-1,size=(crown?1.04:.86)*fade(u)
+       q.position.copy(p).addScaledVector(a.dir,-.23);q.position.y+=1.38
+       q.position.x+=a.dir.z*side*.36;q.position.z-=a.dir.x*side*.36
+       q.rotation.set(.15,yaw+side*.26,side*(-.17+.32*cos(PI*u*4)),'YXZ')
+       q.scale.set(side*size,size,size)
+     },a,.54)
+   }else if(id==='magic'){
+     batch(geo('Diadem'),crown?0xde8dff:0x8edcff,n,m.duration,(q,u,i,b)=>{
+       const angle=b+(crown?-1:1)*u*3.7,r=1.42+sin(PI*u)*.42
+       q.position.copy(p).addScaledVector(a.dir,crown?u**3*9:-.57)
+       q.position.x+=r*sin(angle)*a.dir.z;q.position.z-=r*sin(angle)*a.dir.x
+       q.position.y+=2.19+r*cos(angle)
+       q.rotation.set(0,yaw,-angle,'YXZ')
+       q.scale.setScalar(.29*fade(u))
+     },a,.66)
+   }else if(id==='warden'){
+     batch(geo('Lancet'),crown?c:0x62ffcb,n,m.duration,(q,u,i)=>{
+       const b=yaw+(i/(n-1)-.5)*3.4,r=crown?5-3*u:1.56+u*3
+       q.position.copy(origin).add(V(sin(b)*r,0,cos(b)*r))
+       q.rotation.y=b;q.scale.set(.8,1.65*fade(u),.8)
+     },a)
+   }else if(id==='elements'){
+     batch(shard,crown?0xff693a:0x66ddff,n*2,m.duration,(q,u,i,b)=>{
+       const r=.7+4*u,angle=b+u*4,h=crown?3.9*(1-u)**2:.16+1.88*sin(PI*u)
+       q.position.copy(origin).add(V(sin(angle)*r,h,cos(angle)*r))
+       q.rotation.set(crown?2.7:1.22,angle,.27,'YXZ')
+       q.scale.set(.16,.86,.16).multiplyScalar(fade(u))
+     },a)
+   }else{
+     batch(glyph('staff'),crown?0xfab662:0xffe69b,n,m.duration,(q,u,i,b)=>{
+       const angle=b+u*7,r=crown?3.6-2*u:1.32+3.4*u
+       q.position.copy(origin).add(V(sin(angle)*r,.66+sin(angle+u*3)*.41,cos(angle)*r))
+       q.rotation.set(0,angle,crown?.32:1.31,'YXZ')
+       q.scale.set(.47,1.75,.47).multiplyScalar(fade(u))
+     },a)
+   }
+   fx.seal(origin,c,4)
+   batch(glyph(id),c,n,m.contact+.15,(q,u,i,b)=>{
+     const angle=b+u*3.7,r=3.4*(1-u)+.48
+     q.position.copy(origin).add(V(r*sin(angle),.18+u*(1.4+i%2),r*cos(angle)))
+     q.rotation.set(.23,angle,PI*u);q.scale.setScalar(.42*sin(PI*u))
+   })
+ }
+ function duelContact(a,at,victims,element){
+   const {m,dir,id,beat}=a,c=hues[element],last=beat===a.beats.length-1
+   const yaw=atan2(dir.x,dir.z),calm=reduced(),ring=m.area==='ring',ult=m.ultimate
+   const tip=hero.tip.getWorldPosition(V()),spot=victims[0]?.pos||at
+   if(m.area==='line'||m.area==='splash'){
+     const end=victims.length?up(spot,.95):m.area==='splash'?up(at,.6):up(p,1).addScaledVector(dir,m.reach)
+     if(!calm)combat.lightning(tip,end,c)
+   }else if(!ult||id==='staff'||id==='sky')arc(up(at,ult?.65+beat*.16:.94),c,calm?1.36:min(m.reach,ult?3.7:2.8),yaw,m.form==='rise'?1.24:m.heavy?-.42:.19,ring,.27,beat%2?-1:1)
+   if(!victims.length&&!ult)return
+   const kind=({water:'ice',lightning:'storm',dark:'soul'})[element]||element
+   impacts.burst(kind,spot,calm?1.1:ult&&last?4:m.heavy?2:1.25,ult&&last&&!calm)
+   if(calm)return
+   if(ult){
+     if(id==='sky'||id==='magic'&&last)combat.lightning(up(spot,6).add(V(beat%2?2:-2,0,1)),spot,c)
+     if(last){
+       fx.seal(at,c,ring?m.reach*1.8:5);fx.flash(spot,c,2)
+       if(id==='warden'||id==='elements')spires(at,c,m.reach*.85,1.03)
+       else burst(up(at,.27),c,4,low?12:29)
+     }
+   }else if(m.crush||a.timed)fx.seal(spot,c,2.55)
+ }
+ return {...arts,duelBegin,duelContact,begin,contact,tick,reflect,defend,tide,finishLink,castSpell,spellHit,clear:()=>tick(Infinity)}
 }

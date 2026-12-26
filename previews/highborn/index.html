@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mudtopia · The High Road</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0d171d;color:#f9efcf;font:16px/1.5 system-ui;margin:0 auto;max-width:1250px;padding:clamp(15px,4vw,58px)}
+small{font:700 .75rem system-ui;letter-spacing:.2em;text-transform:uppercase;color:#9bd5c4}
+h1,h2{font:normal 2rem Georgia,serif;margin:.25em 0}
+h1{font-size:clamp(2.6rem,6vw,5.5rem)}
+p{color:#bbcacb;margin:.2em 0 1.15em}
+nav{display:flex;flex-wrap:wrap;gap:.6em;margin:1em 0 2em}
+button{background:#152730;color:#eaf4f5;border:1px solid #34515c;border-radius:7px;padding:.69em .95em;font:600 .91rem system-ui;cursor:pointer}
+[aria-pressed=true]{background:#f3d594;color:#142226;border-color:#f3d594}
+main{display:grid;gap:2em 1.4em;grid-template-columns:repeat(auto-fit,minmax(min(425px,100%),1fr))}
+img{width:100%;border-radius:8px;display:block;aspect-ratio:1.6;background:#16232b}
+a{color:#f3d594}
+footer{margin-top:2em;border-top:1px solid #34515c;padding-top:1em}
+</style>
+<header><small>Mudtopia &nbsp; / &nbsp; In-game captures</small>
+<h1>The High Road</h1>
+<p>Eight villages and their guardians. Choose a view, then select an image to inspect it at full size.</p></header>
+<nav aria-label="Subject"></nav>
+<main></main>
+<footer><a href="rigs.jpg">Blender rig study</a></footer>
+<script>
+const rows=[["Lunarch","Umbrel, Eater of Hours","Dial owl","Tavi · Clockmaker","Venn","Parallax Vault","Borrowed second · Clockwork attacks take 0.35 s longer to land.","When the dial splits, step between the hands. Watch for a third hand on the last chime."],["Rimefold","Sova, the White Tail","Frost fox","Nima · Quilt maker","Kip","Winter Spindle","Snowshoe stitch · Frost attacks no longer slow you.","Keep a foot in the clear strip between the frost lines. Jump the low sweep."],["Coralstairs","Nacre, the Ninth Wave","Shoal whelk","Brisa · Shell singer","Cato","Palace of Foam","Deep breath · Recover 12 mana when a spell misses you within 10 m.","Go inside the breaking wave and slip between the tentacles."],["Kestrel Kilns","Aurum, the Burning Horn","Sun scarab","Oda · Glazier","Zuri","Glass Crucible","Glass edge · Deal 18% more damage during a windup.","The scarab opens its shell before a flare. Strike through the gaps between rays."],["Sporehaven","Vel, the Sleeping Grove","Spore drifter","Lumi · Mycologist","Orla","The Mycelium","Bitter spores · Stop roots from stealing health.","The second bloom lands in the middle of the first. Step outside its shadow."],["Bellows End","Grimm, Furnace Heart","Flue mite","Dorr · Riveter","Paz","Iron Lung","Heat sink · Take 25% less damage from furnace attacks.","Stand between the furnace vents, then jump the grate as it flares."],["Stillreed","Vesper, Last Toll","Veil bell","Fia · Boat tender","Ebb","The Sunken Belfry","Quiet step · Recover 18 stamina when a spell misses you within 10 m.","The bell tolls in expanding rings. Stay close to the eye until it flashes."],["Hindstead","Burr, the Wild Crown","Thorn owl","Roan · Trail keeper","Kit","Thicket Court","Trail snare · Keep a guardian vulnerable for 1 extra second after its combo.","Cross the clearing after the low thorns. The great owl exposes its heart after the last dive."]]
+const views=['Guardians','In the wild','Villagers','Scouts','Player view']
+const keys=['CloseBoss','Wild','Closechief','Closescout','Warden']
+function select(k){
+ document.querySelectorAll('button').forEach((button,j)=>button.setAttribute('aria-pressed',k===j))
+ document.querySelector('main').innerHTML=rows.map(([town,boss,beast,chief,scout,dungeon,lesson,tip],i)=>{
+   const file=keys[k]+i+'.jpg',title=[boss,beast,chief,scout,dungeon][k]
+   return '<article><a href="'+file+'"><img loading="lazy" width="1280" style="height:auto" src="'+file+'" alt="'+title+'"></a><h2>'+title+'</h2><small>'+town+'</small><p>'+(k===2?lesson:tip)+'</p></article>'
+ }).join('')
+}
+views.forEach((name,k)=>{
+ const b=document.createElement('button')
+ b.textContent=name;b.onclick=()=>select(k)
+ document.querySelector('nav').appendChild(b)
+})
+select(0)
+</script>
+</html>

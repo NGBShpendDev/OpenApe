@@ -1,4 +1,6 @@
-# Mudtopia · The Mudwater Crown
+# Mudtopia 2.0 · The Mudwater Crown
+
+[Release notes, returning players and new controls](RELEASE-2.0.md)
 
 A single-player, desktop Three.js action RPG. Five mainland regions, eight islands and eight high road regions span a world 2,960 m across. The original abbey and home plot are in the central mire. Progress is stored in this browser at this origin. The game works offline once served locally.
 
@@ -114,6 +116,18 @@ Run **node test/flow.mjs** against the local server with puppeteer-core installe
 Try the [parkour sequence](previews/ape-parkour.webp). From the original Lantern Mire start, hold **Shift + S** with the starting camera, or face south and hold **Shift + W**. Follow the glowing marks over the sill, along the wall and onto the high platform. Keep moving to pull up automatically. Release direction as the ape catches to hang. **Space** kicks off a wall or climbs from a hang. **C** or moving away drops from a ledge. The in-game guide has a Parkour tab.
 
 On foot, sprint into a low obstacle with a clear landing, sprint parallel to a tall wall, or jump toward a reachable edge. The course, marked boulders in the collision data and broken abbey walls use the same controller in `parkour.js`. The latter two use approximate profiles. `parkour-pose.js` handles hand placement and transitions. Run `node --test test/parkour.test.js test/motion.test.js` for movement and contact checks.
+
+**Mire trails** opens with **Shift + J**. Each character earns five rewards in completion order. Finish the marked south course within eight seconds, roll out of a hard landing, climb a banded cypress, swing through a blue grip and recover three pearls west of camp.
+
+| Movement | Controls |
+| --- | --- |
+| [Knuckle sprint](previews/mire-trails/sprint.jpg) | Hold Shift while moving forward. Jump at speed for a longer leap costing 8 stamina. Release Space early to shorten the jump. Keep sprinting through a high drop to roll on landing. |
+| Climb | Jump into a banded trunk holding Space, move toward or away to climb or descend, and move sideways to circle. Press Space again to spring away or C to let go. |
+| [Branch swing](previews/mire-trails/branch.jpg) | Face south from the starting camp and jump under a turquoise grip while holding Space. Release on the upswing to launch. The ape lets go automatically at the far end. |
+| [Swim](previews/mire-trails/dive.jpg) | Wade into deep water. Hold C to dive, release to hold depth and press Space to surface. Swim near a glowing clam on the riverbed to take its pearl. Running out of breath forces a return to the surface. |
+| Rest | End sits or stands on dry ground. Moving or acting gets you back up. |
+
+The [mastery journal](previews/mire-trails/mastery.jpg) tracks the route, sprint recovery, climbing, swinging and river discoveries. The west stair on the final platform is useful for checking individual foot placements. The new traversal poses work on the original ape skeleton and share the existing staff, armour and casting sockets. Rebuild the branch, stair and river props with Blender in background mode using `blender/wilds/grove.py`. For the [pose audit](previews/mire-trails/rig.png), run `node blender/wilds/sample.mjs` and then Blender with `--background --factory-startup --disable-autoexec --python-exit-code 1 --python blender/wilds/audit.py`. Run `node test/mire-trails.mjs` with the same local browser setup as `test/e2e.mjs`. Set `MIRE_LOW=0` for standard graphics.
 
 To inspect poses, run `node blender/parkour-sample.mjs` and then run Blender in background mode with `--factory-startup --python blender/parkour-audit.py`. The audit uses a disposable import and saves contact renders under `/tmp`. The separate `blender/parkour.py` rebuilds only the three training stones in `art/ruins/Parkour.glb`.
 
@@ -256,7 +270,7 @@ Aim at a foe and press **L** to attack. The original marsh drake shares Fire's e
 
 The two small bars beside your health show dragon health in red and XP toward the next level in teal. Enemy strikes can hit your companion inside their attack zone, or hit both of you while mounted. Dragons start with 60 HP and gain 4 HP per level. They recover after 5 seconds without a hit, regain 45% health from a meal, and heal fully when they level up. At zero health they rest for 7 seconds before attacking again. Feeding ends the rest early. You can still steer and land safely.
 
-[Compare poses, flight and attacks in 3D](previews/dragons.html) with the game server running, or see the [gameplay comparison](previews/dragon-gameplay.jpg). The [Blender builder](blender/starters/build.py) converts the [Meshy sources](blender/starters/source/) into rigged dragons, portraits and three attack meshes. The [generation record](blender/starters/meshy.json) includes prompts and task IDs.
+[Compare poses, flight and attacks in 3D](previews/dragons.html) with the game server running, or see the [gameplay comparison](previews/dragon-gameplay.jpg). The [Blender builder](blender/starters/build.py) converts the [Meshy sources](blender/starters/source/) into rigged dragons, portraits and three attack meshes.
 
 ### Original marsh drake
 
@@ -316,19 +330,36 @@ Use **Home** or **Shift H** for House plans. Select the Construction bar to spen
 
 [Guild](previews/cypress-guild.jpg) · [River mill in game](previews/cypress-mill.jpg) · [Celestial globe](previews/cypress-globe.jpg) · [Blender models](previews/cypress-guild.png) · [Moving a furnished wing](previews/cypress-wing.jpg)
 
+#### Growing a settlement
+
+At Cypress Rise, open **Home → Settlement** or **Shift H → Settlement**. On foot after building the cottage, **Shift I** opens the studio. The same settlement serves all three saved layouts. Storing a workplace pauses the affected job and keeps the worker, produce and progress. A season lasts 16 minutes of game time. **Pass time** advances crops and seasons. Resident shifts, market orders and restocking run only during active play.
+
+1. Place a **Rose cottage**, **Raised crop bed** and **River market stall** under **Build**. The cottage houses two residents, a Highgarden manor houses three and a velvet four-poster adds one place. Up to six residents can move in. Welcome the first for two meals and ten Mudmarks. Give them the Grower job and supply the granary.
+2. Use **E** by a raised bed or open **Farm**. Till the soil, plant for one herb, water, then return when ripe. Herb beds support two extra plots up to eight total. Plant in season for faster crops. Compost or the right season adds one crop per harvest. Combine both for one extra prize produce. Farming unlocks fireberries at rank 2 and moon lotus at rank 4. Rank 5 adds barley and flax yield. Higher ranks reduce growing time. A loaf provides two rations.
+3. Choose **Residents** to assign jobs and collect the treasury. Every two minutes, each active worker needs one ration. A grower supplies two rations each shift and one barley every fourth shift. Start with a grower and merchant for steady income. Each fed worker pays one Mudmark every two shifts, and merchants add two per shift plus exports. Check the granary forecast before adding another worker. Work pauses if there are too few rations for everyone. Use **Hall** to host a gathering at the tea service, trestle or supper table. An exhibit on a star cup reliquary increases renown gains.
+4. Open **Stores** for the field guide. A chest or strongbox lets you transfer carried supplies. Mine the copper spikes either side of the road north of the plot, and look for violet geodes beyond the village. Cut trees, fish and gather herbs for additional materials. The tool for each activity takes effect automatically. Rare regional finds include ember salt in the west, frost quartz in the east, heartwood in the south and eclipse dust in the north.
+5. **Craft** connects six trades across 37 recipes. Place the desk, loom, alembic, enchanting stone and fireplace under **Furnish**, and the foundry under **Build**. Existing workstations can substitute for several of these. Make iron bars and carved hafts for tools, then combine crop products with field materials to develop advanced recipes. Multi-item recipes earn a bonus unit every six batches at rank 3 and every four at rank 6. Progress is saved per product.
+6. **Equipment** works on the weapon or outfit you are wearing. Reforging or enchanting binds the item. Its material, rune and upgrade rank stay on the same inventory instance through swaps and banking. Study the unique blueprints at a bookcase or library. A smithy can turn an enchanted, reforged +3 item into Dawnbreaker or the Mantle of dusk.
+7. Choose **Trade** at home or **Trade goods** at a River Guild merchant. Each of five markets has its own prices, stock and changing orders. A stall lets you open permanent caravan routes. Select an export for assigned merchants to sell once per shift when the local price reaches the minimum. Shipments draw from estate stores and pay into the treasury. Routes give access to market orders. Their value comes from trading and shipping goods. Watch for high demand before buying stock to resell.
+8. The **Dragon roost platform** supports a grown dragon via **E**. The runtime exposes each placed platform through `estate.keep.roosts` with its layout key, world position, yaw, clearance and approach point.
+
+[Settlement in game](previews/settlers-rise.jpg) · [Growing barley](previews/settlers-garden.jpg) · [Residents](previews/settlers-residents.jpg) · [Blender kit](previews/settlers-kit.png)
+
+Rebuild the new kit with `blender/cypress/settlers.py` in a separate background Blender process, then use the existing `blender/regalia/pack.cjs` pipeline. Only the packed GLB loads in game. Use `node tools/settlement-seasons.mjs` to compare eight seasons of earnings, `node --test test/settlement*.test.js` for regression checks and `node test/settlers.mjs` for an isolated browser playthrough. Set `QA_SHOTS=previews` for optional stills.
+
 #### Building and decorating the castle
 
-On foot at your plot, press **Shift I** or choose **Decorate** in House plans. The cottage unlocks 26 reusable furnishings, including ten under **Furnish → Palace**. Choose one to place it, or select an existing furnishing in the scene or under **My items**. You can add 145 copies across the estate. Unlocking new rooms and their original furniture leaves that allowance intact. Purchased workstations move with their interactions and can only be placed once.
+On foot at your plot, press **Shift I** or choose **Decorate** in House plans. The cottage unlocks 35 reusable furnishings, including ten under **Furnish → Palace**. Choose one to place it, or select an existing furnishing in the scene or under **My items**. You can add 145 copies across the estate. Unlocking new rooms and their original furniture leaves that allowance intact. Purchased workstations move with their interactions and can only be placed once.
 
 - **Finishes** changes walls, roof shape and tiles, window shape and glass, flooring and metalwork across the estate. Pick an estate palette or a solar, lunar or thorn crest above the entrance. **Style room** gives one movable wing its own finishes. **Match estate again** removes that override. Choose **Original finishes** to restore the old look without changing placements. **Exterior** previews the roofline. **Plan** exposes rooms and outlines the 38 × 26 m plot.
-- **Build → Rooms** offers eight movable structures including the banquet hall, cloister junction, star pavilion and clock tower. The clock follows the world clock. Its sun lift leads to an open lookout. Drag anywhere clear on the plot, or use **West wing** or **East wing** to line up the arches. If the lounge or dragon den occupies that side, store it in House plans first. If a later project needs the same ground, check **Stored** for displaced pieces. Moving or rotating a room or tower carries its ground-floor furniture. Select **Contents** to switch to **Shell only** and leave the furniture behind. Copying a room makes an empty shell.
+- **Build → Rooms** offers thirteen movable structures including the banquet hall, cloister junction, star pavilion and clock tower. The clock follows the world clock. Its sun lift leads to an open lookout. Drag anywhere clear on the plot, or use **West wing** or **East wing** to line up the arches. If the lounge or dragon den occupies that side, store it in House plans first. If a later project needs the same ground, check **Stored** for displaced pieces. Moving or rotating a room or tower carries its ground-floor furniture. Select **Contents** to switch to **Shell only** and leave the furniture behind. Copying a room makes an empty shell.
 - Select a room and choose **Connect**. Pick an opening and hover over the new room to preview it. Click to join the arches. A cloister has four exits for turns and branches. Aligned doorways gain stone thresholds. Each wing remains independently movable.
 - **Room sets** previews a royal suite, feast hall, scriptorium, stargazer’s study, apothecary, recital room or guardroom. Choose a set to place the pieces together. Each remains editable. Use **Undo** to remove the set in one step. The banquet hall accommodates all seven sets individually. Smaller rooms and towers show only the sets that fit as available. The cloister reserves its floor for circulation.
 - **Build → Walls** includes a walk-through twin gatehouse, sentry bastion and marble balustrade. **Garden** adds an animated fountain, wisteria arbor, cypress urns, peonies, lamps and inlaid paths. Choose **Repeat row** on compatible pieces, set the number of extra copies and hover over a direction to preview the whole line. The direction rotates with the first piece. Each piece still counts toward the estate limit.
 - **Saved layouts** keeps three sets of placements and finishes. Choose **Store**, **Replace** or **Load**, then **Save layout** to commit. Undo and Cancel also apply to the slots. Loading a plan preserves your purchases, supplies, upgrades and story progress.
-- Walk inside a custom tower and press **E** at the sun disk to visit its lookout. Ride down before editing. Use **Furnish** for the ground rooms. The new tower tops are observation decks.
+- Walk inside a custom tower and press **E** at the sun disk to visit its lookout. Ride down before editing. Use **Furnish** for the ground rooms. The Astral tower has a middle gallery and upper observatory. Tower decks are for sightseeing.
 - Shape the yard with wall sections, a moon gate, paving, sun medallions, rose hedges, blossom trees and lily pools. Each new piece shares the 145-copy allowance. Keep the main approach clear.
-- Drag to move, use arrow keys to nudge, and press **R** to turn by 15°. Use the sliders for single degrees and height. **Snap** switches to a half-metre grid. Drag empty space to pan, scroll to zoom and use **Plan** for a view from above.
+- Drag to move, use arrow keys to nudge, and press **R** to turn by 15°. Use the sliders for single degrees and height. **Q** turns to the next quarter turn. **Snap** switches to a half-metre grid and aligns nearby arches, foundation edges and bridge ends. Drag empty space to pan, scroll to zoom and use **Plan** for a view from above.
 - **Move floor** carries a selected piece between levels. Store a built item and restore it under **Stored**, or remove an extra copy. Red marks show a blocked position. Keep doors and the sun disk clear.
 - Undo with **Ctrl/Cmd Z** and redo with **Ctrl/Cmd Shift Z**. **Save layout** commits all floors together. **Cancel** or Escape discards the session.
 
@@ -462,6 +493,26 @@ Press **O** or open **Dragon** in any journal tab to visit the [Dragon Roost](pr
 Run `node test/progression.mjs` for fresh-save training, refunds, combat unlocks and reload checks in a disposable Chrome profile. Run `node test/journal.mjs` with the same local browser setup as the other menu tests to verify care, saving, training and responsive layouts.
 
 **Plan a build.** Select a branch title or a hexagon to see the shortest route, its point cost and any XP still needed. Train the whole route at once or purchase individual talents. **Reset · Free** asks once before returning that tree’s points and unequipping its specialization. Your XP, levels and level rewards stay intact. Retraining removes any bonus tied to the refunded talents.
+
+**Branch arts.** Open Skills with K and select a move under any branch title. Spend two points on the foundation and the first node in a lane to learn the art as early as level 3. Use 8 for your fighting style and 9 for one shared field art from Vitality, a trade or your active dragon. Each style remembers its own binding. Resetting a tree removes access until you train it again. Switching bindings does not reset cooldowns.
+
+At level 5 an art gains its second effect and the style slot changes your regular combat echoes. Level 10 widens the attack and adds a final hit at 60% power. Try Fishing's Harpoon (9) followed by Storm Relay (8) in Elements. The wet target takes double damage from both the volley and the equipped style's level 5 echo. For a defensive build try Mirror Shield in Warden with Cooking's Herbal Broth.
+
+Run `node test/branch-arts.mjs` against the local server with Chrome to verify all 45 arts at levels 3, 5 and 10. Use `LOW=0 LEVELS=10 PLATES=art/branch-arts node test/branch-arts.mjs` to regenerate the stills. Run Blender in background mode with `--python blender/branch-insignia.py` from the root to rebuild the field art emblems. The exchange sampler and audit both accept `--branches` for the 14 pose families.
+
+**Paired attacks.** Land one of the two moves, then start its partner within three seconds and connect with the same foe. Either order works. The available button lights up with the combo name. Open K to see which moves pair together.
+
+| Build | Style · 8 | Field · 9 | Combo payoff |
+| --- | --- | --- | --- |
+| Stormcaller | Storm Relay | Harpoon | Lightning Net jumps to two nearby foes. Lead with Harpoon for wet damage. |
+| Blood Ape | Reed Dance | Redline | Crimson Harvest hits harder at low health. Use 1 or 3 within three seconds to heal. |
+| Iron Guardian | Mirror Shield | Palisade | Bastion Reversal reflects a blocked attack. Follow with 3 for Riposte. |
+| Sky Reaper | Talon Drop | Marsh Stampede | Raptor Dive refreshes 4. Land it through an attack to evade damage. |
+| Shadow Wizard | Lunar Tether | Eclipse Flare | Nightfall restores dragon health and marks a survivor for 2. |
+
+Frontier bosses finish an attack they have already signaled before changing phase. Against intact guard, damage above 90 per hit is reduced by 45% on the excess portion. Use an exposure or guard break to land a full-strength critical hit.
+
+See the [Chrome boss report](previews/build-bosses/README.md). With the local server and Chrome set up, run `LEVELS=3,5,10 LOW=0 node test/build-bosses.mjs` and repeat with `LOW=1`. For slower inputs use `PAUSE=.24` and optionally `EVADE=1`. The script accepts `REPORT` for a JSON filename and `QA_SHOTS` for a stills directory. Rebuild the five effects in Blender with `blender/paired-arts.py`. The exchange sampler and Blender audit both take `--pairs` for the combo pose checks.
 
 **Central mastery.** Each foundation opens three branches. The gold and rose paths lead to signature abilities. The teal branch forks in two and rejoins at a free mastery node. With six points you can complete it as early as level 7. A mastered fighting style gains 8 more ultimate charge per echo. Dragon mastery cuts the breath cooldown by 0.75 seconds. Vitality mastery restores 6 health per parry. A mastered trade earns 20 more base XP on perfect work.
 

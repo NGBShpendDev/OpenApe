@@ -9,11 +9,32 @@ def ramp(x,a,b):
 def prepare(o,n,out):
     person=n in ('raven','otter')
     bird=n=='raven'
+    if n=='grove':
+        # The source has an open UV island on the front of the cap. Stitch
+        # its boundary and mirror the neighbouring gills into the new faces.
+        bm=bmesh.new();bm.from_mesh(o.data)
+        bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=.000002)
+        front=[edge for edge in bm.edges if edge.is_boundary and
+               all(-.065<v.co.x<.025 and v.co.y<-.11 and .80<v.co.z<.86 for v in edge.verts)]
+        assert len(front)==11
+        faces=bmesh.ops.holes_fill(bm,edges=front,sides=11)['faces']
+        assert faces
+        uv=bm.loops.layers.uv.active
+        for f in faces:
+            f.smooth=True
+            for l in f.loops:
+                x,y,z=l.vert.co
+                u=max(0,min(1,(x+.056)/.076))
+                v=max(0,min(1,(-y-.139)/.14))
+                l[uv].uv=(.198+.058*v-.018*u,.085-.056*v-.011*u)
+        bmesh.ops.triangulate(bm,faces=faces)
+        bm.to_mesh(o.data);bm.free()
     if bird:
         bm=bmesh.new();bm.from_mesh(o.data)
         # Remove a filament left hanging from the extended glove.
         debris=[v for v in bm.verts if abs(v.co.x)>.183 and v.co.z<.76]
         bmesh.ops.delete(bm,geom=debris,context='VERTS')
+        bmesh.ops.delete(bm,geom=[e for e in bm.edges if e.calc_length()>.4],context='EDGES')
         bm.to_mesh(o.data);bm.free()
     for mat in o.data.materials:
         mat.name=n+' hide'
@@ -86,11 +107,16 @@ def prepare(o,n,out):
             if n=='kraken':
                 f=ramp(h,.6,.393)
                 take('Head',ramp(h,.43,.638))
-                take('Claw'+k,f*ramp(a,.17,.058))
+                # The middle pair meet along the beak. Blend between the
+                # two roots so shared strands follow both sides of the lash.
+                grip=(1-sum(weights.values()))*f*ramp(a,.19,.061)
+                fraction=ramp(x,-.074,.074)
+                weights['ClawL']=grip*fraction
+                weights['ClawR']=grip*(1-fraction)
                 tip=ramp(h,.382,.141)
             elif n=='grove':
                 take('Head',ramp(h,.46,.706))
-                take('Claw'+k,ramp(h,.48,.22))
+                take('Claw'+k,ramp(h,.48,.22)*ramp(a,.005,.084))
                 f=ramp(a,.103,.186)*ramp(h,.722,.639)
                 tip=ramp(a,.18,.268)
             else:
@@ -103,7 +129,7 @@ def prepare(o,n,out):
                     f=ramp(a,.13,.244)*ramp(h,.419,.517)
                 else:
                     take('Tail',ramp(z,-.065,-.237)*ramp(h,.504,.308))
-                    take('Claw'+k,ramp(h,.462,.276)*ramp(z,-.012,.096))
+                    take('Claw'+k,ramp(h,.462,.276)*ramp(z,-.012,.096)*ramp(a,.005,.052))
                     f=ramp(a,.128,.223)
                 tip=ramp(a,.335,.652)
             power=(1-sum(weights.values()))*f

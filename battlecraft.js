@@ -1,5 +1,5 @@
 // Shared by the combat resolver and the target display. All clocks use simulation time.
-export const major=e=>!!(e.boss||e.seal)
+export const major=e=>!!(e.boss||e.seal||e.sovereign)
 export function forgetBattle(e){
  e.fracture=e.brokenUntil=e.braceUntil=e.linkUntil=e.linkRest=e.bondStep=e.lastWeight=0
  e.lastMove=null;e.rally=null;e.rallyUsed=false;e.intro=false
@@ -104,4 +104,18 @@ export function rally(e,dt,t,clear){
   e.rallyUsed=true;e.rally={target:a,left:1.75};e.cd=Math.max(e.cd,2)
   return 'start'
  }
+}
+
+// The frontier bosses finish the attack they have shown before changing phase.
+// Heavy spikes lose some impact against an intact guard. A counter, exposure
+// or guard break opens a window for full damage including crits and shatters.
+export function guardedDamage(e,time,power){
+ if(!e.boss||e.openUntil>time||e.brokenUntil>time||power<=90)return power
+ return 90+(power-90)*.55
+}
+
+// Large enemies can be struck on the leading edge of their body. Keep point
+// targets, player-centred movement, ranged AoEs and vertical limits unchanged.
+export function meleeEdge(foe){
+ return foe.boss?Math.max(0,Math.min(1.15,(foe.h-3)*.24)):0
 }

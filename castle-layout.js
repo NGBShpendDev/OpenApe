@@ -10,7 +10,11 @@ export const palaceFurniture={
  Trestle:'Feast table',Stool:'Dining chair',Armour:'Armour stand',Scope:'Brass telescope',
  Screen:'Folding screen',Lute:'Chamber organ',Divan:'Courtyard bench'
 }
-export const collection={...palaceFurniture,
+export const artisanFurniture={
+ Strongbox:'Guild strongbox',Loom:'Brocade loom',Alembic:'Copper alembic',Runestone:'Enchanting stone',
+ Inglenook:'Sunstone fireplace',Firefly:'Firefly candelabra',Sunset:'Dusk over the pines',Showcase:'Star cup reliquary',Tea:'Tea service'
+}
+export const collection={...palaceFurniture,...artisanFurniture,
  Guardian:'River guardian',Silk:'Sun brocade',Settee:'Jade settee',Chair:'Claret armchair',Throne:'Peacock throne',Table:'Compass table',Desk:'Cartographer’s desk',
  Harp:'Gilded harp',Orrery:'Celestial orrery',Brazier:'Sun brazier',Evergreen:'Citrus topiary',Bath:'Cedar bath',
  Runner:'Compass rug',Lantern:'Palace lamp',Mirror:'Standing mirror',Chest:'Voyage trunk'
@@ -32,7 +36,7 @@ for(const [base,ids,source,name] of [
 export const projectMeshes=new Set([...Object.values(originals).map(r=>r[0]),'RoostGear','ArcadeGear'])
 export const available=(data,id)=>data.built.includes(id)&&!data.hidden.includes(id)
 export const rug=id=>path(id)||['Runner','Rugs','DenRug','PlayRug'].includes(id)
-export const hanging=id=>/^(Wind|Flag|Lights|Silk)/.test(id)
+export const hanging=id=>/^(Sunset|Wind|Flag|Lights|Silk)/.test(id)
 export const repeatable=id=>structure(id)||!!collection[id]||/^(Wind|Plant|Stand|Flag|Relic|Rugs|Lights)/.test(id)
 export const presets=[
  ['Throne',0,45.67,0,1],['Lantern',1.6,45.7,0,1],['Lantern',-1.6,45.7,0,1],
@@ -142,6 +146,7 @@ export function invalid(item,rows,save,player,level){
      }
      continue
    }
+   if((type==='Footing'||row.type==='Footing')&&!path(type==='Footing'?row.type:type))continue
    if((path(type)&&path(row.type)||type===row.type&&linear(type))&&!overlap(item,row,-.005))continue
    if(rug(type)!==rug(row.type)||[type,row.type].sort().join('/')==='Bed/Canopy')continue
    if(y+h<=row.y+.025||row.y+row.h<=y+.025)continue
@@ -151,4 +156,32 @@ export function invalid(item,rows,save,player,level){
 }
 export function changes(rows){
  return rows.map(({key,type,x,z,a,y,level,stored,finish})=>({key,type,x,z,a,y,level,stored,...(finish&&{finish:{...finish}})}))
+}
+
+// Magnetic snapping uses local axes so a row can follow a rotated bridge or
+// foundation. Opposed doorways retain the same clearance as Connect.
+export function snapPlacement(item,rows){
+ let best=.46,point={x:Math.round(item.x*2)/2,z:Math.round(item.z*2)/2}
+ function offer(pt){
+   const distance=hypot(item.x-pt.x,item.z-pt.z)
+   if(distance<best){best=distance;point=pt}
+ }
+ if(!structure(item.type))return point
+ for(const row of rows){
+   if(row.key===item.key||row.stored||row.level!==item.level)continue
+   if(building(item.type)&&building(row.type)){
+     for(const door of doorways(row))for(const next of doorways(item)){
+       if(cos(door.a-next.a)<-.9999)offer(transform(door,0,.4+hypot(item.x-next.x,item.z-next.z)))
+     }
+   }else if(linear(item.type)&&linear(row.type)){
+     const dot=abs(cos(item.a-row.a))
+     if(dot>.0001&&dot<.9999)continue
+     const [w,d]=dot>.5?[item.w,item.d]:[item.d,item.w]
+     for(const side of [-1,1]){
+       offer(transform(row,side*(w+row.w)/2,0))
+       if(path(item.type)||path(row.type))offer(transform(row,0,side*(d+row.d)/2))
+     }
+   }
+ }
+ return point
 }

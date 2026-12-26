@@ -74,11 +74,11 @@ export function createCrowd(){
    for(const e of enemies){
      if(e.dead)continue
      if(e.attack)winds.push(e.wind/(e.frozen>t?.46:1))
-     if((e.boss||e.seal)&&(e.attack||e.beat||e.openUntil>t)&&e.chasing)major=true
+     if((e.boss||e.seal||e.sovereign)&&(e.attack||e.beat||e.openUntil>t)&&e.chasing)major=true
    }
  }
  function allow(e,t,plan,permit){
-   const leader=e.boss||e.seal
+   const leader=e.boss||e.seal||e.sovereign
    if(winds.length>=2||!leader&&(major||t<next))return false
    const a=plan()
    if(winds.some(w=>Math.abs(w-a.duration)<.52)||!permit())return false

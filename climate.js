@@ -1,3 +1,5 @@
+import {province,isles} from './wilds/regions.js'
+import {banksOfFog} from './wilds/sky.js'
 import {interior,depthIndex} from './depths.js'
 import {windfall} from './windfall.js'
 import {viewDepth,shafts,contacts} from './airlight.js'
@@ -85,11 +87,23 @@ void main(){
  vec3 gloaming=mix(vec3(.115,.038,.086),vec3(.027,.012,.065),h);
  gloaming+=vec3(.55,.095,.027)*embers*exp(-1.63*length(d.xz-vec2(0.,-1.)));
  sky=mix(sky,gloaming*(.51+loom*.61),.87*reach);
+ // A forked discharge in the cloud bank, synchronized to sheet light.
+ if(skyState.w>.015){
+   float offset=sin(lon+floor(time/17.)*2.4)-.14*sin(7.*y);
+   float bolt=offset+.082*(noise(vec2(36.*y,3.))-.5)+.046*(noise(vec2(136.*y,1.))-.5);
+   float wire=min(abs(bolt),abs(bolt+.48*(y-.34))+.9*max(0.,y-.34));
+   float glow=exp(-210.*wire)+.19*exp(-27.*wire);
+   sky+=vec3(1.7,2.1,3.)*skyState.w*glow*smoothstep(0.,.15,y)*(1.-smoothstep(.41,.68,y));
+ }
+ float belt=exp(-8.5*abs(y-.084))*(1.-cover*.86)*twilight;
+ sky+=belt*vec3(.75,.2,.038)*(.24+.73*exp(-3.*r));
  gl_FragColor=vec4(sky,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`
 export function climate(scene,sun,dir,skyTex,low,height){
+ const ribbons=banksOfFog(scene,low,height),dust=color(0xd5985c)
+ const palette=isles.map(a=>color(a.color))
  const leaves=windfall(scene,height,low)
  const hemi=new T.HemisphereLight()
  scene.add(hemi)
@@ -135,7 +149,7 @@ export function climate(scene,sun,dir,skyTex,low,height){
  return (p,t,camera,front,reduced)=>{
    const {hours,night,twilight,cloudCover:cloud,mist,wetness,rain,wind}=front
    const flash=reduced?0:front.flash
-   Object.assign(scene.userData,{still:reduced,night,cloudCover:cloud,wetness,rain,wind,twilight,underground:front.underground})
+   Object.assign(scene.userData,{still:reduced,snow:front.snow,night,cloudCover:cloud,wetness,rain,wind,twilight,underground:front.underground})
    const angle=(hours-16.5)*Math.PI/12-.18
    const elevation=.78*Math.sin((hours-6)*Math.PI/12)
    const orient=(o,a,y)=>o.set(Math.sin(a),y,-Math.cos(a)).normalize()
@@ -147,6 +161,11 @@ export function climate(scene,sun,dir,skyTex,low,height){
    rainfall(p,t,front,reduced)
    leaves(p,t,front,reduced)
    const w=weights(p.x,p.z)
+   const {i,mix}=province(p.x,p.z)
+   if(mix){
+     const j=[3,1,-1,-1,2,0,3,2][i]
+     for(let k=0;k<4;k++)w[k]=w[k]*(1-mix)+(j===k?mix*(i===0?.41:i===7?.39:1):0)
+   }
    if(scene.userData.dawn)w[3]=0
    const inside=depthIndex(p.x)
    if(inside>=0){w.fill(0);w[inside%4]=1}
@@ -177,7 +196,27 @@ export function climate(scene,sun,dir,skyTex,low,height){
     sun.color.lerp(eclipseSun,w[3]*.82)
     hemi.intensity*=1-.21*w[3]
    }
-   hemi.intensity+=flash*1.08
+   if(mix){
+     const strength=mix*(1-.7*night)
+     scene.fog.color.lerp(palette[i],.18*strength)
+     scene.fog.density*=1-.19*mix
+     hemi.color.lerp(palette[i],strength*.17)
+     hemi.groundColor.lerp(palette[i],.13*strength)
+   }
+   const sand=front.sand||0
+   scene.fog.color.lerp(dust,sand*(1-.78*night))
+   scene.fog.density+=sand*.027
+   sun.color.lerp(dust,sand*.81)
+   sun.intensity*=1-.55*sand
+   sun.shadow.radius=1.48+cloud*1.48+twilight*.84+night*.7
+   hemi.intensity+=flash*1.08+twilight*.13
+   if(front.cover){
+     sun.intensity*=1-.91*front.cover
+     hemi.intensity*=1-.29*front.cover
+     scene.fog.color.lerp(fogNight,.73*front.cover)
+     scene.fog.density+=front.cover*.019
+   }
+   ribbons(p,t,front,reduced)
    if(inside>=0){
      dir.set(-.184,.276,-1).normalize()
      scene.fog.color.setHex(interior(inside).shade)

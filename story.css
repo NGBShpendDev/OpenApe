@@ -64,9 +64,12 @@
 
 /* Match the exact phase thresholds used by phaseOf. */
 #target.boss div{position:relative}
+#target[data-phases="4"] div::before,#target[data-phases="4"] div::after,
 #target[data-phases="3"] div::before,#target[data-phases="3"] div::after,#target[data-phases="2"] div::after{
  content:"";position:absolute;top:-2px;bottom:-2px;left:50%;width:2px;background:#ffe6ae;box-shadow:0 0 3px 1px #210e05
 }
+#target[data-phases="4"] div::before{left:15%;width:100%;pointer-events:none;box-shadow:none;background:linear-gradient(90deg,#ff9f65 2px,transparent 2px 17%,#ffe6ae 17% calc(17% + 2px),transparent calc(17% + 2px))}
+#target[data-phases="4"] div::after{left:66%}
 #target[data-phases="3"] div::before{left:32%}
 #target[data-phases="3"] div::after{left:66%}
 #target.boss small.exposed{color:#99ffdc;background:linear-gradient(90deg,transparent,#042d28ee 20% 80%,transparent)}

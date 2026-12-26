@@ -29,25 +29,14 @@ export function kitPart(kit,id){
 }
 // Reconstruct the same rigid joints in a neutral pose for the turntable.
 export function displayPart(kit,id){
- const [set,slot]=id.split('-')
+ const [,slot]=id.split('-')
  const pivot=new T.Group(),part=kitPart(kit,id)
  pivot.add(part)
- if(slot==='chest')for(const sign of [1,-1]){
-   const shoulder=kitPart(kit,set+'-shoulder')
-   shoulder.position.set(.051*sign,.076,-.018)
-   shoulder.scale.x=sign
-   pivot.add(shoulder)
- }
- if(slot==='gloves'){
-   const hand=kitPart(kit,set+'-hand')
-   hand.position.set(.269,0,.029)
-   pivot.add(hand)
-   pivot.rotation.z=.88
- }
  if(slot==='amulet')pivot.rotation.z=Math.PI
  return pivot
 }
 
+// Chest pieces are skinned robes on the hero, not rigid socket attachments.
 export function dressKit(kit,socket){
  const anchors=new Map(),worn={}
  const at=name=>{
@@ -71,7 +60,7 @@ export function dressKit(kit,socket){
  aura.add(gems)
  aura.position.set(0,.126,-.36)
  function dress(gear){
-   for(const slot of ['helmet','chest','gloves','boots','amulet','ring','ring2']){
+   for(const slot of ['amulet','ring','ring2']){
      const id=gear?.[slot]
      if(worn[slot]?.id===id)continue
      for(const o of worn[slot]?.objects||[])o.removeFromParent()
@@ -84,8 +73,6 @@ export function dressKit(kit,socket){
        at(bone).add(obj);objects.push(obj)
        return obj
      }
-     if(slot==='helmet')add('head')
-     if(slot==='chest')add('spine_05')
      if(slot==='amulet'){
        const obj=add('spine_05')
        obj.position.set(0,-.077,.228)
@@ -94,18 +81,6 @@ export function dressKit(kit,socket){
      if(slot.startsWith('ring')){
        const obj=add(slot==='ring'?'ring_01_l':'ring_01_r')
        obj.rotation.y=Math.PI/2;obj.position.x=slot==='ring'?.022:-.022
-     }
-     for(const side of ['l','r']){
-       const mirror=side==='r',set=id.split('-')[0]
-       if(slot==='chest'){
-         add('clavicle_'+side,set+'-shoulder',mirror)
-         add('thigh_'+side,set+'-tasset',mirror)
-       }
-       if(slot==='gloves'){
-         add('lowerarm_'+side,id,mirror)
-         add('hand_'+side,set+'-hand',mirror)
-       }
-       if(slot==='boots')add('foot_'+side,id,mirror)
      }
    }
    const set=setsFor(gear||{})[0]

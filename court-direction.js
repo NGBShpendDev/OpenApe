@@ -81,6 +81,7 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
     eye:camera.position.clone(),rotationCam:camera.quaternion.clone(),fov:camera.fov}
   hidden=[body,dragon.root,...realm.mounts,...realm.enemies.flatMap(e=>[e.o,e.ring])].map(o=>[o,o.visible])
   for(const face of faces)face.attach()
+  scene.userData.bellTheatre=true
   stage.visible=true;time=0
  }
  function stop(){
@@ -93,6 +94,7 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
   player.position.copy(previous.position);player.rotation.copy(previous.rotation);hero.staff.visible=previous.staff
   camera.position.copy(previous.eye);camera.quaternion.copy(previous.rotationCam)
   camera.fov=previous.fov;camera.updateProjectionMatrix()
+  scene.userData.bellTheatre=false
   setWorld(p)
   for(const [o,visible] of hidden)o.visible=visible
   hidden=null
@@ -106,7 +108,11 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
   boss=z< -200?eclipse:razz
   place(boss,0,z-(boss===razz?4.25:6))
  }
+ const fromEye=new T.Vector3(),fromRotation=new T.Quaternion()
+ let fromFov,blend
  function speak(line){
+  blend=chapter.id==='undertow'&&chapter.lines.indexOf(line)>0
+  fromEye.copy(camera.position);fromRotation.copy(camera.quaternion);fromFov=camera.fov
   beat=line;age=0
   for(const body of bodies)body.reset()
   voice.play(line,chapter.lines[chapter.lines.indexOf(line)+1])
@@ -158,7 +164,7 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
   sage.rotation.y=faceBoss?-2.82:-1.13
   const armed=faceBoss&&final&&shot!=='catch'&&shot!=='fall'
   const reach=bond?ease(age,0,.65):0
-  hero.update(dt,clock()+time,{crowned:['crown','parade','heart','home'].includes(id),floor,
+  hero.update(dt,clock()+time,{crowned:chapter.crowned||['crown','parade','heart','home'].includes(id),floor,
    cinema:{reach,armed,gesture:talking&&!bond?act.gesture:0,tilt:talking?act.tilt:-.34*act.tilt,
     yaw:faceBoss?.1:.23,pitch:(faceBoss?-.49:bond?.12:-.04)+(talking?act.pitch:-.36*act.pitch)}})
   hero.staff.visible=armed
@@ -199,6 +205,12 @@ export function direct({scene,camera,hero,world,realm,dragon,draw,clock,p,floor}
   target.set(tx,ty,tz).add(origin)
   camera.position.copy(eye);camera.lookAt(target)
   camera.fov=2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(fov/2))*Math.max(1,(faceBoss?.92:1.15)/camera.aspect)))
+  if(blend&&!still&&age<.35){
+   const w=1-ease(age,0,.35)
+   camera.position.lerp(fromEye,w)
+   camera.quaternion.slerp(fromRotation,w)
+   camera.fov+=(fromFov-camera.fov)*w
+  }
   camera.updateProjectionMatrix()
   const close=frame===shots.hero||frame===shots.sage||shot==='confess'||(shot==='giant'&&fov<=44)
   scene.userData.portraitFocus=close?eye.distanceTo(target):0

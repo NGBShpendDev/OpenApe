@@ -119,7 +119,8 @@ test('Ten branching combat finishers and hotbar cues',{
        assert.ok(result.harm>ready.harm)
        assert.equal(done.stage,0)
        assert.deepEqual(await page.evaluate(()=>qa.forms()),[],result.name+' left an effect in the scene')
-       if(result.name==='Starfire')assert.equal(done.harm,257)
+       // Arc Bolt + Glacial Lock triggers Fracture before Starfire.
+       if(result.name==='Starfire')assert.equal(done.harm,272)
        if(result.name==='Moonwell'){assert.ok(result.mana>70);assert.ok(result.cd[3]<3)}
        if(result.name==='Iron Root')assert.match(result.hint,/Thresh/)
        if(result.name==='Scissor Cut')assert.equal(done.harm,163)

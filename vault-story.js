@@ -10,7 +10,7 @@ const trades=[
  ['herbs',3,'foraging','Three herbs might save the last of this month’s seedlings.','Herbs for the nursery'],
  ['meals',2,'cooking','The sentries have had nothing warm for a week. Could you spare two meals?','Meals for the watch']
 ]
-export function vaultStory({journeys,save,skills,hud,teleport,persist,talk,close,finish}){
+export function vaultStory({relations,journeys,save,skills,hud,teleport,persist,talk,close,finish}){
  const s=save.story
  function trail(i){
    const state=discovery(save,i)
@@ -37,7 +37,8 @@ export function vaultStory({journeys,save,skills,hud,teleport,persist,talk,close
    choices.push(['Farewell',close])
    const lines=[...actor.lines]
    if(state.helped)lines.push('We still remember what you brought us. You have friends here.')
-   talk(d.village+' · '+actor.role,actor.name,lines,choices)
+   relations?.(actor.name,lines,choices)
+   talk(d.village+' · '+actor.role,actor.name,lines,choices,undefined,actor.name)
  }
  return function interact(a){
    if(a.kind==='villager'){resident(a.actor);return true}

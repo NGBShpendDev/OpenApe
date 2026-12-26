@@ -24,7 +24,7 @@ export function market(root,save,bag,inspect,region=0,id){
  root.innerHTML=`<section class="exchange">
  <header><button data-exit>‹ Armory</button><h2 id="panelTitle">River Guild</h2><div class="purse"></div></header>
  <div class="shopfront"><strong>${local.land} &nbsp; / &nbsp; Armorer</strong>
- <span>${region?'15% off '+local.name+' gear at this stall':'Traveling merchant · Village stalls offer local discounts'}</span></div>
+ <span>${region?'15% off '+local.name+' gear at this stall':'Traveling merchant · Village stalls offer local discounts'}${save.undertow?.standards?.[region]==='Fleet'?' · Free Keels −10%':''}</span></div>
  <div class="shopTabs"></div><section class="shelves"><div><div class="stockFilter"></div><div class="stockList"></div></div>
  <div class="appraise"></div></section><div role="status"></div></section>`
  const box=root.querySelector('.exchange'),find=s=>box.querySelector(s)

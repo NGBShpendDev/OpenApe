@@ -2,6 +2,7 @@ import {mountFigure} from './armory.js'
 import {explain,tradeable} from './items.js'
 import {icon} from './ui.js'
 import {marks,wallet} from './wallet.js'
+import {styleSlot} from './wardrobe.js'
 import {gearCatalog} from './equipment.js'
 import {targetSlot,formatStats} from './tide.js'
 
@@ -40,7 +41,9 @@ export function packPanel(root,{equipment:e,p,save,persist,inspect,eat,loot,appl
      return
    }
    if(stage.clientWidth&&stage.clientHeight)viewer.resize(stage.clientWidth,stage.clientHeight)
-   viewer.show(trying?look:save.gear,'front',save.crowned)
+   const style={...e.look}
+   if(trying)delete style[styleSlot(gearCatalog[selected?.x.template_id]?.slot)]
+   viewer.show(trying?look:save.gear,'front',save.crowned,0,null,e.owned,style)
  }
  function updateFigure(){
    const item=gearCatalog[selected?.x.template_id]

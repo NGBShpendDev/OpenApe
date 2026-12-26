@@ -28,7 +28,9 @@
 #saga:has(.kbLayout){width:min(900px,95vw)}
 .kbLayout{display:grid;grid-template-columns:33% 1fr;border:1px solid #9f844b80;background:#0b141e}
 .kbHero{display:flex;flex-direction:column;justify-content:center;position:relative;background:radial-gradient(ellipse at 45% 35%,#365459,transparent 69%)}
-.kbHero img{height:226px;max-width:100%;object-fit:cover;mix-blend-mode:lighten;mask-image:radial-gradient(ellipse closest-side,#000 72%,transparent)}
+.kbHero img{height:226px;max-width:100%;object-fit:contain;position:relative;filter:drop-shadow(0 6px 9px #0008)}
+.kbHero:before{content:"";position:absolute;top:15px;left:50%;transform:translateX(-50%);width:min(82%,192px);aspect-ratio:1;border:1px solid #cdb37869;outline:1px dashed #dab56d67;outline-offset:-7px;border-radius:50%;background:radial-gradient(circle,#41bcbb40,transparent 70%)}
+@media(max-width:660px){.kbHero:before{display:none}}
 .kbLevel{margin:0 17px 14px}.kbLevel span{float:right;color:#d6c193;font-size:12px}
 .kbLevel progress{width:100%;height:8px;display:block;margin:6px 0;accent-color:#77efdd}
 .kbLevel b,.kbMemory b{color:#ffdc98;font:600 17px Cinzel,serif}

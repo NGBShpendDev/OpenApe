@@ -1,1 +1,1 @@
-{"name":"openape-mudtopia","private":true,"type":"module","scripts":{"dev":"node serve.js","start":"node serve.js","test":"node --test \"test/*.test.js\" \"test/*.mjs\""}}
+{"name":"openape-mudtopia","version":"2.0.0","private":true,"type":"module","scripts":{"dev":"node serve.js","start":"node serve.js","test":"node --test \"test/*.test.js\" \"test/*.mjs\""}}

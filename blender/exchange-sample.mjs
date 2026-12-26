@@ -31,7 +31,41 @@ let t=0
 const step=technique=>animate(dt,t+=dt,{technique,locked:true,style:'staff',speed:0})
 for(let i=0;i<33;i++)step(null)
 const trades=process.argv.includes('--trades'),links=process.argv.includes('--links')
-if(links){
+const branches=process.argv.includes('--branches')
+const paired=process.argv.includes('--pairs')
+if(paired){
+ const {branchMove}=await import('../branch-arts.js')
+ const {pairs}=await import('../art-pairs.js')
+ for(const route of pairs)for(const reverse of [false,true]){
+   const id=route.style,first=branchMove(route.field,route.lane,10),second=branchMove(id,route.side,10)
+   const order=reverse?[second,first]:[first,second]
+   for(const m of order){
+     const a={id,m,route:m===order[1]?route:null,chain:0,beats:m.beats,airborne:false}
+     for(let i=0;i<=m.duration*60;i++){
+       a.age=i*dt
+       animate(dt,t+=dt,{technique:a,locked:true,style:id,airborne:m.form==='vault'&&a.age<m.contact,speed:0})
+       if(a.route&&(i===Math.round(60*m.contact)||i===Math.round(32*m.contact)))snapshot(route.name+' '+m.name+' '+i)
+     }
+   }
+   for(let i=0;i<22;i++)step(null)
+ }
+}else if(branches){
+ const {arts,branchMove,isCombat}=await import('../branch-arts.js')
+ const checked=new Set()
+ for(const id of Object.keys(arts))for(let side=0;side<3;side++){
+   const m=branchMove(id,side,10)
+   if(!process.argv.includes('--all')&&checked.has(m.form))continue
+   checked.add(m.form)
+   const style=isCombat(id)?id:'staff'
+   const a={id:style,m,chain:0,beats:m.beats,airborne:false}
+   for(let i=0;i<=m.duration*60;i++){
+     a.age=i*dt
+     animate(dt,t+=dt,{technique:a,locked:true,style,airborne:m.form==='vault'&&a.age<m.contact,speed:0})
+     if(i===Math.round(m.contact*60))snapshot(m.form+' '+m.name)
+   }
+   for(let i=0;i<22;i++)step(null)
+ }
+}else if(links){
  for(const [id,slot] of [['magic',2],['magic',3],['staff',4],['staff',5],['elements',3],['elements',5],['warden',1],['warden',5],['sky',4],['sky',5]]){
    const m=styles[id].moves[slot-1],magic=id==='magic'
    const a={id,m,chain:id==='sky'?2:1,branch:{},beats:m.beats||[m.contact]}
@@ -59,4 +93,4 @@ if(links){
    if(j===Math.round(m.contact/dt)||index===2&&[2,8,35].includes(j))snapshot(m.name+' '+j)
  }
 }
-writeFileSync(links?'/tmp/openape-links.json':trades?'/tmp/openape-trades.json':'/tmp/openape-exchange.json',JSON.stringify({frames}))
+writeFileSync(paired?'/tmp/openape-pairs.json':branches?'/tmp/openape-branches.json':links?'/tmp/openape-links.json':trades?'/tmp/openape-trades.json':'/tmp/openape-exchange.json',JSON.stringify({frames}))

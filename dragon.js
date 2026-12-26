@@ -1,3 +1,7 @@
+import {duet,qualifies,register,accord} from './concord-mastery.js'
+import {sanctuary} from './dragon-sanctuary.js'
+import {instincts,recordCast,relate,nature,forms,stageAt} from './dragon-lives.js'
+import {livingSkin} from './dragon-regalia.js'
 import {caparison} from './art/world/regalia.js'
 import {surfaceLimit} from './biomes.js'
 import {companionFlight} from './dragon-companion.js'
@@ -148,6 +152,21 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
  let grown=growth(training.xp),lastAlt=0
  const life=vitality(()=>skills.level('dragon')),gauge=dragonGauge(element,life,skills,()=>handle('Digit6'))
  const kind=dragonId(element.id),knows=i=>skills.has('dragon',i)
+ let denRest=0
+ const house=sanctuary(save,element,life,train,earn,persist,action=>{
+   denRest=action==='rest'?time+8:0
+   affection=denRest?0:time+2.2
+   mind.react(action==='rest'?'Content':action==='train'?'Focused':'Delighted',time,5)
+   sound('chirp')
+ })
+ const memory=house.d,mind=instincts(kind,memory)
+ const skin=livingSkin({scene,model,root,b,element,house,fx,legs:footing.legs,reduced,floor})
+ let gaze=0
+ function connect(action){
+   const learned=relate(memory,action)
+   mind.react(action==='feed'||action==='favorite'?'Satisfied':'Affectionate',time,5)
+   if(learned.length)hud.toast(name+' learned '+learned.join(' · '))
+ }
  const special=()=>ultimates[kind][chosen(training)-18]
  const meter=resonance(),echoes=echoFx(scene,echo,element,kind,reduced)
  const trails=concordFx(scene,concordModel,element,reduced)
@@ -177,31 +196,78 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
    const {move,at,variant,combo,linked}=cast
    if(combo){
      cast.beats=planBeats(combo,at,p,enemies,blocked)
+     duet(save,cast,p)
      cast.base=breathDamage()
    }
    const [label,,,power,range]=move
    impact(at,range)
    sound('impact');fx.seal(at,tint,range*1.8);fx.flash(at,tint,3)
    hud.toast((combo?combo.name+' · ':name+' · ')+label)
+   let landed=false
    for(const target of enemies){
      if(target.dead||blocked(target)||target.pos.distanceTo(at)>range)continue
      fx.emit(target.pos,core,2,12)
-     damage(target,8,1,{amount:Math.round(breathDamage()*power*(linked?1.2:1)),label,color:tint,variant})
+     if(damage(target,8,1,{amount:Math.round(breathDamage()*power*(linked?1.2:1)),label,color:tint,variant}))landed=true
+   }
+   if(landed){
+     const {rank,rare}=recordCast(memory,house.stage(),!!combo)
+     skin.awaken(time,rank,rare)
+     mind.react(rare?'Ascendant':'Triumphant',time,4)
+     if(rank)cast.echo={rank,rare,range,amount:Math.round(breathDamage()*(rare?2.5:rank*.18))}
+     persist()
    }
    if(kind==='fire'&&variant===19){life.heal(life.max);heal(40)}
    train(25)
    onRelease(variant,kind)
+ }
+ function ascend(cast){
+   const {rare,range,amount,rank}=cast.echo
+   cast.echo=null
+   const label=nature[kind].ascend,at=cast.at,r=range*(rare?1.32:.88)
+   if(rare)hud.toast(label+' · Ascendant Concord')
+   fx.seal(at,core,r*2)
+   if(!reduced()){
+     for(let j=0;j<(rare?8:4);j++){
+       const angle=j*PI/(rare?4:2)
+       center.copy(at)
+       center.x+=r*.62*cos(angle);center.z+=r*.62*sin(angle)
+       center.y+=kind==='dark'?1.35:kind==='fire'?.6:.1
+       fx.emit(center,tint,rare?3:1.5,8)
+     }
+   }
+   let siphon=0
+   for(const e of enemies){
+     if(e.dead||blocked(e)||e.pos.distanceTo(at)>r)continue
+     const drain=min(e.hp,amount)
+     if(!damage(e,8,1,{amount:kind==='fire'?Math.ceil(amount*1.3):amount,label,color:core,concord:true}))continue
+     if(kind==='ice'&&!e.boss&&!e.seal)e.frozen=max(e.frozen||0,time+(rare?3:.5*rank))
+     if(kind==='dark')siphon+=drain
+   }
+   if(siphon)life.heal(min(siphon*.4,rare?50:15))
  }
  function followThrough(cast,elapsed){
    const {combo,beats,base}=cast
    // Catch up exactly once per strike, including frames spanning two beats.
    while(cast===ritual&&cast.next<beats.length&&elapsed>=beats[cast.next].delay){
      const beat=beats[cast.next++]
+     const skip=e=>blocked(e)||beat.partner===3&&!qualifies(cast,e,time)
+     if(beat.partner===3&&!enemies.some(e=>!e.dead&&!skip(e)&&e.pos.distanceTo(beat.at)<=beat.width))continue
+     if(beat.partner===3)cast.finale=true
+     if(beat.partner&&!reduced()){
+       const from=(beat.partner===2?p:root.position).clone()
+       from.y+=1.15
+       fx.emit(from,tint,1.15,6);fx.seal(beat.at,tint,beat.width*1.4)
+     }
      impacts.burst(kind==='dark'?'soul':kind,beat.at,min(2.7,beat.width),false)
-     resolveBeat(combo,beat,enemies,blocked,time,base,(enemy,amount)=>{
+     resolveBeat(combo,beat,enemies,skip,time,base,(enemy,amount)=>{
        // Secondary blows inherit the initial cast's element without a second
        // roll of its burn, freeze, drain, charge or talent procs.
-       damage(enemy,8,1,{amount,label:combo.name,color:core,concord:true})
+       if(register(save,cast,beat,enemy)){
+         persist()
+         const next=accord(save,combo)
+         if(next.rank>cast.score.rank)hud.toast('Concord evolved · '+next.name+' '+next.rank)
+       }
+       damage(enemy,8,1,{amount,label:beat.partner===3?'Finale · '+cast.score.name:beat.partner?cast.score.name:combo.name,color:core,concord:true})
      },concordReward)
    }
  }
@@ -223,6 +289,7 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
    if(intro||!state.hatched)return
    const taken=life.hurt(amount*(knows(11)?{fire:.8,ice:.75,dark:.85}[kind]:1))
    if(!taken)return
+   mind.react(kind==='fire'?'Defiant':kind==='ice'?'Startled':'Vigilant',time)
    flinch=1
    fx.emit(root.position,0xff7d51,root.scale.x*1.6,7)
    if(life.resting){
@@ -242,6 +309,7 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
      fx.emit(root.position,tint,root.scale.x*2.6,24)
      hud.toast(name+' grew to '+grown.size+'  ·  '+grown.metres.toFixed(1)+' m',4200)
    }
+   if(stageAt(before)!==house.stage())hud.toast(name+' · '+forms[house.stage()]+' form',4000)
    if(levels)life.levelUp()
    if(levels||!promotion||time-rewardAt>1.6){
      rewardAt=time;promotion=levels>0
@@ -292,6 +360,8 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
    if(!feed&&skills.level('dragon')>=12)life.heal(10)
    if(!feed&&knows(13))life.heal({fire:25,ice:30,dark:20}[kind])
    if(feed&&knows(17))heal({fire:20,ice:35,dark:45}[kind])
+   connect(feed?(kind==='fire'?'favorite':'feed'):'pet')
+   if(!feed&&memory.affection>=30)life.heal(14)
    train(feed?40:20)
    if(!earn(feed?22:8))hud.toast((feed?'Shared a meal':name+' leans into your hand')+'  ·  Bond '+Math.floor(state.bond)+' / 100')
    persist()
@@ -319,7 +389,13 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
      }
      if(ritual?.hit&&ritual.combo)followThrough(ritual,age-contact)
      if(!ritual)return 0
-     if(age>=contact+.64){ritual=null;stream.hide();return 0}
+     // Beats are only planned on contact. The elemental echo follows the
+     // entire duet, including any newly unlocked partner or finale.
+     if(ritual.hit){
+       const finish=ritual.beats?.at(-1)?.delay
+       if(ritual.echo&&age>=contact+(finish==null?.53:finish+.08))ascend(ritual)
+       if(age>=contact+(finish==null?.64:finish+.2)){ritual=null;stream.hide();return 0}
+     }
      const h=breathFrame(age,contact)
      return smoothstep(h,.06,.31)*(1-smoothstep(h,.59,.89))
    }
@@ -352,6 +428,8 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
    }
    root.visible=state.hatched
    if(!root.visible)return
+   if(ride>=0||travel>dt*.5||flinch||shot||ritual||time<affection)denRest=0
+   const settled=life.resting||t<denRest
    const firing=combat(alt),nuzzle=sin(PI*clamp((affection-t)/2.2,0,1))
    if(ride>=0||travel>dt*1.8)affection=0
    if(ride<0&&!intro)earn(min(.55,travel*.32))
@@ -366,6 +444,7 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
    const visiting=ride<0&&radius2>438**2&&radius2<482**2&&solids.some(a=>a.islander&&(a.x-p.x)**2+(a.z-p.z)**2<49)
    const young=max(0,1-(grown.metres-1)/3),vault=p.x>surfaceLimit||root.userData.indoors||visiting
    const size=vault?min(.32,grown.metres/height):grown.metres/height
+   const explore=mind.think(t,p,aim,!intro&&ride<0&&!vault&&!root.userData.homeGoal&&!shot&&!ritual&&!settled&&nuzzle<.01&&travel<dt*.16,scene.userData,floor,enemies,solids,life)
    let air=0,bank=0,speed=0
    if(intro){
      root.position.copy(landing)
@@ -384,7 +463,7 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
    }else{
      mounted=false
      const {homeGoal,homeAim}=root.userData
-     const motion=follow(dt,t,p,aim,root.position,size,floor,solids,reset,vault,homeGoal,nuzzle,life.resting,reduced())
+     const motion=follow(dt,t,p,aim,root.position,size,floor,solids,reset,vault,homeGoal||explore,nuzzle,settled,reduced())
      if(motion.reset){
        root.rotation.y=atan2(-aim.x,-aim.z)-.46
        root.scale.setScalar(size)
@@ -397,6 +476,7 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
      if(homeGoal&&homeAim!=null)facing=atan2(homeGoal.x-root.position.x,homeAim-root.position.z)
      else if(shot||ritual)facing=atan2(end.x-root.position.x,end.z-root.position.z)
      else if(nuzzle>.1)facing=atan2(p.x-root.position.x,p.z-root.position.z)
+     else if(mind.look&&motion.speed<.36)facing=atan2(mind.look.x-root.position.x,mind.look.z-root.position.z)
      else if(motion.steering)facing=motion.heading
      else if(air<.4&&motion.speed<.36){
        const glance=.49+.31*smoothstep(size,.65,2)
@@ -409,8 +489,25 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
    }
    if(flight)flight.wind=scene.userData.wind||0
    const pressure=max(firing,flight?.fire||0)
-   const frame=pose(dt,t,speed,air,bank,nuzzle,pressure,young,flight,life.resting,flinch,ritual)
+   const frame=pose(dt,t,speed,air,bank,nuzzle,pressure,young,flight,settled,flinch,ritual)
+   const look=mind.look
+   gaze=damp(gaze,look?clamp(delta(root.rotation.y,atan2(look.x-root.position.x,look.z-root.position.z)),-.72,.72):0,6,dt)
+   const idle=(1-air)*(1-pressure)*(1-nuzzle)*(1-frame.walk)
+   b.Neck.rotation.z-=gaze*.38
+   b.Skull.rotation.z-=gaze*.53
+   b.Skull.rotation.x+=idle*(kind==='ice'?.065*sin(4*t):kind==='dark'?-.075:.075)+nuzzle*.065*sin(10*t)
+   b.Neck.rotation.x+=idle*(explore?-.18:mind.mood==='Standing guard'?.13:0)
+   if(mounted&&flight.barrel){
+     // Roll around the thorax instead of the ground-level object origin.
+     const pivot=kind==='dark'?1.46:1.35
+     const before=frame.bank
+     frame.bank+=flight.barrel;model.rotation.z=-frame.bank
+     model.position.y+=pivot*(cos(before)-cos(frame.bank))*cos(frame.pitch)
+     frame.rollOffset=pivot*(sin(frame.bank)-sin(before))
+   }
    footing.update(dt,frame,air,flight,intro||!!root.userData.homeGoal)
+   if(mounted&&flight.barrel)model.position.x+=frame.rollOffset
+   skin.update(dt,t,frame,air,intro||vault||!!root.userData.homeGoal,ritual)
    if(reduced()||vault||life.resting||root.userData.homeGoal)slipstream.clear()
    else slipstream.update(dt,flight,frame,root.scale.x,pressure)
    gauge.update(t,mounted,special(),meter.charge,meter.remaining(t),ritual,linkedMove())
@@ -430,7 +527,7 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
      // The front bolster clears the neck spines, even at full growth.
      hero.translateZ(-(kind==='dark'?.23:.135)*scale)
      hero.translateY((kind==='dark'?.124:.074)*scale)
-     flight.roll=frame.bank;flight.thump=frame.thump
+     flight.roll=frame.bank-(flight.barrel||0);flight.thump=frame.thump
    }
    if(ritual){
      const h=breathFrame(time-ritual.start,ritual.contact)
@@ -452,17 +549,18 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
    return fade
  }
  function recall(){
+   skin.reset()
    slipstream.clear()
    skip();reset=true;meter.reset();echoes.hide();trails(null);ritual=shot=assist=null;stream.hide();burstAt=rewardAt=-10;halo.hide();blast.hide()
  }
  const breathDamage=()=>Math.round((12+Math.floor(state.bond*.22))*skills.power('dragon'))
- return {feet:footing.legs,link,get concordCast(){return ritual?.combo?ritual:null},get concord(){return ritual?.combo??linkedMove()},get casting(){return !!ritual},castUltimate,empower,knows,kind,get ultimate(){return special()},get charge(){return meter.charge},root,element,life,hurt,impact,breath,breathDamage,tick,camera,skip,recall,care,command,earn,train,
+ return {mind,sanctuary:house,relate:connect,feet:footing.legs,link,focus(){if(special())meter.add(25)},get concordCast(){return ritual?.combo?ritual:null},get concord(){return ritual?.combo??linkedMove()},get casting(){return !!ritual},castUltimate,empower,knows,kind,get ultimate(){return special()},get charge(){return meter.charge},root,element,life,hurt,impact,breath,breathDamage,tick,camera,skip,recall,care,command,earn,train,
    get growth(){return grown},
    mouth(out){return b.Breath.getWorldPosition(out)},
    tip,
    get recovery(){return {pet:Math.max(0,Math.ceil(pet-time)),feed:Math.max(0,Math.ceil(meal-time)),breath:Math.max(0,Math.ceil(ready-time))}},
    toggleAssist(){save.dragonManual=!save.dragonManual;if(save.dragonManual)assist=null;persist()},
-   support(e){if(!ritual&&!life.resting&&!save.dragonManual&&state.bond>=30&&time>=ready&&!assist){assist=e;delay=time+.62}},
+   support(e){if(!ritual&&!life.resting&&!save.dragonManual&&state.bond>=30&&time>=ready&&!assist){assist=e;delay=time+(memory.loyalty>=40?.35:.62)}},
    get carePhase(){return time<affection?1-(affection-time)/2.2:0},
    get grown(){return dragonStage(state)==='Adult'}}
 }

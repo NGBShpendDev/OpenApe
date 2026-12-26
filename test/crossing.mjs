@@ -53,7 +53,8 @@ test('The Fifth Ferry · trades, signals, crew, captains and Tidecall',{
         if(!work)throw Error('No action '+type)
         const duration=work.duration
         if(mode==='early')handle('KeyE')
-        this.step(duration*.67)
+        // Building uses three separate hammer beats instead of the trade band.
+        this.step(duration*(type==='construction'?.54:.67))
         handle('KeyE')
         if(mode==='cancel')handle('Escape')
         return this.step(duration*.13,true)

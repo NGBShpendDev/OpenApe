@@ -175,8 +175,10 @@ test('Combat timing, sustained damage, enemy reactions and telegraphs',{
      ['sky',[[0,2],[.16,1],[.48,3],[.89,4]],['rise','wing','glide','dive']],
      ['magic',[[0,1],[.16,2],[.4,3],[.68,5]],[1,2,3,5]]
    ]
-   // The third spell crosses 50 XP. Stormcall lands with level 2 spell power.
-   const damage={staff:[35,22,22,92],elements:[21,36,122],warden:[138],sky:[31,36,39,110],magic:[29,114,43,152]}
+   // Water + ice triggers Permafrost (36 × 1.22). Fireburst consumes the
+   // first lightning aura. Soul Siphon crosses 50 XP, then dark + lightning
+   // gives level 2 Stormcall Night Spark (152 × 1.36).
+   const damage={staff:[35,22,22,92],elements:[21,44,122],warden:[138],sky:[31,36,39,110],magic:[29,114,43,207]}
    for(const fps of [30,60,120]){
      for(const [id,events,expected] of cases){
        const r=await page.evaluate((...args)=>exchange.chain(...args),id,events,fps)

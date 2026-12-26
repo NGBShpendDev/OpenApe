@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {flightState,steer,plunge} from './flight.js'
+import {flightState,steer,plunge,evade,thermalAt} from './flight.js'
 import {aerialCombat} from './aerial-combat.js'
 import {flightFx} from './flight-fx.js'
 import {flightHud} from './flight-hud.js'
@@ -12,13 +12,67 @@ const v=()=>new T.Vector3()
 export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,enemies,blocked,damage,handle,solids,floor,reduced}){
  const f=flightState(),low=new URLSearchParams(location.search).get('low')==='1'
  const effects=flightFx(scene,dragon,low),instruments=flightHud(handle,dragon.element)
- const airAttack=aerialCombat({scene,camera,dragon,aim,p,fx,hud,enemies,blocked,damage,solids,floor,reduced,low})
+ const airAttack=aerialCombat({chain,scene,camera,dragon,aim,p,fx,hud,enemies,blocked,damage,solids,floor,reduced,low})
  const center=v(),mouth=v(),at=v(),direction=v(),screen=v(),baseFov=camera.fov
  let shot,active=false,nextFire=0,nextDive=0,time=0,kick=0,mark=null
+ let nextDodge=0,nextGrab=0,carry=null,lastMove='',expiry=0,nextMote=0
+ function chain(move){
+   if(time>expiry)f.chain=0
+   if(move!==lastMove||!f.chain)f.chain=min(2,f.chain+1)
+   lastMove=move;expiry=time+6
+ }
+ function dodge(side,stamina){
+   if(!active||carry||dragon.life.resting||dragon.casting||time<nextDodge||stamina<22||!evade(f,side,reduced()))return false
+   nextDodge=time+1.65;sound('roll')
+   return true
+ }
+ function drop(hit=false){
+   if(!carry)return
+   const {e,base}=carry
+   carry=null;f.grip=0
+   e.pos.copy(base)
+   if(e.dead)return
+   if(hit&&!blocked(e)){
+     e.stunned=time+1.1
+     dragon.impact(base,2.2);sound('impact')
+     if(damage(e,8,1,{amount:46,label:'Talon drop',color:dragon.element.core})){
+       dragon.train(12);chain('talons')
+     }
+   }
+ }
+ function grab(){
+   if(time<nextGrab)return hud.toast("Talon grab ready in "+Math.ceil(nextGrab-time)+"s")
+   if(carry||dragon.casting||dragon.life.resting||f.plunge||f.dodge||airAttack.active)return
+   if(dragon.sanctuary.d.trust<20)return hud.toast('Talon grab · Reach 20 trust in the dragon den')
+   if(f.alt<2||f.alt>7)return hud.toast('Fly at 2–7 m to grab')
+   const e=target()
+   if(!e||e.boss||e.seal||e.guard||e.ferry||e.trial||e.h>3.1||e.rush||e.attack||blocked(e)||hypot(e.pos.x-p.x,e.pos.z-p.z)>5)
+     return hud.toast('Approach a small, unguarded enemy within 5 m')
+   const top=p.clone().addScaledVector(aim,1.2)
+   top.y-=.55
+   const base=e.pos.clone()
+   const walls=solids.filter(o=>!o.person&&hypot(o.x-p.x,o.z-p.z)<o.r+9)
+   for(let i=0;i<=20;i++){
+     center.lerpVectors(base,top,i/20);center.y+=e.h*.5
+     if(center.y<floor(center.x,center.z)||walls.some(a=>cameraBlocked(a,center,floor)))return hud.toast('Clear a path for the grab')
+   }
+   carry={e,base,top,start:time}
+   e.stunned=time+1.2;nextGrab=time+7
+   velocity.x=velocity.z=f.vertical=0
+   sound('roll')
+ }
+ function lift(){
+   if(!carry)return
+   const {e,base,top,start}=carry,u=(time-start)/.94
+   if(e.dead||blocked(e)||dragon.life.resting||f.alt<1.5)return drop()
+   if(u>=1)return drop(true)
+   f.grip=smoothstep(u,0,.31)*(1-smoothstep(u,.64,1))
+   e.pos.lerpVectors(base,top,f.grip)
+ }
  const airFloor=(x,z)=>max(-.28,floor(x,z))
  function setMounted(on,t){
    if(on===active)return
-   active=on;time=t
+   drop();lastMove="";expiry=0;active=on;time=t
    Object.assign(f,flightState())
    airAttack.reset();f.volleyCd=airAttack.cooldown(t)
    f.fireCd=max(0,nextFire-t);f.strikeCd=max(0,nextDive-t)
@@ -33,19 +87,19 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
  function target(){
    let best=null,score=Infinity
    for(const e of enemies){
-     if(e.dead||e.dungeon||f.alt>44)continue
+     if(e.dead||e.dungeon||f.alt>44||blocked(e))continue
      const x=e.pos.x-p.x,z=e.pos.z-p.z,d=hypot(x,z)
      if(d>39||d<.2||abs(e.pos.y-p.y)>42)continue
      const dot=(x*aim.x+z*aim.z)/d
-     if(dot<.82&&d>4)continue
-     const weight=37*(1-dot)+d*.47
+     if(dot<(e===mark?.73:.82)&&d>4)continue
+     const weight=37*(1-dot)+d*.47-(e===mark?3:0)
      if(weight<score){best=e;score=weight}
    }
    return best
  }
  function fire(manual=true){
    if(dragon.life.resting){if(manual)hud.toast(dragon.element.name+' is resting · '+dragon.life.wait+'s');return}
-   if(f.plunge||dragon.casting||airAttack.active)return
+   if(carry||f.plunge||dragon.casting||airAttack.active)return
    if(f.alt>44){if(manual)hud.toast('Descend below 44 m to attack');return}
    if(time<nextFire){if(manual)hud.toast(dragon.element.attack+' ready in '+Math.ceil(nextFire-time)+'s');return}
    const e=target()
@@ -57,13 +111,13 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    sound('breath')
  }
  function volley(){
-   if(!active||f.plunge||shot||dragon.casting||airAttack.active)return
+   if(!active||carry||f.plunge||shot||dragon.casting||airAttack.active)return
    if(dragon.life.resting)return hud.toast(dragon.element.name+' is resting · '+dragon.life.wait+'s')
    if(f.alt<2||f.alt>44)return hud.toast('Fly between 2 and 44 m to use your aerial attack')
    if(airAttack.start(time,target()))f.volleyCd=airAttack.cooldown(time)
  }
  function strike(){
-   if(dragon.casting||airAttack.active)return
+   if(carry||f.dodge||dragon.casting||airAttack.active)return
    if(dragon.life.resting)return hud.toast(dragon.element.name+' is resting · '+dragon.life.wait+'s')
    if(f.alt<4)return hud.toast('Climb to 4 m for a dive strike')
    if(nextDive>time)return hud.toast('Dive strike ready in '+Math.ceil(nextDive-time)+'s')
@@ -82,7 +136,11 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
      if(d>radius||abs(e.pos.y-point.y)>radius+e.h)continue
      if(damage(e,8,1,{amount:Math.round(amount*(1-.47*d/radius)),label,color:dragon.element.core}))landed=true
    }
-   if(landed)dragon.train(12)
+   if(landed){
+     dragon.train(12)
+     if(f.impact){f.chain=0;expiry=0;lastMove=''}
+     else if(shot?.air)chain('breath')
+   }
  }
  function projectile(dt){
    if(!shot)return
@@ -119,7 +177,18 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
  }
  function move(dt,t,input){
    time=t
-   const result=steer(f,dt,p,velocity,input)
+   if(time>expiry)f.chain=0
+   if(carry)input={...input,turn:0,rise:0,forward:-1,sprint:false,strafe:false}
+   const result=steer(f,dt,p,velocity,{...input,weather:scene.userData,time})
+   f.strafing=!!input.strafe&&f.alt>=2
+   if(f.alt>3&&time>=nextMote&&!reduced()){
+     nextMote=time+.24
+     const up=thermalAt(p.x,p.z)
+     if(up.r<32){
+       center.set(up.x+4*Math.sin(time),p.y-2,up.z+4*Math.cos(time))
+       fx.emit(center,0xffdf96,3,low?2:5)
+     }
+   }
    if(f.launch){sound('roll');fx.emit(p,0xb7e3e6,2.1,10)}
    f.volleyCd=airAttack.cooldown(t)
    f.channeling=airAttack.active;f.shooting=!!shot
@@ -149,7 +218,14 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    f.speed=travel/max(.001,dt)
    if(f.contact){
      if(f.impact){
-       blast(p,7.5,76,'Dive strike');fx.seal(p,dragon.element.core,13)
+       const finisher=f.chain===2
+       blast(p,7.5,finisher?108:76,finisher?'Skyfall finisher':'Dive strike');fx.seal(p,dragon.element.core,13)
+       if(finisher){
+         hud.toast(dragon.element.name+' · Skyfall finisher')
+         fx.seal(p,dragon.element.tint,18)
+         if(!reduced())fx.emit(p,dragon.element.core,5,22)
+         f.chain=0;expiry=0
+       }
        kick=1
      }else{
        fx.emit(p,p.y<0?0xa2e3ff:0xffcf95,2.5,13);sound(p.y<0?'splash':'step')
@@ -161,10 +237,12 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
      fx.emit(center,0xb6efff,1.32,4)
    }
    f.turnRate=clamp(turn/max(dt,.001),-3,3)
-   f.bank=clamp(-turn/max(dt,.001)*.31,-.69,.69)*smoothstep(f.speed,1,12)*smoothstep(f.alt,0,3)
+   const slip=f.strafing?(velocity.x*aim.z-velocity.z*aim.x)*.035:0
+   const lean=clamp(slip-f.turnRate*.31,-.69,.69)*smoothstep(f.speed,1,12)*smoothstep(f.alt,0,3)
+   f.bank=damp(f.bank,lean,10-4*smoothstep(f.speed,5,35),dt)
  }
  function follow(dt){
-   projectile(dt)
+   lift();projectile(dt)
    dragon.root.updateMatrixWorld(true)
    airAttack.tick(dt,time)
    effects.tick(dt,time,f,p,velocity,reduced())
@@ -199,5 +277,5 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    instruments.update(f,health,stamina);mark=target()
    return mark
  }
- return {target,state:f,setMounted,move,skim,update,follow,stats,cameraFx,fire,strike,volley,get channeling(){return airAttack.active}}
+ return {dodge,grab,target,state:f,setMounted,move,skim,update,follow,stats,cameraFx,fire,strike,volley,get channeling(){return !!carry||airAttack.active}}
 }

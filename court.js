@@ -52,6 +52,8 @@ export async function createCourt(context){
    return b
   }))
   speak(0)
+  // Commit the new camera and cast before a memory can be advanced or closed.
+  stage.render(0)
  }
  function speak(i){
   const {lines,place,title}=list[index]
@@ -67,16 +69,21 @@ export async function createCourt(context){
   $('.advance').textContent=beat.action|| (i+1<lines.length?'Continue  ›':index+1<list.length?'Next memory  ›':'Return to the realm')
   $('.advance').focus({preventScroll:true})
  }
- function open(){
+ let afterEcho
+ function open(echo,back){
   if(box.open)return
+  if(echo?.id!=='undertow')echo=null
+  afterEcho=echo?back:null
   pending=null;snare.visible=false
   clear();call.hidden=true;until=0
-  if(!save.story.heardSage){save.story.heardSage=true;persist()}
-  list=memories(save);box.showModal();overlay.style.visibility='hidden'
+  if(!echo&&!save.story.heardSage){save.story.heardSage=true;persist()}
+  list=echo?[echo]:memories(save);box.showModal();overlay.style.visibility='hidden'
   stage.start();select(list.length-1)
-  stage.render(0)
  }
- function close(){stage.stop();box.close();overlay.style.visibility=''}
+ function close(){
+  stage.stop();box.close();overlay.style.visibility=''
+  const back=afterEcho;afterEcho=null;back?.()
+ }
  function next(){
   if(line+1<list[index].lines.length)speak(line+1)
   else if(index+1<list.length)select(index+1)

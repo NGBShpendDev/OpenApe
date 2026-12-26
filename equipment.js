@@ -1,4 +1,6 @@
+import {appearance,styleSlots,cuts,unlocks} from './wardrobe.js'
 import {schools} from './mages.js'
+import {bonuses} from './settlement.js'
 import {wallet,transact} from './wallet.js'
 import {makeTemplates,socket,validate,tradeable} from './items.js'
 import {createInventory} from './inventory.js'
@@ -115,6 +117,24 @@ export function createEquipment(save,skills,persist=()=>true){
     return result
   }
   const canWear=id=>valid(id)&&Object.hasOwn(owned,id)&&check(id,socket[gearCatalog[id].slot]).ok
+  function canStyle(slot,key){
+    if(!Object.hasOwn(styleSlots,slot))return false
+    if(!key||slot!=='robe'&&key==='match')return true
+    return Object.hasOwn(cuts,key)&&unlocks(key,slot).some(id=>check(id,socket[gearCatalog[id].slot]).ok)
+  }
+  function setLook(input){
+    const next=appearance(input)
+    if(Object.keys(styleSlots).some(slot=>!canStyle(slot,next[slot])))return false
+    state.look=next
+    return true
+  }
+  function restoreLook(input){
+    const look=appearance(input)
+    for(const slot of Object.keys(styleSlots))if(!canStyle(slot,look[slot]))delete look[slot]
+    return look
+  }
+  state.look=restoreLook(previous?.look)
+  const presetLooks=state.presetLooks=[0,1].map(i=>restoreLook(previous?.presetLooks?.[i]))
   const piece=id=>inventory.find(id,[Object.values(worn),...inventory.carried()])
   const stored=id=>inventory.find(id,[bank])
   function sync(){
@@ -157,6 +177,7 @@ export function createEquipment(save,skills,persist=()=>true){
   function remember(index){
     if(index!==0&&index!==1)return false
     presets[index]=ids(save.gear)
+    presetLooks[index]={...state.look}
     persist()
     return true
   }
@@ -167,6 +188,7 @@ export function createEquipment(save,skills,persist=()=>true){
       if(item.slot==='weapon')bonus.damage=(bonus.damage||0)+rank*2
       else bonus.health=(bonus.health||0)+rank*4
     }
+    for(const [stat,n] of Object.entries(bonuses(piece(id)?.artisan,item.slot)))bonus[stat]=(bonus[stat]||0)+n
     return bonus
   }
   function totals(gear,previewId,previewRank){
@@ -197,6 +219,8 @@ export function createEquipment(save,skills,persist=()=>true){
     if(worn.off_hand&&!templates[next.weapon].two_handed)target.off_hand=worn.off_hand.template_id
     if(!inventory.wear(target,check))return false
     save.gear=next
+    const index=presets.indexOf(pair)
+    if(index!==-1)state.look={...presetLooks[index]}
     refresh()
     return true
   }
@@ -251,7 +275,8 @@ export function createEquipment(save,skills,persist=()=>true){
   function price(id,region){
     const item=gearCatalog[id]
     const discount=region>0&&item?.set===regionFor({boss:region}).key
-    return Math.ceil((item?.price||0)*(discount ? .85 : 1))
+    const ferry=save.undertow?.standards?.[region]==='Fleet'
+    return Math.ceil((item?.price||0)*(discount ? .85 : 1)*(ferry ? .9 : 1))
   }
   function trade(mode,id,region){
     if(mode==='supplies'){
@@ -383,5 +408,5 @@ export function createEquipment(save,skills,persist=()=>true){
     sync()
     return true
   }
-  return {inventory,rewards,check,stored,use,junk,sellSupply,buyBag,claim,price,trade,sellBlock,value,buyback,spoils,get gold(){return save.gold},get active(){return active},level,owned,required,canWear,totals,itemStats,equip,roll,collect,pending,plan,forge,presets,remember,wearPair,get stats(){return stats}}
+  return {refresh,inventory,rewards,check,stored,use,junk,sellSupply,buyBag,claim,price,trade,sellBlock,value,buyback,spoils,get gold(){return save.gold},get active(){return active},level,owned,required,canWear,totals,itemStats,equip,roll,collect,pending,plan,forge,presets,presetLooks,canStyle,setLook,get look(){return state.look},remember,wearPair,get stats(){return stats}}
 }

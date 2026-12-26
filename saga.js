@@ -1,6 +1,10 @@
+import {dialogueLens} from './undertow-camera.js'
+import {createUndertow} from './undertow-ui.js'
+import {people} from './undertow-tales.js'
 import {mudwater} from './mudwater.js'
 import {surfaceLimit} from './biomes.js'
 import {marchStory} from './march-story.js'
+import {driftRoutes} from './wilds/explore.js'
 import {highRoad} from './high-road.js'
 import {passages} from './outlands.js'
 import {income,marks} from './wallet.js'
@@ -42,7 +46,7 @@ const farewells=[
  'Listen. You can hear footsteps on the old boardwalk again. Tell Razz we are still here.'
 ]
 const rewards=['+12% spell damage','+12% maximum health','+18% mount speed','A new dawn']
-export function createSaga({prepare,buddy,kodaSite,bearing,renderer,camera,court,chronicle,world,save,p,skills,persist,hud,canTravel,teleport,scene,realm,kit,fx}){
+export function createSaga({hero,dragon,floor,prepare,buddy,kodaSite,bearing,renderer,camera,court,chronicle,world,save,p,skills,persist,hud,canTravel,teleport,scene,realm,kit,fx}){
  const storySites=realm.sites.filter(a=>a.type==="story")
  const s=save.story??={}
  save.bosses??=0
@@ -50,9 +54,11 @@ export function createSaga({prepare,buddy,kodaSite,bearing,renderer,camera,court
  const box=document.createElement('dialog')
  box.id='saga';box.setAttribute('aria-label','Mudtopia journal')
  document.body.append(box)
+ const lens=dialogueLens({box,realm,scene,camera,p,hero,dragon})
 
  function close(){if(box.open)box.close()}
  function show(html,handlers){
+   if(!html.startsWith('<article>'))lens.begin(null)
    box.innerHTML='<button id="saga-close" aria-label="Close">×</button>'+html
    box.querySelector('#saga-close').onclick=close
    for(const btn of box.querySelectorAll('[data-act]'))btn.onclick=()=>handlers[btn.dataset.act]?.()
@@ -68,11 +74,13 @@ export function createSaga({prepare,buddy,kodaSite,bearing,renderer,camera,court
    if(box.querySelector('article'))box.querySelector('footer button:enabled')?.focus({preventScroll:true})
  }
  const btn=(name,id,off=false)=>'<button class="saga-choice" data-act="'+id+'" '+(off?'disabled':'')+'>'+name+'</button>'
- function talk(speaker,title,lines,choices,face){
+ function talk(speaker,title,lines,choices,face,person){
+  if(title==='The borrowed sun'&&speaker.includes('Ferryman'))tides.append('Ivo',lines,choices)
   const buttons=choices.map(([label,,off],i)=>btn(label,i,off)).join('')
-  const actor=territories.find(r=>r.npc===title)?.model||(/Ivo|Ferryman/.test(speaker)?'t_dabney':null)
+  const actor=person?'t_'+people[person][0]:territories.find(r=>r.npc===title)?.model||(/Ivo|Ferryman/.test(speaker)?'t_dabney':null)
   const portrait=face!=null?'<aside><img src="art/islanders/face'+face+'.webp" alt=""></aside>':actor?'<aside><img src="art/chronicle/'+actor+'.webp" alt=""></aside>':''
   show('<article>'+portrait+'<div class="eyebrow">'+speaker+'</div><h2>'+title+'</h2>'+lines.map(a=>'<p>'+a+'</p>').join('')+'<footer>'+buttons+'</footer></article>',choices.map(a=>a[1]))
+  lens.begin(person||(people[title]?title:/Ferryman/.test(speaker)?'Ivo':null),lines[0])
   return box.querySelector('article footer button')
  }
  function finish(msg){persist();sound('take');close();hud.toast(msg)}
@@ -90,7 +98,7 @@ export function createSaga({prepare,buddy,kodaSite,bearing,renderer,camera,court
  function journal(i=tracking(save)){
 
    const active=s.roam||save.chronicle.focus?-1:tracking(save)
-   const ops={track:()=>setTrack(i)}
+   const ops={track:()=>setTrack(i),river:()=>tides.page()}
    const links=pageNames.map((name,n)=>{
      ops['q'+n]=()=>journal(n)
      return '<button data-act="q'+n+'" aria-pressed="'+(n===i)+'"><b>'+(finished(save,n)?'✓':n===active?'◆':'◇')+'</b>'+name+'</button>'
@@ -136,7 +144,7 @@ export function createSaga({prepare,buddy,kodaSite,bearing,renderer,camera,court
    let memories=''
    if(i===0||i===4){
      ops.court=()=>{close();court.open()}
-     memories=' '+btn('Sage’s memories','court')
+     memories=' '+btn('Sage’s memories','court')+' '+btn('The Uncounted · New chapters','river')
    }
    if(ferryPage){
      hint=ferryPage[1]
@@ -167,7 +175,7 @@ export function createSaga({prepare,buddy,kodaSite,bearing,renderer,camera,court
  function keeper(n){
    const i=n+1,r=territories[n],bit=1<<n,first=!(s.met&bit)
    s.met|=bit
-   if(first&&!finished(save,i))s.track=i
+   if(first&&!finished(save,i)&&!/^(tide|leaf|friend):/.test(save.chronicle.focus))s.track=i
    persist()
    const ready=n===0?s.kiln:n===1?s.chimes===3:n===2?s.light:false
    if(ready&&(save.bosses&bit)&&!finished(save,i)){
@@ -183,15 +191,18 @@ export function createSaga({prepare,buddy,kodaSite,bearing,renderer,camera,court
    if(!first&&!finished(save,i))lines.push('Next · '+objective(save,i)[0])
    const actions=[['Rest here on return',()=>{bind(i);finish('Return point · '+r.name)}],['Bell passages',()=>journal(i)]]
    if(!finished(save,i))actions.unshift(['Follow this lead',()=>setTrack(i)])
+   tides.append(r.npc,lines,actions)
    talk(r.name,r.npc,lines,actions)
  }
  const coast=createCoast({setTrack,world,realm,scene,p,save,hud,talk,finish,close,persist,teleport,canTravel,skills,fx})
  const ferry=createFerry({save,realm,scene,p,kit,skills,hud,talk,close,finish,persist,fx})
  chronicle.koda=mudwater({save,buddy,sites:realm.sites,site:kodaSite,p,show,close,btn,persist,hud,fx,chronicle})
  const journeys=chronicle.journeys=createJourneys({save,p,sites:realm.sites,chronicle,talk,finish,close,teleport,hud,skills,fx,persist,canTravel,bearing})
- const explore=vaultStory({journeys,save,skills,hud,teleport,persist,talk,close,finish})
+ const tides=chronicle.tides=createUndertow({save,p,realm,scene,world,floor,hud,skills,persist,chronicle,show,close,talk,btn,court,journal,canTravel})
+ const explore=vaultStory({relations:tides.append,journeys,save,skills,hud,teleport,persist,talk,close,finish})
  const guilds=portStory({renderer,camera,save,setTrack,realm,scene,world,coast,skills,hud,p,talk,finish,close,teleport,persist})
  const uplands=marchStory({warmActors:prepare,renderer,camera,save,setTrack,realm,scene,world,coast,skills,hud,p,talk,finish,close,teleport,persist})
+ const drifts=driftRoutes({scene,world,realm,p,save,skills,talk,finish,close,teleport,hud,persist,canTravel,fx})
  const road=highRoad({uplands,scene,world,realm,coast,p,save,talk,finish,close,hud,persist})
  hud.travel(index=>{
    const destination=passages(save)[index]
@@ -201,6 +212,8 @@ export function createSaga({prepare,buddy,kodaSite,bearing,renderer,camera,court
    return true
  })
  function interact(a){
+   if(a.kind==='folio')return tides.read(a)
+   if(a.kind==='drift')return drifts.interact(a)
    if(a.kind==='koda')return chronicle.koda.page()
    if(a.kind==='march')return uplands.interact(a)
    if(a.kind==='waystone')return road.interact(a)
@@ -263,6 +276,7 @@ export function createSaga({prepare,buddy,kodaSite,bearing,renderer,camera,court
      }
      talk('The Hollow Sun · Final choice','What makes a king?',[
       'Sage lifts the fallen heart of Razz. Four notes hang in the air. If you loose them, the villages will decide when to ring their bells. Bind them to the crown and no night will ever take the clubhouse again.',
+      ...(save.undertow.done.trial?[save.undertow.done.trial.order==='Watch'?'Sir Fen lays his medal next to the heart. “Whatever you choose, leave them a way through the gate.”':'Siv reads the six names. From the heart comes a faint seventh note.']:[]),
       ...(save.koda.read?[save.koda.home==='boat'?'Ivo rings the fifth bell from the river. On the bank, Koda answers with a little brass bell.':save.koda.home==='camp'?'Koda lays the box at Sage’s feet. “Before you decide, I want you to see who lives here.”':'Koda finds your hand. “Do you think they can hear us, down on the boats?”']:[]),
       'This choice lasts for the rest of this save. Free play continues either way.'
      ],[['Share the dawn · +20% gathering',()=>end('share')],['Bind the sun · +15% magic',()=>end('bind')],['Decide later',close]])
@@ -289,9 +303,11 @@ export function createSaga({prepare,buddy,kodaSite,bearing,renderer,camera,court
    persist()
  }
  chronicle.bind({show,btn,close,talk,journal})
- return {get open(){return box.open},close,interact,kill,toggle(){if(box.open)close();else journal()},update(dt,t){
+ return {conversation:lens.frame,undertow:tides.story,get open(){return box.open},close,talk,interact,kill,toggle(){if(box.open)close();else journal()},update(dt,t){
+    tides.update(t)
     uplands.update(dt,t)
     road.update(dt,t)
+    drifts.update(dt,t)
     coast.update(dt,t)
     journeys.update(dt,t)
     chronicle.koda.update()

@@ -9,7 +9,11 @@ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), assets=new Map(
 export function preload(id){
   if(!assets.has(id)){
     const file=packed.has(id)?'stream/'+id.replaceAll('/','-'):id
-    assets.set(id,loader.loadAsync('./art/'+file+'.glb').catch(err=>{assets.delete(id);throw err}))
+    // Keep shared geometry and clips. The GLTF parser also retains the
+    // downloaded buffers, decoder caches and metadata for the entire file.
+    assets.set(id,loader.loadAsync('./art/'+file+'.glb')
+      .then(({scene,animations})=>({scene,animations}))
+      .catch(err=>{assets.delete(id);throw err}))
   }
   return assets.get(id)
 }
@@ -170,7 +174,10 @@ export function atmosphere(canvas,height){
    const age=t-shadowAt
    // Even at Ultra, a 4096² shadow map can cover two adjacent frames.
    // Never hold it for a third frame on Ultra, or through a portrait cut.
-   if((ultra&&shadowDeferred)||portrait||age<=0||age>=(low?.064:.032)||shadowAnchor.distanceToSquared(p)>1.44){
+   // When stationary, reuse low-mode shadows for one more simulation step.
+   const displacement=shadowAnchor.distanceToSquared(p)
+   const interval=low?(displacement<.04?.08:.064):.032
+   if((ultra&&shadowDeferred)||portrait||age<=0||age>=interval||displacement>1.44){
      renderer.shadowMap.needsUpdate=true
      shadowAnchor.copy(p);shadowAt=t;shadowDeferred=false
    }else shadowDeferred=true

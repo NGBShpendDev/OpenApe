@@ -76,6 +76,7 @@ export async function decorate({world,scene,site,load,save,heraldry}){
    mesh(o,gem,gold,0,0,0,.067,.18,.067)
    const halo=add(o,glow(0xffb532,1.62,.9))
    events.push([root,t=>{o.position.y=y+.083*Math.sin(t*2);o.rotation.y=t;halo.material.opacity=.73+.2*Math.cos(3*t)}])
+   return o
  }
  function track(root,fn){events.push([root,fn])}
  function archway(g,m,tint){
@@ -113,8 +114,9 @@ export async function decorate({world,scene,site,load,save,heraldry}){
      track(g,(t,p)=>{coin.rotation.y=Math.atan2(p.x-x,p.z-z)})
      site('merchant',x,z,'Trade with Maela · River Guild',{range:2.8,region:0})
    }else{
-     marker(g,2.65)
-     site('story',x,z,'Speak with '+r.npc,{kind:i===4?'guide':'keeper',number:i})
+     const gem=marker(g,2.65)
+     const post=site('story',x,z,'Speak with '+r.npc,{kind:i===4?'guide':'keeper',number:i})
+     Object.defineProperty(post,'speaker',{value:{person,name:r.npc,props:[gem]}})
    }
    world.solids.push({x,z,r:.32,h:1.9,person:true})
    if(i<4){

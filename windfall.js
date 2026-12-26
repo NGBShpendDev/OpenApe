@@ -49,6 +49,12 @@ export function windfall(scene,height,low){
       const y=Math.max(.015,height(x,z))+.036+broad+.17*Math.sin(age*4+a)*Math.min(1,broad)
       const fade=Math.min(1,20-d,broad*3,(9-broad)*2,(177-range)*.1)
       temp.position.set(x,y,z)
+      const gust=scene.userData.dragonGust
+      if(gust&&t>=gust.t&&t-gust.t<1.3){
+        const dx=x-gust.x,dz=z-gust.z,r=Math.hypot(dx,dz)
+        const pulse=Math.sin(Math.PI*(t-gust.t)/1.3)*Math.max(0,1-r/gust.r)
+        temp.position.x+=dx*pulse;temp.position.z+=dz*pulse;temp.position.y+=1.8*pulse
+      }
       temp.rotation.set(.83*Math.sin(age*3+a),a+age*1.7,age*3.2+Math.sin(age*2+a))
       temp.scale.setScalar((.49+.32*Math.cos(a))*fade)
       temp.updateMatrix()

@@ -31,7 +31,7 @@ function beacon(model,item){
   return object
 }
 
-export function createLoot(scene,p,equipment,fx,hud,persist,handle,floor){
+export function createLoot(scene,p,equipment,fx,hud,persist,handle,floor,onTake){
   const active=[],queue=[],models=new Map()
   const notice=document.createElement('button')
   notice.id='spoils'
@@ -65,6 +65,7 @@ export function createLoot(scene,p,equipment,fx,hud,persist,handle,floor){
     const reward=equipment.collect(id)
     if(!reward){hud.toast('Pack full · Collect later with Shift U');return}
     persist()
+    onTake?.()
     queue.push(reward)
     const {item}=reward
     const rare=item.tier>=2

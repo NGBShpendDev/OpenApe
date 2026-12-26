@@ -1,3 +1,4 @@
+import {province,shelter} from './wilds/regions.js'
 import {weights} from './biomes.js'
 import {depthIndex} from './depths.js'
 
@@ -27,7 +28,7 @@ function front(i){
  const mix=Math.sin(i*127.1+311.7)*43758.5453
  return fronts[[0,0,1,2,3,4,0,3][Math.floor((mix-Math.floor(mix))*8)]]
 }
-export function forecast(t,x,z){
+export function forecast(t,x,z,y=0){
  const time=readTime(t),hours=time/hour%24
  const phase=(hours-6)*Math.PI/12
  const arc=Math.sin(phase)
@@ -39,20 +40,31 @@ export function forecast(t,x,z){
  const [lava,ice,grove,moor]=weights(x,z)
  const underground=depthIndex(x)>=0
  // Fade to local weather around the edge of each biome.
- const snowMix=smooth(ice*1.85),heat=smooth(lava*1.85)
+ const {i,mix}=province(x,z)
+ const local=(base,id)=>base*(1-mix)+(i===id?mix:0)
+ const snowMix=local(smooth(ice*1.85),1),heat=local(smooth(lava*1.85),5)
+ const desert=i===3?mix:0
  let cloudCover=value(0),mist=value(1),rain=value(2),wind=value(3)
- const storm=value(4)
+ const storm=value(4)*(1-desert)
+ const sand=desert*smooth((wind-.27)*1.43)
  const snow=rain*snowMix,ash=rain*heat
- rain*=1-Math.max(snowMix,heat)
- mist=Math.min(1,mist+.16*grove+.12*moor+.2*twilight)*(1-.8*heat)
- const wetness=Math.max(value(2),a[2]*(1-smooth(age/59)))*(1-Math.max(snowMix,heat))
- const label=underground?'Sheltered':ash>.18?'Ashfall':snow>.18?(storm>.4?'Blizzard':'Snow'):
+ const liquid=Math.max(0,1-Math.max(snowMix,heat)-desert)
+ rain*=liquid
+ mist=Math.min(1,mist+.16*local(grove,4)+.12*local(moor,0)+.2*twilight+
+   (i===6?mix*(.35+.23*Math.sin(time*.052)):0))*(1-.8*heat)
+ const wetness=Math.max(value(2),a[2]*(1-smooth(age/59)))*liquid
+ const cover=shelter(x,z,y)
+ const label=underground||cover>.77?'Sheltered':sand>.23?'Sandstorm':ash>.18?'Ashfall':snow>.18?(storm>.4?'Blizzard':'Snow'):
    rain>.15?(storm>.4?'Thunderstorm':'Rain'):mist>.55?'Mist':cloudCover>.45?'Overcast':'Clear'
- if(underground)return {hours,label,underground,night:0,twilight:0,cloudCover:0,mist:0,rain:0,wind:0,storm:0,wetness:0,snow:0,ash:0,flash:0}
+ if(underground)return {hours,label,underground,night:0,twilight:0,cloudCover:0,mist:0,rain:0,wind:0,storm:0,wetness:0,snow:0,ash:0,sand:0,flash:0}
  // An isolated, broad sheet-lighting pulse. Reduced motion disables it in the renderer.
  const pulse=(time+3)%17
- const flash=storm*Math.exp(-(((pulse-.6)/.31)**2))
- return {hours,label,underground,night,twilight,cloudCover,mist,rain,wind,storm,wetness,snow,ash,flash}
+ const flash=storm*Math.exp(-(((pulse-.6)/.31)**2))*(1-cover)
+ if(cover){
+   const out=1-cover
+   return {hours,label,underground,cover,night,twilight,cloudCover,mist:mist*out,rain:rain*out,wind:wind*out,storm:storm*out,wetness:wetness*out,snow:snow*out,ash:ash*out,sand:sand*out,flash}
+ }
+ return {hours,label,underground,night,twilight,cloudCover,mist,rain,wind,storm,wetness,snow,ash,sand,flash}
 }
 export function waitChoices(t,x,z){
  const options=[['Dawn',6.5],['Noon',12],['Dusk',17.75],['Midnight',0]]

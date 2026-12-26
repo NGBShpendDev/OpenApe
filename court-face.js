@@ -171,7 +171,7 @@ const turns={
  home1:'playful tease',home2:'ask',home1b:'proud ask',home2b:'ask',home3:'kind relief',home4:'playful'
 }
 export function performance(beat,speech,still){
- const [start,end=start]=turns[beat.cue].split(' ')
+ const [start,end=start]=(beat.mood||turns[beat.cue]).split(' ')
  const {t,duration,progress,level}=speech
  const change=ease(progress,.32,.69)
  const [smile,brow,furrow,pitch,tilt,hand]=moods[start].map((v,i)=>T.MathUtils.lerp(v,moods[end][i],change))

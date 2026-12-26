@@ -92,7 +92,14 @@ export function actor(model,h,role,reduced=()=>false){
   scatter(time,!root.reduced()&&(sage||name==='special'||name==='taunt'||name==='death'))
   pulse.emissiveIntensity=energy
   for(const s of sparks)s.material.opacity=energy*.65
-  if(wheel){wheel.visible=name!=='death';wheel.rotation.z=root.reduced()?0:time*.16;wheel.material.opacity=charge?.93:.58}
+  if(wheel){
+    const tell=charge&&!root.reduced()?root.tell||0:0
+    wheel.visible=name!=='death'
+    wheel.rotation.z=root.reduced()?0:time*.16+Math.PI*tell*tell
+    wheel.scale.setScalar(1+.21*Math.sin(Math.PI*tell))
+    wheel.material.opacity=charge?.93:.58
+    pulse.emissiveIntensity+=3*tell
+  }
   play(name,dt,rate)
  }
  root.animate('idle',0)

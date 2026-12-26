@@ -37,7 +37,7 @@ export function dragonMotion(kind='cinder'){
    if(flight?.launch&&power<.1)phase=-.31
    const plant=sin(PI*ease(flight?.landAge??1,0,.42))*(flight?.landingForce||0)
    const glide=companion?flight.glide:ease(speed,6,17)*(1-climb)*(1-boost)
-   brake=follow(brake,companion?max(flight.brake,.74*flight.sink)*air:0,9)
+   brake=follow(brake,companion?max(flight.brake,.74*flight.sink)*air:(flight?.wingBrake||0)*air,9)
    peek=follow(peek,companion&&!cast?flight.glance*lift*(1-fire)*(1-abs(roll)):0,6)
    flutter=follow(flutter,companion?flinch:0,16)
    stretch=follow(stretch,glide*lift,6)
@@ -237,6 +237,10 @@ export function dragonMotion(kind='cinder'){
          angles['Fan'+side][2]-=s*load*.121*recover
          angles['Fan'+side][1]-=s*load*(.086*power*cos(stroke-1.61)+.048*gust)
        }
+       const foldRoll=flight.evasion||0
+       angles['Wing'+side][0]+=.32*brake+.19*foldRoll
+       angles['Wing'+side][2]+=s*(.19*brake-.38*foldRoll)
+       angles['Carpus'+side][0]+=.23*brake
        angles['Wing'+side][0]+=.21*flare-.097*spring
        angles['Wing'+side][1]-=s*(.17*flare+.105*plant+.25*spring*cos(launch*10))
        angles['Carpus'+side][2]+=s*(.22*flare-.126*power*max(0,-sin(stroke)))
@@ -287,6 +291,15 @@ export function dragonMotion(kind='cinder'){
        angles[leg+'Shin'][1]+=s*.081*flexion
        angles[leg+'Paw'][2]-=angles[leg][2]*.75
        const compress=front?chest:haunch
+       if(front&&flight?.grip){
+         angles[leg][0]+=.83*flight.grip
+         angles[leg+'Shin'][0]-=.53*flight.grip
+         angles[leg+'Paw'][0]-=.48*flight.grip
+         angles[leg][1]+=s*.22*flight.grip
+       }
+       const muscle=scale[leg]??=[1,1,1]
+       const bulge=.048*compress+.029*flexion+.016*(1-lift)*walk*max(0,-reach)
+       muscle[0]=1+bulge;muscle[1]=1+.36*bulge;muscle[2]=1-.31*bulge
        angles[leg][0]+=(front?-.15:.18)*compress
        angles[leg+'Shin'][0]+=(front?.29:-.32)*compress
        angles[leg+'Paw'][0]+=(front?-.14:.14)*compress

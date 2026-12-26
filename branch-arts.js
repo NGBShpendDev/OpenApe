@@ -64,7 +64,7 @@ export const arts={
   art('Cast Net','snare','jade',32,'root','soak'),
   art('Pearl Tide','sweep','light',42,'mana','heal')],
  cooking:[
-  art('Flash Fry','fan','fire',52,'scorch','vigor'),
+  art('Pan Flare','fan','fire',52,'scorch','vigor'),
   art('Coalsong','ward','sun',33,'vigor','shell'),
   art('Herbal Broth','bloom','jade',24,'heal','cleanse')],
  woodcutting:[
@@ -84,6 +84,36 @@ export const arts={
   art('Pack Hunt','claw','leaf',31,'execute','vigor',{hits:2}),
   art('Beast Call','bloom','wind',38,'mend','shell')]
 }
+// The style slot also changes ordinary combo payoffs. These modifiers are
+// applied to one emitted echo, never to the common milestone definition.
+const echoesByPath={
+ magic:[
+   {mark:5,text:'Mark survivors for 5s.'},
+   {radius:2,text:'Expand the blast by 2 m.'},
+   {mana:9,text:'Restore 9 extra mana.'}],
+ staff:[
+   {hp:6,text:'Restore 6 HP.'},
+   {recover:2,text:'Recover 2s of your style art cooldown.'},
+   {stagger:1,text:'Interrupt ordinary foes for 1s.'}],
+ elements:[
+   {soak:5,text:'Soak survivors for 5s.'},
+   {conduct:true,text:'Double echo damage to wet targets.'},
+   {melt:true,text:'Deal 75% more echo damage to frozen targets.'}],
+ warden:[
+   {open:2,text:'Expose survivors for 2s.'},
+   {riposte:3,text:'Prime Riposte for 3s.'},
+   {hp:10,text:'Restore 10 extra HP.'}],
+ sky:[
+   {execute:true,text:'Double echo damage below half health.'},
+   {charge:12,text:'Gain 12 extra ultimate charge.'},
+   {radius:3,text:'Widen the storm by 3 m.'}]
+}
+export function echoPower(echo,foe,now){
+ const path=echo.path
+ if(path?.conduct&&foe.soaked>now||path?.execute&&foe.hp<foe.max*.5)return echo.power*2
+ if(path?.melt&&foe.frozen>now)return echo.power*1.75
+ return echo.power
+}
 const hues={sun:0xffb13c,astral:0xb194ff,soul:0xf484ff,leaf:0xc2ef56,jade:0x54ffd3,earth:0xff9052,
  water:0x4adbff,storm:0x80afff,fire:0xff5732,light:0xffed8c,rose:0xff73aa,wind:0xaffff8,ice:0x83eaff}
 export const effects={
@@ -99,6 +129,9 @@ export const effects={
  charge:'Gain an extra 18 ultimate charge on hit.',reap:'Heal 8 HP per victim, up to 24.',refresh:'Refresh your first two techniques on hit.',
  bond:'Gain 25 dragon ultimate charge on hit.'
 }
+// Use the same elemental vocabulary as weapon techniques. Untyped
+// physical and healing arts leave an enemy's current aura intact.
+const aura={fire:'fire',water:'water',ice:'ice',wind:'wind',storm:'lightning',soul:'dark'}
 const rangeText={line:'Piercing line',target:'Targeted blast',circle:'Radial pulse',dash:'Lunge',leap:'Leaping slam',cone:'Forward arc'}
 export function branchMove(id,side,level){
  const base=arts[id]?.[side]
@@ -110,18 +143,19 @@ export function branchMove(id,side,level){
  const effectsNow=[base.effect,...(rank>=2?[base.evolution]:[])]
  const cost=field?18:id==='elements'||id==='magic'?22:20
  const resource=field||id==='staff'||id==='sky'||id==='warden'?'stamina':'mana'
- return {...base,art:true,source:id,side,rank,shape,contact,beats,resource,cost,field,
+ return {...base,art:true,aura:aura[base.element],path:echoesByPath[id]?.[side],source:id,side,rank,shape,contact,beats,resource,cost,field,
    remote:shape==='target',travel:shape==='dash'||shape==='leap'?reach-1:0,
    duration:beats.at(-1)+(contact>.4?.43:.34),reach,radius:radius*(rank===3?1.24:1),
    power:Math.round(base.power*(1+Math.min(20,Math.max(0,level-3))*.014)),
    cd:(field?11:6.5)-(rank-1)*.65,color:hues[base.element],effects:effectsNow,
-   description:rangeText[shape]+' · '+reach+' m'}
+   description:rangeText[shape]+' · '+(shape==='circle'&&rank===3?+(radius*1.24).toFixed(1):reach)+' m'}
 }
 
 // One remembered weapon art per style, one shared field slot. Derive
 // eligibility from the live record after a refund or a bloodline change.
 export function createArts(save,skills,book,persist){
  const picks=save.branchArts??={}
+ const cache=new Map()
  const dragon=()=>dragonId(elementOf(save.dragon).id)
  const record=id=>isCombat(id)&&id!=='magic'?book.data[id]:save.skills[sourceOf(id)]
  function knows(id,side){
@@ -138,7 +172,12 @@ export function createArts(save,skills,book,persist){
    const id=field?(fields.includes(picks.field)&&choice(picks.field)>=0?picks.field:fields.find(k=>choice(k)>=0)):style
    if(!id)return null
    const side=choice(id)
-   return side<0?null:branchMove(id,side,level(id))
+   if(side<0)return null
+   const lv=level(id),old=cache.get(id)
+   if(old?.lv===lv&&old.side===side)return old.move
+   const move=branchMove(id,side,lv)
+   cache.set(id,{lv,side,move})
+   return move
  }
  function equip(id,side){
    if(!knows(id,side))return false
@@ -150,10 +189,10 @@ export function createArts(save,skills,book,persist){
  return {equip,knows,equipped}
 }
 
-export function inFootprint(m,at,dir,pos){
+export function inFootprint(m,at,dir,pos,edge=0){
  const x=pos.x-at.x,z=pos.z-at.z,forward=dir.x*x+dir.z*z,d=Math.hypot(x,z)
  if(Math.abs(pos.y-at.y)>Math.max(4,m.radius))return false
  if(m.shape==='line')return forward>=0&&forward<=m.reach&&Math.abs(dir.z*x-dir.x*z)<=m.radius
- if(m.shape==='cone')return d<=m.reach&&forward>=d*(m.rank===3?.25:.52)
- return d<=m.radius
+ if(m.shape==='cone')return d<=m.reach+edge&&forward>=d*(m.rank===3?.25:.52)
+ return d<=m.radius+(m.remote?0:edge)
 }

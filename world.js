@@ -30,9 +30,9 @@ export function height(x,z) { if(x>surfaceLimit)return 1.6
 
 // Coarse cells share every perimeter vertex with the full metre grid so
 // the water line never opens into cracks when adjacent patches change LOD.
-function ridgeIndices(x,z,width) {
+function ridgeIndices(x,z,width,stride=n) {
   const out=[]
-  const id=(i,j)=>(z+j)*n+x+i
+  const id=(i,j)=>(z+j)*stride+x+i
   for(let j=0;j<width;j+=4)for(let i=0;i<width;i+=4) {
     const right=min(width,i+4), bottom=min(width,j+4)
     if(i>0 && j>0 && right<width-1 && bottom<width-1){
@@ -80,9 +80,10 @@ function terrain(scene,tex,player,weather,low,coast,clock) {
   g.normalizeNormals()
   g.setAttribute('road',new T.BufferAttribute(paths,1))
   g.setAttribute('region',new T.BufferAttribute(sectors,4,true))
+  g.setAttribute('earthTint',new T.BufferAttribute(new Uint8Array(n*n*3),3,true))
   const m=terrainMaterial(tex,player,weather,low)
   const reeds=breeze(new T.MeshLambertMaterial({map:tex.reed,side:T.DoubleSide,alphaTest:.48}),clock,player)
-  const updateBanks=banks(scene,m,coast,low,fronds(),reeds,player)
+  const updateBanks=banks(scene,m,coast,low,fronds(),reeds,player,ridgeIndices(0,0,48,49))
   // Share the attribute buffers but split indices for frustum culling.
   const tiles=[]
   const tile=53
@@ -126,6 +127,20 @@ function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
   const depths=new T.DataTexture(Uint8Array.from(field,h=>255*clamp(-h/2)),n,n,T.RedFormat)
   depths.minFilter=depths.magFilter=T.LinearFilter
   depths.needsUpdate=true
+  // The original marsh map ends at 424 m. Follow the player with an exact
+  // two-metre depth grid so outlying shoals, inlets and rivers foam locally.
+  const size=low?64:104,bed=new Uint8Array(size*size)
+  const shoal=new T.DataTexture(bed,size,size,T.RedFormat),origin=new T.Vector2(-4096,-4096)
+  shoal.minFilter=shoal.magFilter=T.LinearFilter
+  function tide(p){
+    if(p.x*p.x+p.z*p.z<278**2||Math.max(abs(p.x-origin.x),abs(p.z-origin.y))<20)return
+    origin.set(20*Math.round(p.x/20),20*Math.round(p.z/20))
+    for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+      const h=height(origin.x+2*i-size,origin.y+2*j-size)
+      bed[j*size+i]=Math.round(255*clamp(.25-h*.25))
+    }
+    shoal.needsUpdate=true
+  }
   const shader={
     name:'Estuary',
     uniforms:{...Reflector.ReflectorShader.uniforms,...T.UniformsLib.fog},
@@ -145,9 +160,11 @@ function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
     fragmentShader:`
       #include <common>
       #include <fog_pars_fragment>
-      uniform sampler2D tDiffuse,eddy,depths,noiseMap,regions;
+      uniform sampler2D tDiffuse,eddy,depths,noiseMap,regions,shoal;
+      uniform vec2 origin;
       uniform float tick;
       uniform vec3 actor,sunDirection;
+      uniform vec4 downwash;
       uniform vec4 conditions;
       varying vec4 coord;
       varying vec3 point;
@@ -156,6 +173,12 @@ function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
         float t=tick;
         float s=texture2D(depths,q/${n}.0+.5).r;
         vec4 region=texture2D(regions,q/${n}.0+.5);
+        vec2 chart=q-origin;
+        float openSea=smoothstep(343.,395.,length(q));
+        float local=openSea*(1.-smoothstep(${size-24}.0,${size-3}.0,max(abs(chart.x),abs(chart.y))));
+        float bed=texture2D(shoal,(chart+1.)/${size*2}.0+.5).r;
+        s=mix(mix(s,1.,openSea),clamp((bed-.25)*1.65,0.,1.),local);
+        region*=1.-openSea;
         float a=texture2D(noiseMap,q*vec2(.023,.064)+vec2(t*.004,t*.007)).r;
         float b=texture2D(noiseMap,q.yx*vec2(.033,.017)+vec2(-t*.005,t*.003)).r;
         float c=texture2D(eddy,q*.047+vec2(-t*.008,.004*t)).r;
@@ -171,6 +194,17 @@ function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
         vec2 chop=vec2(texture2D(noiseMap,q*.079+t*.014).r,texture2D(noiseMap,q*.081-t*.005).r)-.61;
         vec2 ripples=vec2(a-.63,b-.63)*.23+.019*swell+.106*chop;
         ripples+=.095*rings*radial/max(.01,d);
+        float crest=0.;
+        if(downwash.w>0.){
+          vec2 reach=q-downwash.xy;
+          float radius=length(reach);
+          float front=radius-downwash.z;
+          float swellBand=downwash.w*(1.-smoothstep(.07,1.16,abs(front)));
+          ripples+=.16*swellBand*sin(front*7.+c)*reach/max(.03,radius);
+          crest=swellBand*smoothstep(.38,.72,c+.13*a);
+        }
+        float stream=sin(q.y*3.8-t*3.4+sin(1.2*q.x)+c*6.);
+        ripples.y+=.026*stream*(1.-s);
         vec3 normal=normalize(vec3(ripples.x,1.,ripples.y));
         float f=pow(1.-clamp(dot(v,normal),0.,1.),3.);
         vec2 uv=coord.xy/coord.w+ripples*vec2(.09,.22);
@@ -180,6 +214,10 @@ function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
         pool=mix(pool,vec3(.092,.024,.017)*(.56+a),region.x);
         pool=mix(pool,mix(vec3(.132,.467,.608),vec3(.013,.136,.258),s),region.y);
         pool=mix(pool,mix(vec3(.017,.27,.244),vec3(.047,.016,.15),s),region.z);
+        float lattice=pow(max(0.,1.-abs(2.*(a-b)+.18*stream)),9.);
+        vec3 lagoon=mix(vec3(.055,.38,.36),vec3(.008,.058,.102),sqrt(s));
+        lagoon+=vec3(.15,.26,.21)*lattice*(1.-s);
+        pool=mix(pool,lagoon,openSea);
         float night=conditions.y;
         float obscured=max(conditions.z*.86,conditions.w);
         vec3 light=normalize(sunDirection);
@@ -193,7 +231,13 @@ function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
         water+=region.x*vec3(.39,.028,.009)*max(.0,.86-s+c*.34);
         water+=illumination*shine*(pow(glint,46.)*.085+pow(glint,725.)*3.2);
         water+=vec3(.32,.47,.42)*(1.-.53*night)*(smoothstep(.73,.99,rings)+.28*(1.-smoothstep(0.,.065,s+c*.11)))*a;
-        gl_FragColor=vec4(water,1.);
+        float fringe=1.-smoothstep(.007,.098,abs(bed-.297+.026*stream+.066*(c-.45)));
+        float lace=smoothstep(.29,.69,a*.61+b*.4+.15*stream);
+        float foam=local*fringe*(.19+.78*lace);
+        water+=vec3(.55,.82,.81)*(foam+.63*crest)*(1.-night*.71);
+        water+=illumination*shine*openSea*.19*pow(glint,19.)*(.53+.47*stream);
+        float opacity=1.-local*(1.-smoothstep(.13,.86,s))*(1.-f)*(.47-.35*foam);
+        gl_FragColor=vec4(water,opacity);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -202,7 +246,9 @@ function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
   const water=new Reflector(new T.PlaneGeometry(2*(radius+480),2*(radius+480)),{shader,textureWidth:448,textureHeight:300,multisample:0})
   water.rotation.x=-Math.PI/2
   water.material.fog=true
-  Object.assign(water.material.uniforms,{regions:{value:tint},depths:{value:depths},eddy:{value:tex.eddy},noiseMap:{value:tex.mud},actor:player,tick:clock,sunDirection,conditions})
+  water.material.transparent=true;water.renderOrder=-1
+  Object.assign(water.material.uniforms,{shoal:{value:shoal},origin:{value:origin}})
+  Object.assign(water.material.uniforms,{regions:{value:tint},depths:{value:depths},eddy:{value:tex.eddy},noiseMap:{value:tex.mud},actor:player,tick:clock,downwash:clock.downwash,sunDirection,conditions})
   // Reuse the last projected reflection between samples. The surface keeps
   // animating at full speed. A fast camera turn refreshes the sample early.
   const reflect=water.onBeforeRender, oldRotation=new T.Quaternion(),oldPosition=new T.Vector3()
@@ -232,6 +278,20 @@ function estuary(scene,tex,clock,player,low,sunDirection,conditions) {
     )
   }
   scene.add(water)
+  return tide
+}
+
+export function uploadInstances(m,first,last){
+  for(const a of [m.instanceMatrix,m.instanceColor]){
+    // Merge dirty ranges until Three uploads them, even when the batch
+    // spent multiple updates outside the camera frustum.
+    const prior=a.updateRanges[0]
+    const start=min(first*a.itemSize,prior?.start??Infinity)
+    const end=max((last+1)*a.itemSize,prior?prior.start+prior.count:0)
+    a.clearUpdateRanges()
+    a.addUpdateRange(start,end-start)
+    a.needsUpdate=true
+  }
 }
 
 // One draw per species and LOD. Spatial bins bound the CPU work and only
@@ -295,16 +355,7 @@ function grove(scene,updates,geo,material,list,near,far,shadow=false) {
     if(count===m.count&&last<0)return
     m.count=count
     if(!count)return
-    if(last>=0)for(const a of [m.instanceMatrix,m.instanceColor]){
-      // Merge dirty ranges until Three uploads them, even when the batch
-      // spent multiple updates outside the camera frustum.
-      const prior=a.updateRanges[0]
-      const start=min(first*a.itemSize,prior?.start??Infinity)
-      const end=max((last+1)*a.itemSize,prior?prior.start+prior.count:0)
-      a.clearUpdateRanges()
-      a.addUpdateRange(start,end-start)
-      a.needsUpdate=true
-    }
+    if(last>=0)uploadInstances(m,first,last)
     bounds.copy(previous[0].sphere)
     for(let i=1;i<count;i++)bounds.union(previous[i].sphere)
     m.boundingSphere=bounds
@@ -344,14 +395,19 @@ function breeze(m,clock,player) {
       #include <emissivemap_fragment>
       totalEmissiveRadiance+=diffuseColor.rgb*vec3(.19,.17,.135)*vMapUv.y;
     `)
-    s.uniforms.tick=clock; s.uniforms.actor=player;s.uniforms.gust=clock.wind
-    s.vertexShader='uniform float tick,gust; uniform vec3 actor;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.uniforms.tick=clock; s.uniforms.actor=player;s.uniforms.gust=clock.wind;s.uniforms.downwash=clock.downwash
+    s.vertexShader='uniform float tick,gust; uniform vec3 actor; uniform vec4 downwash;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec2 patchPos=instanceMatrix[3].xz;
       float flow=sin(tick*1.6+.37*patchPos.x+.61*patchPos.y)+.5*sin(tick*2.+patchPos.y);
       flow+=gust*(1.25+sin(.54*patchPos.x-.32*patchPos.y-3.3*tick)+.45*sin(5.8*tick+patchPos.y));
       vec2 bend=patchPos-actor.xz;
       bend*=1.3*(1.-smoothstep(.1,.95,length(bend)))*(1.-smoothstep(.2,2.,abs(instanceMatrix[3].y-actor.y)));
+      if(downwash.w>0.){
+        vec2 wake=patchPos-downwash.xy;
+        float r=length(wake);
+        bend+=wake/max(.42,r)*downwash.w*(1.-smoothstep(.2,downwash.z,r));
+      }
       vec2 shift=(bend+vec2(.082,.053)*flow)*position.y*position.y;
       transformed.xz+=vec2(dot(normalize(instanceMatrix[0].xz),shift),dot(normalize(instanceMatrix[2].xz),shift));
       // Fold nearby blades out of the lens during low-angle orbits.
@@ -729,7 +785,7 @@ function mountains(scene,tex,fog,sunDirection,conditions) {
 }
 
 export async function createWorld(scene,load) {
-  const clock={value:0,wind:{value:0}},player={value:new T.Vector3()}
+  const clock={value:0,wind:{value:0},downwash:{value:new T.Vector4(0,0,1,0)}},player={value:new T.Vector3()}
   const low=new URLSearchParams(globalThis.location?.search).get('low')==='1'
   const loader=new T.TextureLoader()
   const tile=low?'-low.webp':'.webp'
@@ -755,7 +811,7 @@ export async function createWorld(scene,load) {
   const sunDirection={value:scene.userData.sunDirection||new T.Vector3(-.184,.276,-1).normalize()}
   const refreshGround=terrain(outdoor,tex,player,conditions,low,coast,clock)
   mountains(outdoor,tex,scene.fog,sunDirection,conditions)
-  estuary(outdoor,tex,clock,player,low,sunDirection,conditions)
+  const tide=estuary(outdoor,tex,clock,player,low,sunDirection,conditions)
   const {solids,refresh,tree}=landscape(outdoor,models,tex,clock,player,low,star?.children[0].geometry)
   return {coast,solids,tree,update(dt,time,position){
     outdoor.visible=position.x<=surfaceLimit
@@ -765,7 +821,12 @@ export async function createWorld(scene,load) {
     if(sky.sunDirection)sunDirection.value=sky.sunDirection
     clock.value=time
     clock.wind.value=sky.wind||0
+    const gust=sky.dragonGust
+    const phase=gust?(time-gust.t)/1.3:1
+    if(phase>=0&&phase<1&&!sky.still)clock.downwash.value.set(gust.x,gust.z,gust.r*(.4+.6*phase),.85*Math.sin(Math.PI*phase))
+    else clock.downwash.value.w=0
     refreshGround(position)
+    tide(position)
     player.value.copy(position)
     refresh(position)
   }}

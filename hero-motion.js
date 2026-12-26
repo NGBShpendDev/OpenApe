@@ -1,4 +1,5 @@
 import {Euler,MathUtils,Quaternion,Vector3} from 'three'
+import {wildPose} from './wild-pose.js'
 import {concordPose} from './concord-motion.js'
 import {combatPose,carryMotion} from './technique-motion.js'
 import {shoulderRig} from './art/hero/shoulders.js'
@@ -60,6 +61,15 @@ function taskPose(u,type,act,petting) {
   if(!reach)return {reach,stroke:0}
   if(petting)return {reach,stroke:.43*reach}
   const sweep=sin(tau*u*2),pull=pulse(u,.6,.78,.82,1)
+  if(type==='craft'){
+    // Hold the workpiece with the near palm, striking twice with the tool.
+    const beat=(u*2)%1,hit=pulse(beat,.28,.51,.58,1)*reach
+    act.lean+=.27*reach+.17*hit
+    act.twist-=.29*reach-.18*hit
+    act.left-=.85*reach;act.right-=.56*reach-.46*hit
+    act.pitch+=.83*hit;act.sink+=.07*hit
+    return {reach,stroke:hit}
+  }
   if(type==='fishing'){
     const cast=pulse(u,.01,.11,.12,.23)
     act.twist+=.29*cast-.3*pull
@@ -119,6 +129,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
   const sides=['l','r'],soles={l:{pitch:0,bank:0},r:{pitch:0,bank:0}}
   const fightingPose=combatPose(),castingMotion=carryMotion()
   const plant=handContacts(rig),release=releaseBlend(rig)
+  const wild=wildPose(root,pose,plant)
   const riding=saddleMotion(),hold=saddleHands(rig,root)
   let stow=0,returnStaff=0
   let phase=0,speed=0,ride=0,air=0,turn=0,drive=0,ready=0
@@ -156,10 +167,15 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     const move=state.parkour,pk=traversalPose(move,t)
     const free=1-(pk?.fold||0)
     const rider=riding(dt,state.dragonFlight)
-    returnStaff=pk||state.petting||rider ? .15 : max(0,returnStaff-dt)
+    wild.begin(dt,t,state)
+    returnStaff=pk||state.petting||rider||wild.stow ? .15 : max(0,returnStaff-dt)
     stow=damp(stow,returnStaff>0&&!state.cast?1:0,pk||state.cast?35:17,dt)
     const {vertical=0,clearance=0,cast=0,dodge=0,hit=0,parry=0,work=0}=state
-    const running=min(9,state.speed||0),flying=!!state.airborne&&!state.ride
+    if(state.wild&&(state.technique||state.guarded||parry||cast||work)&&!pk&&!rider){
+      // Combat and trade tools must be at full scale when their sockets are sampled.
+      returnStaff=stow=0
+    }
+    const running=min(state.wild?10.5:9,state.speed||0),flying=!!state.airborne&&!state.ride
     const grounded=!state.ride&&!flying
     const blend=release(move,flying&&!act.flip&&!cast&&!dodge,dt)
     const before=speed
@@ -254,6 +270,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     const cushion=impact*pulse(landing,0,.081,.09,.36)*(1-ride)
     const rise=smoothstep(vertical,0,6)
     const descent=smoothstep(-vertical,-1,6)*air
+    const braceFall=state.wild?natural*smoothstep(-vertical,7,12)*(1-smoothstep(clearance,.12,1.55)):0
     const extend=vertical<0 ? 1-smoothstep(clearance,.03,.83) : 0
     const tuck=flying ? air*(1-extend)*(1-.58*rise-.28*descent)*(1-evade)*free*(1-(pk?.settle||0)) : 0
     const slide=(state.slide||0)*(1-evade)*(1-air)*(1-ride)
@@ -267,17 +284,17 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     const sight=(state.aimWeight||0)*(1-evade)*(1-guard)*(1-stow)*(1-casting)*(state.technique?0:1)
     const bank=turn*moving
     const push=drive*(1-air)*(1-ride)
-    const lean=.32*greet+.18*quick+.17*spring+.34*plunge-.14*bound+.46*riseOnRoad-.18*plantStop-.12*careful-.26*slide+(rider?.lean||0)+act.lean+.045+(pk?.lean||0)+.32*gait*mz+.18*push+.13*ride+.39*tuck+.48*cushion+
+    const lean=.21*braceFall+.32*greet+.18*quick+.17*spring+.34*plunge-.14*bound+.46*riseOnRoad-.18*plantStop-.12*careful-.26*slide+(rider?.lean||0)+act.lean+.045+(pk?.lean||0)+.32*gait*mz+.18*push+.13*ride+.39*tuck+.48*cushion+
       .24*catchWeight-.082*wind-.073*check+.048*returnArc+
       1.25*evade+.1*ready+.15*strike+.17*slam-.15*lift-.22*flinch+.29*stroke+.016*breath
     const twist=-.31*bound+.22*turn*pivotWeight-.17*quick*dx+(rider?.twist||0)-.26*sight+act.twist+(pk?.twist||0)+.22*swing*mz+.17*lead*tuck-.09*wind+.42*strike-.26*pull+.39*sweep-.32*guard+
       .12*check-.19*returnArc+.21*catchWeight*catchX+
       .19*evade+.25*flinch+.15*stroke+.06*shift+.54*combo
-    const tilt=-.32*quick*dx-.29*edge*slide+.16*bound+(rider?.tilt||0)+act.bank+gesture.bank+(pk?.tilt||0)-.3*bank-.18*mx*gait-.16*evade*dx-.14*flinch+.055*swing+.045*shift-.29*brace-.18*catchWeight*catchX
+    const tilt=-.56*wild.bank-.32*quick*dx-.29*edge*slide+.16*bound+(rider?.tilt||0)+act.bank+gesture.bank+(pk?.tilt||0)-.3*bank-.18*mx*gait-.16*evade*dx-.14*flinch+.055*swing+.045*shift-.29*brace-.18*catchWeight*catchX
     const weight=(1-air)*(1-ride)*(1-evade)*(1-.75*gait)*free
     const pelvisYaw=.11*sight+.24*act.twist-.115*swing*mz+.095*strike+.08*guard+.11*mx*gait+
       weight*(act.hipTurn+.12*thrust-.11*wind-.07*returnArc)
-    const pelvisQ=set('pelvis',0,pelvisYaw,.052*gait*sin(stride)-.04*shift-.09*bank)
+    const pelvisQ=set('pelvis',0,pelvisYaw,.052*gait*sin(stride)-.04*shift-.09*bank+wild.bank)
     const compression=.13*plantStop+.2*quick+.16*greet+.073*careful+.075*abs(riseOnRoad)+act.sink+.24*gesture.recoil+.031+.012*breath*idle+.04*ready+.036*guard+.041*strike+.052*slam+
       .104*catchWeight+.028*wind+.023*returnArc+
       .23*cushion+.31*evade+.105*reach+.055*stroke+.065*abs(push)+.07*flinch
@@ -296,6 +313,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     pelvis.position.z+=.082*push+.082*strike-.04*wind+.09*evade*dz+.044*reach
     pelvis.position.x+=weight*(act.hipX-.043*wind+.068*thrust-.029*returnArc+.084*catchX*catchWeight)
     pelvis.position.z+=weight*(act.hipZ+.039*thrust-.07*check+.086*catchZ*catchWeight)
+    wild.hips(pelvis,stride,length)
     // Rotate the tucked body about the axis perpendicular to the dodge,
     // leaving root travel, facing, and follow camera under game control.
     const angle=state.ride||flow?.quick ? 0 : -tau*smoothstep(dodge,.075,.925)
@@ -365,13 +383,20 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       z=lerp(z,right?.7:.02,slide)
       x=lerp(x,s*.21,slide)
       pitch=lerp(pitch,right?-.42:.13,slide)
+      if(wild.run||wild.hang||wild.swim||wild.sit){
+        ;({x,y,z,pitch}=wild.ankle(s,x,y,z,pitch))
+      }
       const sole=soles[side]
       let footBank=0
-      if(state.floor&&grounded){
+      if(state.floor&&grounded&&wild.swim<.05){
         const a=root.rotation.y,p=root.position,c=cos(a),sn=sin(a)
         const X=p.x+x*c+z*sn,Z=p.z+z*c-x*sn
         const ground=state.floor(X,Z)
-        y+=clamp(ground-p.y,-.16,.16)*(1-ride)
+        y+=clamp(ground-p.y,-.21,.28)*(1-ride)
+        if(state.wild&&gait>.12&&heel>.02){
+          const ahead=state.floor(X+.21*sn*mz,Z+.21*c*mz)-ground
+          if(ahead>.055&&ahead<=.32)y+=ahead*heel*gait
+        }
         // Two short probes resolve the sole plane. Reject discontinuities
         // at the edge of a platform, release the ankle as the toe lifts.
         const toe=state.floor(X+.23*sn,Z+.23*c)-ground
@@ -415,7 +440,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       const arm=s*(.29*quick+.28*spring)+.28*plunge-.29*plantStop+(right ? -.26+.32*pump+.22*wind-.67*strike-.78*lift+.56*pull-.42*stroke-.54*guard-.29*cushion :
         -.08+.79*pump+.47*strike-.61*wind-.78*reach-.82*guard-.52*ride-.65*slam-.81*greet-.69*bound)
       // Open the elbow on recovery so the shaft clears the rear knee and hat.
-      const spread=.26+.27*deep+.35*quick+.32*bound+.16*abs(edge)+.05*breath*idle+.12*ready+.13*gait+.34*air+.28*descent+.21*evade-.36*brace+
+      const spread=.26+.37*braceFall+.27*deep+.35*quick+.32*bound+.16*abs(edge)+.05*breath*idle+.12*ready+.13*gait+.34*air+.28*descent+.21*evade-.36*brace+
         (right?.18*wind+.34*sweep+.18*strike+.35*returnArc:.48*strike+.4*evade+.33*flinch)
       const reachUp=pk?1.82*pk.hands+.45*pk.pull:0
       const open=pk?.vault||0
@@ -436,7 +461,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
         set('lowerarm_l',-.29-.44*weight,-.31-.05*weight)
         set('hand_l',.05,-.14*weight,-.09)
       }
-      const grip=cinema&&right&&!cinema.armed?.19:rider?.78+.14*rider.clamp:lerp(right?.88:max(.04,.23+.43*gait+.28*ride+.24*ready-.43*strike-.2*reach+.05*breath),.12+.23*(pk?.hands||0),stow)
+      const grip=wild.grip>.16?wild.grip:cinema&&right&&!cinema.armed?.19:rider?.78+.14*rider.clamp:lerp(right?.88:max(.04,.23+.43*gait+.28*ride+.24*ready-.43*strike-.2*reach+.05*breath),.12+.23*(pk?.hands||0),stow)
       for(const digit of ['index','middle','ring','pinky','thumb']){
         for(let k=1;k<=3;k++){
           const thumb=digit==='thumb'
@@ -445,6 +470,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       }
     }
     // Clear the hat brim with the broad axe and lantern while at rest.
+    wild.upper()
     const carry=.125*idle*(1-strike)*(1-guard)*(1-reach)*free
     staff.rotation.set(act.pitch+.05+.04*breath-.67*gait+.11*swing-.6*evade-.48*wind-.65*cushion+
       (.21*descent-.53*tuck-.31*rise*air)*(1-strike)+
@@ -459,6 +485,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     pose.get('hand_r').premultiply(inverse.identity().rotateTowards(alignment,.68*(1-stow)))
     articulate(pose,.55*breath,swing,strike,swing)
     rig.apply(pose)
+    wild.contacts()
     if(pk)plant(move,pk)
     if(blend)blend()
     if(rider)hold(smoothstep(ride,.2,.91),rider.tilt)
@@ -473,9 +500,9 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     finger.set(.026,-.026,0).applyQuaternion(staff.quaternion)
     staff.position.copy(palm).addScaledVector(finger,staff.scale.x)
     staff.visible=stow<.93
-    flutter(dt,t,moving*(1-(pk?.load||0)),ride,evade+.58*tuck+.72*(pk?.vault||0),stride)
+    flutter(dt,t,moving*(1-(pk?.load||0)),ride,evade+.58*tuck+.72*(pk?.vault||0)+.82*wild.sit+.55*wild.run+.47*wild.swim,stride)
     flicker(t,max(cast,.9*strike),state.spell,evade)
     shield(t,max(guard,ward))
-    return landed||contact&&running>.7&&slide<.15&&!quick
+    return wild.swim<.08&&!state.wild?.sit&&(landed||contact&&running>.7&&slide<.15&&!quick)
   }
 }
