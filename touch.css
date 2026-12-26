@@ -63,7 +63,7 @@ body.touch #overlay #prompt{bottom:52px;left:43%;max-width:240px;min-height:44px
  background:linear-gradient(#17394bf0,#0a1728f0);border:1px solid #e6c27c;border-image:none;border-radius:9px}
 body.touch #overlay #prompt[hidden]{display:none}
 body.touch #overlay #prompt.info{pointer-events:none;border-color:#ffffff30}
-body.touch #overlay:not(.x) #toast,body.touch #overlay #target.boss:not([hidden])~#toast{top:112px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:300px;text-align:center}
+body.touch #overlay:not(.x) #toast,body.touch #overlay #target.boss:not([hidden])~#toast{top:112px;bottom:auto!important;left:50%;right:auto;transform:translateX(-50%);width:300px;text-align:center}
 body.touch #overlay #bellCall{top:176px;bottom:auto;left:8px;max-width:190px}
 body.touch #overlay #nearLoot{bottom:108px;left:43%}
 body.touch #overlay :is(#gearNotice,#setPowers){bottom:222px;right:8px}
@@ -104,7 +104,7 @@ body.watching :is(#touchPad,#touchStick){display:none}
  body.touch #overlay #target{top:160px;left:auto;right:8px;transform:none;width:170px}
  body.touch #overlay #target.boss{top:160px;left:auto;right:8px;transform:none;width:170px}
  body.touch #overlay #bellCall{top:300px;max-width:230px}
- body.touch #overlay:not(.x) #toast,body.touch #overlay #target.boss:not([hidden])~#toast{top:auto;bottom:330px;width:88%}
+ body.touch #overlay:not(.x) #toast,body.touch #overlay #target.boss:not([hidden])~#toast{top:auto!important;bottom:330px!important;width:88%!important}
  body.touch #overlay #styleMeter{right:8px;bottom:222px}
  body.touch #overlay #prompt{bottom:272px;left:50%;max-width:80%}
  body.touch #overlay #nearLoot{bottom:326px;left:50%}
