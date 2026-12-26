@@ -1,10 +1,12 @@
 import {watchPad} from './controller-ui.js'
+import {touchControls} from './touch.js'
 import {setupDuo} from './duo.js'
 import {elements,elementOf} from './dragon-elements.js'
 import {audioEnabled,toggleAudio,sound} from './foley.js'
 import {dialog,guideContent,bindGuide,icon,settings,preferences,saveKey,returnPoint} from './ui.js'
 import {beginTour} from './loading.js'
 import {tracking,pageNames} from './frontier.js'
+import {terrainReady} from './terrain-ready.js'
 
 const $=id=>document.getElementById(id)
 const home=$('homeMenu'),system=$('system')
@@ -48,6 +50,7 @@ function select(n){
 }
 select(slot)
 watchPad()
+touchControls()
 function progressStamp(data){
  const minutes=Math.floor((Number(data?.played)||0)/60)
  return (minutes?Math.floor(minutes/60)+'h '+minutes%60+'m · ':'')+(Number(data?.kills)||0)+' slain'+(data?.savedAt?' · '+new Date(Number(data.savedAt)).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'')
@@ -121,6 +124,8 @@ async function stage(label,percent){
  // Let the browser paint each milestone before the next CPU-heavy step.
  await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
 }
+// Shape the map while the title is up so entering never waits on it.
+terrainReady()
 $('play').onclick=()=>enter(false)
 $('autoplay').onclick=()=>enter(true)
 async function enter(autoplay,trial=false,room=null){
@@ -145,9 +150,8 @@ async function enter(autoplay,trial=false,room=null){
    import('./scene.js').then(({preload})=>Promise.all([
      'hero/ape','ruins/Abbey','home/atelier','home/masonry','razz','sage'
    ].map(preload))).catch(console.warn)
-   const [{start}]=await Promise.all([
-     import('./main.js'),stage('Opening the passage',8),import('./terrain-ready.js')
-   ])
+   await Promise.all([terrainReady(),stage('Opening the passage',8)])
+   const {start}=await import('./main.js')
    await start(slot,async (label,percent)=>{
      await stage(label,percent)
      if(percent===100)await tour.finish()

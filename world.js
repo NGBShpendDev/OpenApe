@@ -10,9 +10,9 @@ import {ancientGrove} from './art/world/cypress.js'
 import {finish} from './art/world/detail.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
-import {edge,n,tau,glades,outerRoad,clearPass,trail} from './terrain-grid.js'
+import {edge,n,tau,glades,outerRoad,clearPass,trail,generateGrid} from './terrain-grid.js'
 import {grid} from './terrain-ready.js'
-const {field,paths,sectors}=grid
+const {field,paths,sectors}=grid??generateGrid()
 const {sin,cos,hypot,min,max,abs,floor}=Math
 const clamp=x=>max(0,min(1,x))
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}

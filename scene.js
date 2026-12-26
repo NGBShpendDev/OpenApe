@@ -4,8 +4,13 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+import {createPacer,handheld,textureLimit,compact,compactLoader} from './device.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), assets=new Map()
+if(handheld){
+  loader.register(compact(textureLimit))
+  compactLoader(T,1024)
+}
 export function preload(id){
   if(!assets.has(id)){
     const file=packed.has(id)?'stream/'+id.replaceAll('/','-'):id
@@ -71,18 +76,26 @@ const v=(...a)=>new T.Vector3(...a)
 export function atmosphere(canvas,height){
  const settings=new URLSearchParams(location.search)
  const low=settings.get('low')==='1',ultra=!low&&settings.get('ultra')==='1'
- const pixels=low?1100000:ultra?2560*1440:2300000
+ const pixels=low?handheld?1450000:1100000:ultra?2560*1440:2300000
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.085,1100)
  const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
  camera.layers.enable(3)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.91
+ const pacer=handheld?createPacer():null
  function resize(){
-   renderer.setPixelRatio(Math.min(devicePixelRatio,low?1:ultra?2:1.5,Math.sqrt(pixels/(innerWidth*innerHeight))))
+   renderer.setPixelRatio(Math.min(devicePixelRatio,low?handheld?2:1:ultra?2:1.5,Math.sqrt(pixels/(innerWidth*innerHeight)))*(pacer?.scale??1))
    renderer.setSize(innerWidth,innerHeight,false)
    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
  }
  resize();addEventListener('resize',resize)
+ canvas.addEventListener('webglcontextlost',event=>{
+   event.preventDefault()
+   const note=document.createElement('button')
+   note.id='graphicsLost';note.textContent='The graphics stopped. Tap to reload from your last save.'
+   note.onclick=()=>location.reload()
+   document.body.append(note)
+ },{once:true})
  scene.fog=new T.FogExp2(0x87928e,.0096)
  scene.background=new T.Color(0xfbe9bc)
  const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment()
@@ -140,6 +153,7 @@ export function atmosphere(canvas,height){
  let shadowAt=-Infinity,shadowDeferred=false
  let drift=0,lastDustTime=0
  function draw(t,p){
+   if(pacer?.tick(performance.now()))resize()
    dust.visible=scene.userData.rain<.18
    dust.position.copy(p);dust.position.y+=2;dust.material.uniforms.t.value=t
    dust.material.uniforms.centre.value.copy(dust.position)

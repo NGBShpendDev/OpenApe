@@ -24,6 +24,7 @@ import {armory,gearHud} from './armory.js'
 import {market} from './market.js'
 import {workshop} from './workshop.js'
 import {loadout} from './art/armory/catalog.js'
+import {handheld,touchText} from './device.js'
 const $=id=>document.getElementById(id)
 const tau=Math.PI*2
 const dist=(a,x,z)=>Math.hypot(a.x-x,a.z-z)
@@ -55,6 +56,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  display.onclick=()=>handle('KeyM')
  $('questMap').onclick=()=>{$('questMap').blur();handle('KeyM')}
  function toast(msg,duration=2800){
+  msg=touchText(msg)
   const log=$('toast'),row=document.createElement('div')
   if(log.lastElementChild?.textContent===msg)log.lastElementChild.remove()
   if(log.childElementCount>=3)log.firstElementChild.remove()
@@ -125,12 +127,12 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
   roam.textContent=free?'Resume quest':'Explore'
   const [title,x,z,category,heading]=quest()
   const town=villageAt(p.x,p.z),chapter=inside>=12?11:inside>=4?10:inside>=0?7:tracking(save)
-  $('quest').querySelector('.eyebrow').textContent=free?'Fieldwork · Journal [J]':category||['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults','Ferry route','Outer islands','Island guilds','High road'][chapter]
+  $('quest').querySelector('.eyebrow').textContent=free?(handheld?'Fieldwork':'Fieldwork · Journal [J]'):category||['Crown quest','Ashen Caldera','Frostveil','Lumenwild','Eclipse Reach','Royal hunts','Expedition','Hidden vaults','Ferry route','Outer islands','Island guilds','High road'][chapter]
   $('quest').querySelector('strong').textContent=free?'Hunts '+progress(save,'hunts')+' · Trades '+progress(save,'trades'):heading?heading:chapter===5?(save.story?.ending==='share'?'Keeper of the Dawn':save.story?.ending==='bind'?'Sovereign of the Sun':'King Ape of Mudtopia'):pageNames[chapter]
   const island=driftAt(p.x,p.z),region=!island&&marchAt(p.x,p.z),shore=coastAt(p.x,p.z)
   const [gx,gz]=leading?pin:[x,z]
   const pinText=pin?'Waypoint · '+compassHeading(pin[0]-p.x,pin[1]-p.z)+' · '+lengthLabel(dist(p,...pin))+(waypoints.length>1?'  +'+(waypoints.length-1):''):''
-  $('objective').textContent=free?(island?((save.drift?.opened&1<<island.i)?'Reliquary opened':(save.drift?.steps?.[island.i]||0)+' / 3 stones singing'):region?discoveries(save,region.points)+' / 3 surveyed in '+region.name:'High road · '+discoveries(save)+' / 24 surveyed'):title+'  ·  '+lengthLabel(dist(p,x,z))
+  $('objective').textContent=touchText(free?(island?((save.drift?.opened&1<<island.i)?'Reliquary opened':(save.drift?.steps?.[island.i]||0)+' / 3 stones singing'):region?discoveries(save,region.points)+' / 3 surveyed in '+region.name:'High road · '+discoveries(save)+' / 24 surveyed'):title+'  ·  '+lengthLabel(dist(p,x,z)))
   arrow.hidden=scout||guide.disabled||!enabled||dist(p,gx,gz)<3
   arrow.classList.toggle('teal',leading)
   if(!arrow.hidden)arrow.style.transform='rotate('+(Math.atan2(gx-p.x,p.z-gz)-yaw)+'rad)'
@@ -162,6 +164,14 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  }
  function prompt(label,progress=0,k='E'){
   const a=$('prompt');a.hidden=!label
+  if(label&&handheld){
+    // Safari cancels a tap when its target is replaced, so only redraw changes.
+    a.dataset.code=({Space:'Space',Esc:'Escape',7:'Digit7'})[k]||'Key'+k
+    const html=touchText(label)+'<i></i>'
+    if(a.dataset.html!==html){a.dataset.html=html;a.innerHTML=html}
+    a.lastElementChild.style.width=progress*100+'%'
+    return
+  }
   if(label&&document.body.classList.contains('usingPad')){
     k=({E:'□',R:'△',Space:'✕',Esc:'○',7:'L2+Create'})[k]||k
     label=label.replaceAll('Tap E','Tap □').replaceAll('C to drop','○ to drop').replace('Space rise  ·  C descend','✕ rise  ·  ○ descend').replace('<kbd>7</kbd>','<kbd>L2+Create</kbd>')

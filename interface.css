@@ -85,7 +85,7 @@ dialog::backdrop,#panel::backdrop,#saga::backdrop,#artBook::backdrop{background:
  #homeMenu button.primary{height:7.3vh}
  #titleScreen footer{bottom:3%;justify-content:space-around}
  .hints{display:none}
- #titleScreen footer:before{content:'Keyboard & mouse required';font-size:12px;color:#e0d5bd}
+ body:not(.touch) #titleScreen footer:before{content:'Keyboard & mouse required';font-size:12px;color:#e0d5bd}
  .utilities button{width:34px;height:34px}
  .utilities .glyph{width:17px}
 }

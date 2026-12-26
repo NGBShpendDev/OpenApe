@@ -15,7 +15,7 @@ test('Terrain fallback preserves the village road, spawn and four arenas when mo
       throw new Error('Module workers disabled')
     }
   }
-  const {grid}=await import('../terrain-ready.js?fallback')
+  const grid=await (await import('../terrain-ready.js?fallback')).terrainReady()
   assert.ok(attempted)
   const {field,paths,sectors}=grid
   assert.equal(field.length,n*n)

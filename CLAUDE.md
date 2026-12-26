@@ -12,6 +12,7 @@ The [DualSense release](https://github.com/NGBShpendDev/OpenApe/commit/44d45d6b4
 | --- | --- |
 | Launch and saves | `index.html` loads `menu.js`. `ui.js` defines slot keys. `main.js` loads, backs up and persists solo saves. Keep `.previous` recovery and the temporary paths for online play, free flight and autoplay. |
 | Input | `gamepad.js` maps standard controller input. `controller-ui.js` switches prompts and routes menus. `main.js` shares actions with keyboard and mouse. Keep the Field Guide in `ui.js` in sync. |
+| iPhone and iPad | `device.js` detects handhelds, shrinks textures, rewords key hints and adapts resolution. `touch.js` drives the shared controller state, and `touch.css` only applies under `body.touch`. Import `terrain-ready.js` without top-level `await`: Safari runs dependent modules before it settles. |
 | Combat and travel | Start in `main.js`, `combat.js`, `skills.js` and `hero-motion.js`. Dragon steering lives in `flight.js`, with camera, attacks and effects connected by `dragon-flight.js`. |
 | World and art | Start in `world.js`, `weather.js` and `wilds/`. Editable Blender sources live in `blender/`, runtime assets in `art/`. Follow the art checks in AGENTS.md. |
 | Clubhouse | `duo.js` and `duo-ui.js` handle the client. See `server/` for rooms, roaming enemies, duels and vaults. Check both players after a disconnect and reconnect. |
@@ -35,11 +36,12 @@ The default test run skips browser scenarios. Leave the server running and use a
 
 ```sh
 node test/controller-chrome.mjs
+TOUCH_SCREEN=phone node test/touch-chrome.mjs
 node test/duo-chrome.mjs
 DUO_URL='http://127.0.0.1:4173/?low=1' node test/duo-adventures.mjs
 ```
 
-The adventure fixture defaults to port 4591, so the example overrides it for `npm start`. Use local profiles for these checks. The controller fixture simulates a standard gamepad. Physical Windows Bluetooth pairing and reconnect still need a DualSense test. See [the control layout](README.md#dualsense-on-windows) for keyboard-only tasks and hardware limits.
+The adventure fixture defaults to port 4591, so the example overrides it for `npm start`. Use local profiles for these checks. Also run the touch check with `TOUCH_SCREEN` set to `upright`, `tablet` or `book`, and add `?flight=ice` to `TOUCH_URL` for flight. It uses Chrome, so confirm loading and memory in Safari. The controller fixture simulates a standard gamepad. Physical Windows Bluetooth pairing and reconnect still need a DualSense test. See [the control layout](README.md#dualsense-on-windows) for keyboard-only tasks and hardware limits.
 
 ## Feedback and release
 

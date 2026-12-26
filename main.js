@@ -1,4 +1,5 @@
 import {bindPlayer,pad} from './controller-ui.js'
+import {handheld} from './device.js'
 import {wingmate} from './duo-flight.js'
 import {wardWeather} from './undertow.js'
 import {migrateMap} from './outlands.js'
@@ -185,7 +186,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  const forwardInput=()=>held('KeyW')-held('KeyS')||pad.z
  const sideInput=()=>held('KeyD')-held('KeyA')||pad.x
  const aim=v(0,0,-1),dash=v(),look=v(),cameraGoal=v()
- let t=0,last=0,yaw=0,pitch=(room||sx===0&&sz===12)?.124:.035,zoom=5.6,drag=null,work=null,ride=-1,alt=0,dy=0
+ let t=0,last=0,yaw=0,pitch=(room||sx===0&&sz===12)?.124:.035,zoom=handheld&&innerHeight>innerWidth?7.4:5.6,drag=null,work=null,ride=-1,alt=0,dy=0
  let hp=maxHp(),mana=100,stamina=100,dodge=0,cast=0,hurt=0,quiet=0,near=null
  let hudDue=0,step=0,falling=false,wardReady=0,boundary=0,stagger=0,ceremony=0
  let locked=null,parry=0,parryReady=0,lastSpell=0,spellTicket=null,combo=0,comboEnd=0,frostUntil=0,queued=null
@@ -1395,6 +1396,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    if(e.code==='Space'&&keys.has(e.code)&&!muted())steps.cut=true
    keys.delete(e.code)
  }})
+ // Phones close background tabs without warning. Save on the way out.
+ if(handheld)document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('overlay').hidden)persist()})
  addEventListener('blur',()=>{if(!director){fighting.clearBuffer();keys.clear();jumpPressed=false;steps.reset();traversal.cancelInput()}drag=buffered=null})
  const canvas=$('view')
  canvas.oncontextmenu=e=>e.preventDefault()
@@ -1835,6 +1838,16 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      if(wild.grip.active||traversal.active?.kind==='hang')return 'grip'
      return work?'work':'foot'
    },
+   get riding(){return ride>=0},
+   look(dx,dy,soft=false){
+     if(training.active||muted())return
+     dragon.skip()
+     if(locked){if(soft)return;lock(null)}
+     const speed=preferences.sensitivity/100
+     yaw+=dx*.0068*speed;pitch=clamp(pitch+dy*.0054*speed,-.18,1.16)
+   },
+   zoom(ratio){if(!training.active)zoom=clamp(zoom*ratio,2.7,11)},
+   tap(){if(!training.active){dragon.skip();if(!muted()&&!director)save.duelMouse&&ride<0?handle('Comma'):attack(0)}},
    press(code){
      if(director||lens.active){
        const event={code:code==='Pause'||code==='KeyF'?'Escape':code,preventDefault(){}}
@@ -2020,6 +2033,6 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  await stage('Passage open',100)
  if(!persist())hud.toast('Local save unavailable · Progress is temporary')
  else if(room)hud.toast('Alternate hits for Twin Strike',4200)
- else if(trial)hud.toast(document.body.classList.contains('usingPad')?'Free flight · Left stick to fly and bank · L3 surge':'Free flight  ·  No saves  ·  W fly  ·  A / D turn  ·  G hide HUD',6500)
- else if(first&&!autoplay)hud.toast(document.body.classList.contains('usingPad')?'Left stick to move · Right stick to look · □ interact':'WASD to move   ·   Drag to look   ·   E to interact',6500)
+ else if(trial)hud.toast(document.body.classList.contains('usingPad')?'Free flight · Left stick to fly and bank · L3 surge':handheld?'Free flight  ·  No saves  ·  Left thumb to fly and bank':'Free flight  ·  No saves  ·  W fly  ·  A / D turn  ·  G hide HUD',6500)
+ else if(first&&!autoplay)hud.toast(document.body.classList.contains('usingPad')?'Left stick to move · Right stick to look · □ interact':handheld?'Left thumb to move   ·   Drag to look   ·   Tap gold prompts':'WASD to move   ·   Drag to look   ·   E to interact',6500)
 }

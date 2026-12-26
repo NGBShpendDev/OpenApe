@@ -3,6 +3,7 @@ import {createPad,standardPad} from './gamepad.js'
 export const pad=createPad()
 let player=null
 export function bindPlayer(input){player=input}
+export const currentPlayer=()=>player
 const $=id=>document.getElementById(id)
 const hints=[
  ['#bar > button kbd',['R2','L2+□','L2+△','L2+○','L2+✕','↑']],

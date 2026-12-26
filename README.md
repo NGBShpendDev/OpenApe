@@ -2,7 +2,7 @@
 
 [Release notes, returning players and new controls](RELEASE-2.0.md)
 
-A desktop Three.js action RPG with a solo campaign and a [two-player online Clubhouse](MULTIPLAYER.md). Five mainland regions, eight islands and eight high road regions span a world 2,960 m across. The original abbey and home plot are in the central mire. Progress is stored in this browser at this origin. The game works offline once served locally.
+A Three.js action RPG for computers, iPhone and iPad with a solo campaign and a [two-player online Clubhouse](MULTIPLAYER.md). Five mainland regions, eight islands and eight high road regions span a world 2,960 m across. The original abbey and home plot are in the central mire. Progress is stored in this browser at this origin. The game works offline once served locally.
 
 ![Vulkran in the Ashen Caldera](previews/borrowed-sun-west.jpg)
 
@@ -11,6 +11,12 @@ A desktop Three.js action RPG with a solo campaign and a [two-player online Club
 From this folder, run `node serve.js` and open [Mudtopia](http://127.0.0.1:4173/). Solo dependencies are included. For multiplayer on a fresh checkout, install the locked WebSocket dependency with `npm ci` before starting the server. Choose **Play with a friend** on the title screen. See [hosting and joining a room](MULTIPLAYER.md#play-with-a-friend). Use [lighter graphics](http://127.0.0.1:4173/?low=1) to reduce shadows, draw density, antialiasing and water reflection cost. The [higher resolution option](http://127.0.0.1:4173/?ultra=1) raises the render budget to 2560 × 1440 and uses a 4096 × 4096 sun shadow map. All modes use the same save at a given address.
 
 Follow the [stone road](previews/vespers-mire.jpg) from Lantern Mire toward the [ferry bell](previews/vespers-gate.jpg). After the rescue, its windows glow turquoise and it sounds Sage’s signal. In [Eclipse Reach](previews/vespers-eclipse.jpg), sharing the dawn clears the fiery ring and restores the local sky. See the [Blender sources and checks](blender/vespers/README.md).
+
+### iPhone and iPad
+
+Open the game in Safari. Touch screens get a thumb stick on the left, drag to look, pinch to zoom and an action cluster on the right. Push the stick past its ring to sprint. Tap the gold prompt to interact. **More** holds mounts, the dragon, Koda and combat extras. The cluster changes for flight, swimming and the Tidecourt. Open **Field Guide → Touch** for the full list.
+
+Handhelds start on performance graphics with smaller textures, and the resolution adjusts itself to hold a steady frame rate. Progress saves in that browser and also when you leave the page. Add `?touch=1` to preview this layout on a computer, or `?touch=0` to turn it off.
 
 ### DualSense on Windows
 
