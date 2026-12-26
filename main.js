@@ -127,7 +127,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    }
  }
  await stage('Lighting the mire',20)
- const {scene,camera,renderer,draw,prepare,lightHatch,weather}=atmosphere($('view'),height)
+ const {scene,camera,renderer,draw,prepare,warm,lightHatch,weather}=atmosphere($('view'),height)
  save.worldTime=readTime(save.worldTime)
  const almanac=$('almanac')
  await stage('Shaping the landscape',38)
@@ -2018,6 +2018,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  function drawPhoto(){draw(t,p)}
  frame(0);
  await stage('Passage open',100)
+ if(!matchMedia('(pointer:coarse)').matches)warm()
  if(!persist())hud.toast('Local save unavailable · Progress is temporary')
  else if(room)hud.toast('Alternate hits for Twin Strike',4200)
  else if(trial)hud.toast(document.body.classList.contains('usingPad')?'Free flight · Left stick to fly and bank · L3 surge':'Free flight  ·  No saves  ·  W fly  ·  A / D turn  ·  G hide HUD',6500)
