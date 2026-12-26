@@ -1,7 +1,12 @@
 import {createPad,standardPad} from './gamepad.js'
+import {createHaptics} from './haptics.js'
+import {glyph,setLayout} from './glyphs.js'
+import {preferences} from './ui.js'
 
 export const pad=createPad()
-let player=null
+let player=null,device=null
+export const haptics=createHaptics(()=>device?.vibrationActuator,
+ ()=>preferences.vibration&&pad.connected&&document.body.classList.contains('usingPad'))
 export function bindPlayer(input){player=input}
 const $=id=>document.getElementById(id)
 const hints=[
@@ -15,7 +20,7 @@ function labels(active){
    document.querySelectorAll(selector).forEach((el,i)=>{
      if(!values[i])return
      el.dataset.original??=el.textContent
-     el.textContent=active?values[i]:el.dataset.original
+     el.textContent=active?glyph(values[i]):el.dataset.original
    })
  }
 }
@@ -112,12 +117,12 @@ export function watchPad(){
    if(active===on)return
    active=on;document.body.classList.toggle('usingPad',on)
    labels(on)
-   hints.innerHTML=on?'<kbd>✕</kbd> Select　<kbd>○</kbd> Back　<kbd>L1 / R1</kbd> Dragon':original
+   hints.innerHTML=on?glyph('<kbd>✕</kbd> Select　<kbd>○</kbd> Back　<kbd>L1 / R1</kbd> Dragon'):original
  }
  function disconnect(){
    if(!pad.connected)return
    player?.cancel()
-   pad.reset();input(false);index=undefined
+   pad.reset();input(false);index=undefined;device=null
  }
  addEventListener('keydown',()=>input(false),true)
  addEventListener('pointerdown',()=>input(false),true)
@@ -132,7 +137,7 @@ export function watchPad(){
    let pads
    try{pads=navigator.getGamepads?.()}catch{disconnect();return}
    if(!pads)return
-   const device=standardPad(pads[index])?pads[index]:Array.from(pads).find(standardPad)
+   device=standardPad(pads[index])?pads[index]:Array.from(pads).find(standardPad)
    if(!device){
      if(pad.connected){disconnect();message('Controller disconnected · Keyboard and mouse available')}
      const other=Array.from(pads).some(p=>p?.connected)
@@ -141,6 +146,7 @@ export function watchPad(){
    }
    if(!pad.connected||index!==device.index){
      index=device.index
+     if(setLayout(device.id)&&active){input(false);input(true)}
      message('Controller connected · Field Guide → Controller')
      input(true)
      if(show($('play')))focus($('play'))

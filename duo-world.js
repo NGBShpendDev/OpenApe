@@ -47,7 +47,7 @@ export async function createDuoWorld(ctx){
  let waveStart=-2,flinch=0,impact=0,fall=0,markedUntil=0,round=0
  function snapshot(data){
    const a=room.peer
-   peer.receive(a?.online&&a.seq>=0?a:null)
+   peer.receive(a?.online&&a.seq>=0?a:null,data.time)
    const e=data.enemy
    if(!e.hp&&!target.dead)fall=1.4
    if(round!==e.round){

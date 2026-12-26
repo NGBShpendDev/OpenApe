@@ -20,6 +20,7 @@ import {ports,portState} from './ports.js'
 import {interior,vaults,villageAt,depthIndex,vaultGoal} from './depths.js'
 import {drawAtlas} from './atlas.js'
 import {createMinimap} from './minimap.js'
+import {glyph,cue} from './glyphs.js'
 import {armory,gearHud} from './armory.js'
 import {market} from './market.js'
 import {workshop} from './workshop.js'
@@ -163,8 +164,8 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  function prompt(label,progress=0,k='E'){
   const a=$('prompt');a.hidden=!label
   if(label&&document.body.classList.contains('usingPad')){
-    k=({E:'□',R:'△',Space:'✕',Esc:'○',7:'L2+Create'})[k]||k
-    label=label.replaceAll('Tap E','Tap □').replaceAll('C to drop','○ to drop').replace('Space rise  ·  C descend','✕ rise  ·  ○ descend').replace('<kbd>7</kbd>','<kbd>L2+Create</kbd>')
+    k=glyph(({E:'□',R:'△',Space:'✕',Esc:'○',7:'L2+Create'})[k]||k)
+    label=label.replaceAll('Tap E',glyph('Tap □')).replaceAll('C to drop',glyph('○ to drop')).replace('Space rise  ·  C descend',glyph('✕ rise  ·  ○ descend')).replace('<kbd>7</kbd>',glyph('<kbd>L2+Create</kbd>'))
   }
   if(label)a.innerHTML='<kbd>'+k+'</kbd>'+label+'<i style="width:'+progress*100+'%"></i>'
  }
@@ -181,11 +182,11 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  function target(e,time){
   const chilled=e?.frozen>time
   ailment.textContent=chilled||e?.charged>time?
-    (chilled?(e.boss||e.seal?'Slowed':'Frozen')+' · Shatter':'Marked · Detonate')+' [2]  '+((chilled?e.frozen:e.charged)-time).toFixed(1)+'s':''
+    (chilled?(e.boss||e.seal?'Slowed':'Frozen')+' · Shatter':'Marked · Detonate')+' ['+cue(2)+']  '+((chilled?e.frozen:e.charged)-time).toFixed(1)+'s':''
   if(save.style!=='magic'){
     const wet=e?.soaked>time
     ailment.textContent=chilled||wet?(chilled?(e.boss||e.seal?'Slowed':'Frozen'):'Soaked')+
-      (save.style==='elements'?(chilled?' · Shatter [4]':' · Hail [3]'):'')+'  '+((chilled?e.frozen:e.soaked)-time).toFixed(1)+'s':''
+      (save.style==='elements'?(chilled?' · Shatter ['+cue(4)+']':' · Hail ['+cue(3)+']'):'')+'  '+((chilled?e.frozen:e.soaked)-time).toFixed(1)+'s':''
   }
   if(e?.burn&&!ailment.textContent)ailment.textContent='Burning  '+Math.max(0,e.burn.until-time).toFixed(1)+'s'
   ailment.classList.toggle('ice',chilled)
@@ -208,7 +209,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
     }
     const incoming=e.wind/((e.tempo||1)*(e.trial?.tempo||1)*(e.frozen>time?.46:1))
     if(e.linkUntil>time&&e.bondStep===2)ailment.textContent='Twin strike · Attack now  '+(e.linkUntil-time).toFixed(1)+'s'
-    else if(e.linkUntil>time&&!ailment.textContent&&e.bondStep===1)ailment.textContent='Call dragon · L'
+    else if(e.linkUntil>time&&!ailment.textContent&&e.bondStep===1)ailment.textContent='Call dragon · '+cue('L')
     else if(!ailment.textContent&&e.roam?.searching)ailment.textContent='Searching · Stay out of sight'
     if(!ailment.textContent&&e.family)ailment.textContent=e.guardTime>time?'Braced · Flank or wait':e.shell>0?'Armour '+e.shell+' · Heavy attacks break it':e.injured?'Limping · Weak to '+elementalSchools[e.family.weak]:'Weak to '+elementalSchools[e.family.weak]+' · Resists '+elementalSchools[e.family.resist]
     a.dataset.phases=e.boss?4:e.sovereign?3:e.seal?2:0

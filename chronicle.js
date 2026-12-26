@@ -1,3 +1,4 @@
+import {cue} from './glyphs.js'
 import {goals,tally,progress,tradeXP,toggleGuide} from './fieldwork.js'
 import {surfaceLimit} from './biomes.js'
 import {transact} from './wallet.js'
@@ -187,7 +188,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
   }
   const remaining=threat?threat.wind/((threat.trial?.tempo||1)*(threat.frozen>t?.46:1)):0
   signal.classList.toggle('urgent',!!threat&&remaining<=.16)
-  signal.lastChild.textContent=threat?response(threat.attack):'Counter · '+(riposte-t).toFixed(1)+'s'
+  signal.lastChild.textContent=threat?response(threat.attack).replace(/· (Space|F)$/,(_,key)=>'· '+cue(key)):'Counter · '+(riposte-t).toFixed(1)+'s'
  }
  function align(i,error=false){
   const [title,riddle,answer,line]=inscriptions[i]
