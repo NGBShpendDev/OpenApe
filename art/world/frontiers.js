@@ -200,35 +200,6 @@ function mushroom(simple) {
   return g.mesh()
 }
 
-function formation(type,simple=false){
-  const g=sweep(type==='ice'?'Fjord glass':type==='ash'?'Columnar basalt':'Shattered shale')
-  const rng=random(912),ice=type==='ice'
-  const size=ice ? .136 : .187
-  const pillars=type==='ash'?8:5
-  for(let k=0;k<pillars;k++){
-    const center=tau*(k-1)/(pillars-1)
-    const span=k===0?0:(1.38+rng()*.56)*size
-    const h=k===0?1:.28+.56*rng()
-    const width=k===0?size:size*(.43+.29*rng())
-    const tilt=k===0?.06:ice ? .214*rng() : .08*rng()
-    const offset=k===0?.26:rng()*tau
-    // Keep the same pillar centres and crowns beyond the near field.
-    // Skip hidden lower loops on small satellites.
-    const sides=simple&&k?4:ice?5:6
-    g.rings(sides,simple?3:5,(j,i)=>{
-      if(simple)j=[0,ice?2:3,4][j]
-      const a=tau*i/sides+offset
-      const lean=sin(a*2+.44)
-      const y=[-.52,.1,h*(ice ? .68 : .9)+.043*lean,h+.083*cos(a),h+.055][j]
-      const spread=span+tilt*y
-      const r=[1.3,1,.96,ice ? .17 : .83,.001][j]*width*(1+lean*.095)
-      const shade=ice?[.21,.47,.81,1,1][j]:[.27,.48,.73,.87,1][j]
-      return [r,y,spread*sin(center),spread*cos(center),[shade,shade,shade],j*.25,offset]
-    })
-  }
-  return g.mesh()
-}
-
 // Use one shared fragment program per species, varying colour with
 // instance tint. Twilight gills and cooling seams remain visible in shade.
 function skin(kind,tex,clock) {
@@ -328,7 +299,7 @@ function spores(scene,points,clock){
   scene.add(new T.Points(g,m))
 }
 
-export function populateFrontiers({scene,grove,updates,tex,clock,low,height,clear,solids,trunks,items}){
+export function populateFrontiers({scene,grove,updates,tex,clock,low,height,clear,solids,trunks,items,rocks}){
   const rng=random(834923)
   const pick=arr=>arr[floor(rng()*arr.length)]
   const populations={ash:[],ice:[],pine:[],lumen:[],north:[],buds:[],shards:[],stones:[],slag:[]}
@@ -429,8 +400,8 @@ export function populateFrontiers({scene,grove,updates,tex,clock,low,height,clea
   // Cull high-poly silhouettes before drawing the broad backdrop.
   for(const kind of ['pine','lumen','ash','ice','north']){
     const m=kind==='pine'?silverNeedles():skin(kind,tex,clock)
-    const geo=kind==='pine'?pine(false):kind==='lumen'?mushroom(false):formation(kind)
-    const far=kind==='pine'?pine(true):kind==='lumen'?mushroom(true):formation(kind,true)
+    const geo=kind==='pine'?pine(false):kind==='lumen'?mushroom(false):rocks[kind]
+    const far=kind==='pine'?pine(true):kind==='lumen'?mushroom(true):rocks[kind+'-far']
     const cutoff=low?22:39, horizon=low?91:144
     if(kind==='pine') {
       const trunk=new T.CylinderGeometry(.006,.032,1.1,6).translate(0,.39,0)
