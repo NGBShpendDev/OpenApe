@@ -3,6 +3,7 @@ import {elementOf} from './dragon-elements.js'
 import {styles} from './styles.js'
 import {levelForXP} from './talents.js'
 import {audioEnabled,toggleAudio} from './foley.js'
+import {difficulties,difficultyOf} from './challenge.js'
 import {passTime} from './settlement.js'
 import {clockLabel,waitChoices,forecast} from './calendar.js'
 import {coastAt} from './shoals.js'
@@ -40,7 +41,7 @@ export const menuKeys=[['KeyJ','Journal'],['KeyM','Map'],['KeyK','Skills'],['Key
 export const menuButtons=()=>menuKeys.map(([key,label])=>`<button data-key="${key}">${icon(key==='Pause'?'pause':label.toLowerCase())}<span>${label}</span><kbd>${key==='Pause'?'Esc':key.slice(-1)}</kbd></button>`).join('')
 export const saveKey=slot=>slot===1?'openape.mudtopia.1':'openape.mudtopia.slot.'+slot
 export const returnPoint=save=>save.spawn?.[0]===0&&save.spawn?.[1]===30?'Cypress Rise':marchAt(save.spawn?.[0],save.spawn?.[1])?.name||coastAt(save.spawn?.[0],save.spawn?.[1])?.name||checkpoints.find(([,x,z])=>Math.hypot(x-save.spawn?.[0],z-save.spawn?.[1])<6)?.[0]||'Lantern Mire'
-export const preferences={sensitivity:100,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,compact:false,low:handheld,focus:true,vibration:true,invertLook:false}
+export const preferences={sensitivity:100,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,compact:false,low:handheld,focus:true,vibration:true,invertLook:false,music:true,musicVolume:70,ambience:true}
 try{Object.assign(preferences,JSON.parse(localStorage.getItem('openape.interface')))}catch{}
 const url=new URL(location.href)
 if(url.searchParams.has('low'))preferences.low=url.searchParams.get('low')==='1'
@@ -78,7 +79,10 @@ export function dialog(title,html,back,caption='Mudtopia'){
 export function settings(back){
  const toggle=(key,name,value)=>`<label>${name}<input type="checkbox" role="switch" name="${key}" ${value?'checked':''}></label>`
  dialog('Settings',`<form id="options">
- ${toggle('sound','Sound effects',audioEnabled())}
+ ${toggle('sound','All sound',audioEnabled())}
+ ${toggle('music','Music',preferences.music)}
+ <label>Music volume <span><input type="range" min="10" max="100" step="10" name="musicVolume" value="${preferences.musicVolume}"><output>${preferences.musicVolume}%</output></span></label>
+ ${toggle('ambience','Wildlife and weather calls',preferences.ambience)}
  <label>Camera speed <span><input type="range" min="40" max="200" step="10" name="sensitivity" value="${preferences.sensitivity}"><output>${preferences.sensitivity}%</output></span></label>
  ${toggle('motion','Reduce motion',preferences.motion)}
  ${toggle('compact','Compact HUD',preferences.compact)}
@@ -91,8 +95,8 @@ export function settings(back){
  form.oninput=({target})=>{
    if(target.name==='sound'){toggleAudio();return}
    if(target.type==='range'){
-     preferences.sensitivity=Number(target.value)
-     form.querySelector('output').textContent=target.value+'%'
+     preferences[target.name]=Number(target.value)
+     target.nextElementSibling.textContent=target.value+'%'
    }else preferences[target.name]=target.checked
    if(target.name==='low'){
      url.searchParams.set('low',preferences.low?'1':'0')
@@ -174,6 +178,7 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
  ${startAutoplay?`<button id="startAutoplay">${icon('autoplay')}<span>Start Autoplay<small>${save.crowned?'Royal hunts':'Crown journey'} · ${saved?'Saves to slot 0'+slot:'Progress is temporary'}</small></span></button>`:''}
  ${position?'<button id="waitUntil">'+icon('autoplay')+'Pass time</button>':''}
  ${photo?'<button id="enterPhoto">'+icon('map')+'Photo mode<kbd>F2</kbd></button>':''}
+ ${room||trial?'':`<button id="difficulty">${icon('skills')}<span>Difficulty<small>${difficultyOf(save).name}</small></span></button>`}
  <button id="optionsButton">${icon('settings')}Settings</button>
  ${document.querySelector('script[src="/dock-feedback.js"]')?'<button type="button" data-dock-feedback="menu">'+icon('journal')+'Feedback</button>':''}
  <button id="leave">${icon('home')}Return to title</button>
@@ -223,6 +228,11 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
    }
  }
  box.querySelector('#optionsButton').onclick=()=>settings(again)
+ if(box.querySelector('#difficulty'))box.querySelector('#difficulty').onclick=()=>{
+   dialog('Difficulty','<p>Change this whenever you like. Echo trials always use Adventure.</p><div class="pauseList">'+Object.entries(difficulties).map(([key,d])=>
+     `<button data-difficulty="${key}" aria-pressed="${difficultyOf(save)===d}"><span>${d.name}<small>${d.note}</small></span></button>`).join('')+'</div>',again)
+   for(const b of box.querySelectorAll('[data-difficulty]'))b.onclick=()=>{save.difficulty=b.dataset.difficulty;persist();again()}
+ }
  box.querySelector('#leave').onclick=()=>{
    if(room)return room.leave()
    if(trial){const url=new URL(location.href);url.searchParams.delete('flight');location.replace(url);return}

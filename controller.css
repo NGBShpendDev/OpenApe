@@ -12,3 +12,6 @@ body.usingPad #prompt kbd,body.usingPad #flightBar kbd,body.usingPad .hints kbd{
 #threats i{position:absolute;left:-19px;top:-11px;width:38px;height:22px;background:linear-gradient(#ffe3a4,#ff7a35);clip-path:polygon(50% 0,100% 82%,82% 100%,50% 46%,18% 100%,0 82%)}
 #threats i.now{background:#ff4f2e}
 #threats i[hidden]{display:none}
+/* A held breath after a perfect dodge or parry. */
+#view{transition:filter .18s}
+.counterTime #view{filter:saturate(.62) contrast(1.12) brightness(1.06)}

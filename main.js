@@ -6,7 +6,7 @@ import {createThreats} from './threats.js'
 import {wingmate} from './duo-flight.js'
 import {wardWeather} from './undertow.js'
 import {migrateMap} from './outlands.js'
-import {surfaceLimit} from './biomes.js'
+import {surfaceLimit,weights} from './biomes.js'
 import {createRunners} from './reed-runners.js'
 import {choirActors} from './choir-actors.js'
 import {createChoir} from './choir.js'
@@ -40,6 +40,9 @@ import * as T from 'three'
 import {atmosphere,load,effects,glow} from './scene.js'
 import {forecast,clockLabel,readTime} from './calendar.js'
 import {weatherSound} from './foley.js'
+import {createMusic} from './music.js'
+import {createChallenge} from './challenge.js'
+import {transact} from './wallet.js'
 import {groundContact} from './ground-contact.js'
 import {createWorld,height} from './world.js'
 import {createHero} from './hero.js'
@@ -329,6 +332,19 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  chronicle.trials=duels
  hud.route(chronicle.objective)
  for(const e of enemies)if(e.seal===4||e.boss===4)e.o.reduced=()=>preferences.motion
+ const music=createMusic(preferences)
+ const challenge=createChallenge(save,()=>!!room||duels.active)
+ const mood={w:[0,0,0,0]}
+ function listen(dt){
+   let danger=0
+   if(dueling())danger=2
+   else if(raiding())danger=1
+   else for(const e of enemies)if(!e.dead&&e.o.visible&&(e.chasing||e.attack)&&dist(e.pos)<40)danger=max(danger,major(e)?2:1)
+   const {night=0,rain=0,underground=false}=scene.userData
+   mood.w=weights(p.x,p.z)
+   Object.assign(mood,{danger,night,rain,underground:!!underground||p.x>surfaceLimit,water:swim.active,coast:hypot(p.x,p.z)>412&&hypot(p.x,p.z)<794,talking:!!director})
+   music.update(dt,mood)
+ }
  const court=await createCourt({scene,combat,camera,hero,world,realm,dragon,draw,clock:()=>t,save,sites,p,floor,persist,clear(){
    keys.clear();drag=buffered=null;jumpPressed=false;fighting.clearBuffer()
  }})
@@ -738,7 +754,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    const form=['bolt','fire','drain','hail','storm','parry','starfall','reversal','companion'][i]
    const profile=styleHit?.profile??strikeProfile(shatter?'shatter':form,burst||i===4&&scale>1)
    const match=choir.factor(e,i,t,profile,styleHit?.koda?null:starter.id,styleHit?.burn)
-   const amount=Math.round(guardedDamage(e,t,raw*match*mult)*bonus*(link?1.35:1)*(e.trained&&e.district===3&&e.attack?1.18:1))
+   const counter=i===5||i===8||styleHit?.burn?1:challenge.strike(t)
+   if(counter>1){hit(e.pos,'Counter · +40%','#fff0a8',e.h+.55);impactTime=max(impactTime,.07)}
+   const amount=Math.round(guardedDamage(e,t,raw*match*mult)*bonus*counter*challenge.rules().dealt*(link?1.35:1)*(e.trained&&e.district===3&&e.attack?1.18:1))
    if(ambush)hit(e.pos,'Ambush · +40%','#ffe499',e.h+.32)
    if(link){
      stamina=min(100,stamina+16);mana=min(100,mana+16)
@@ -804,7 +822,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
       return true
     }
     choir.slain(e)
-    const gold=drops.spawn(e)
+    const coins=drops.spawn(e),extra=Math.round(coins*(challenge.rules().marks-1)),gold=coins+extra
+    if(extra)transact(save,extra,'Nightmare · '+e.name)
     hit(e.pos,'+'+gold+' Mudmarks','#ffdb75',e.h+.73)
     save.seals|=e.seal;save.kills++;if(vital(16))hp=min(maxHp(),hp+8)
     buddy.train(e.boss||e.seal?80:e.max>=180?32:18)
@@ -993,7 +1012,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      fighting.duel.evade(perfect)
      if(perfect)haptics.play('dodge')
      if(perfect){
-       pressure(e,t,{form:'roll'},true);chronicle.prime(t);impactTime=max(impactTime,.105)
+       pressure(e,t,{form:'roll'},true);chronicle.prime(t);impactTime=max(impactTime,.105);challenge.open(t)
        if(!preferences.motion)fx.seal(p,new T.Color(0xfce6aa),2.2)
      }
      gain('vitality',perfect&&skills.level('vitality')>=3?31:16,'',true)
@@ -1007,7 +1026,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      hit(p,'Parried · +25 mana','#8affef',2.3)
      iframe=.32;stagger=.12;impactTime=.055
      if(mastered(vital))hp=min(maxHp(),hp+6)
-     fighting.parried();gain('vitality',22,'',true);damage(e,5);haptics.play('parry')
+     fighting.parried();gain('vitality',22,'',true);damage(e,5);haptics.play('parry');challenge.open(t)
    }else if(fighting.block(e)){
      interrupt(e,t)
      iframe=.32;impactTime=.05;stagger=.08;haptics.play('block')
@@ -1022,7 +1041,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      save.ward--;wardReady=t+(vital(17)?3:5);iframe=.45;persist()
      fx.emit(p,0xfce693,2.3);hit(p,'Warded','#fce693')
    }else{
-     const base=(e.power||1)*choir.strength(e)*(choir.state.unbroken?.94:1)*(e.boss||e.sovereign?23+3*e.phase:e.seal?24:e.h>3?19:13)*(a.beat>1?.74:1)
+     const base=(e.power||1)*challenge.rules().taken*choir.strength(e)*(choir.state.unbroken?.94:1)*(e.boss||e.sovereign?23+3*e.phase:e.seal?24:e.h>3?19:13)*(a.beat>1?.74:1)
      const harm=Math.round(base*(ride<0&&saga.undertow.perk('Watch')?.92:1)*(e.trained&&e.district===5?.75:1)*(vital(18)?.88:1)*(skills.has('vitality')?.85:1)*(skills.has('vitality',8)?.9:1)*(1-equipment.stats.guard/100)*(iceShell>t ? .7 : 1))
      if(ride===3&&dragonHit)dragon.hurt(harm)
      const chilled=a.element===2&&!(e.trained&&e.district===1)
@@ -1126,7 +1145,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
     const frozen=e.frozen>t
     const stunned=e.stunned>t||frozen&&!major(e)
     if(stunned){e.flash=0;e.o.animate('hit',dt,frozen?.06:.64);continue}
-    const tick=dt*(e.tempo||1)*(frozen?.46:1)*(e.trial?.tempo||1)
+    const tick=dt*(e.tempo||1)*(frozen?.46:1)*(e.trial?.tempo||1)*challenge.pace(t)
     e.cd-=tick;e.angry=max(0,(e.angry||0)-dt)
     const leash=e.boss?48:38
     const homeDist=hypot(p.x-e.x,p.z-e.z)
@@ -1945,6 +1964,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    weather(p,t,front,preferences.motion)
    wild.atmosphere()
    runners.tick(t,dt,front,!!director||trial||duels.active||alt>5)
+   listen(dt)
+   document.body.classList.toggle('counterTime',challenge.slowed(t)&&!preferences.motion)
    if(t>hudDue){
      weatherSound(front)
      const status=clockLabel(save.worldTime)+'  ·  '+front.label
