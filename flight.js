@@ -84,7 +84,8 @@ export function steer(f,dt,p,velocity,input){
    if(f.alt===ceiling)f.vertical=min(0,f.vertical)
    const speed=hypot(velocity.x,velocity.z)
    const cruise=rate*1.35
-   let target=brake?0:driving?cruise*(1+.87*f.boost):0
+   const throttle=sprint?1:min(1,hypot(turn,forward))
+   let target=brake?0:driving?cruise*throttle*(1+.87*f.boost):0
    // Convert height to forward motion, then bleed it off gently on pull-up.
    if(!brake&&down&&(speed>4||driving))target=max(target,min(48,cruise+abs(f.vertical)*1.21))
    const headwind=wind*(.5+.5*cos(yaw-t*.07))
@@ -99,7 +100,7 @@ export function steer(f,dt,p,velocity,input){
    // with forward speed. A short dodge also preserves the entry heading.
    if(strafe||f.dodge){
      const lateral=(strafe?input.turn*11:0)+(f.dodge?f.dodge.side*17*f.evasion:0)
-     const along=strafe?(forward>0?cruise*.72:0):velocity.x*sin(yaw)-velocity.z*cos(yaw)
+     const along=strafe?(forward>0?cruise*.72*forward:0):velocity.x*sin(yaw)-velocity.z*cos(yaw)
      const across=damp(velocity.x*cos(yaw)+velocity.z*sin(yaw),lateral,14,dt)
      vx=sin(yaw)*along+cos(yaw)*across
      vz=-cos(yaw)*along+sin(yaw)*across

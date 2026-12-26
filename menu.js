@@ -1,3 +1,4 @@
+import {watchPad} from './controller-ui.js'
 import {setupDuo} from './duo.js'
 import {elements,elementOf} from './dragon-elements.js'
 import {audioEnabled,toggleAudio,sound} from './foley.js'
@@ -46,6 +47,7 @@ function select(n){
  $('journeySummary').querySelector('strong').textContent=save?pageNames[tracking(save)]:'The borrowed sun'
 }
 select(slot)
+watchPad()
 function progressStamp(data){
  const minutes=Math.floor((Number(data?.played)||0)/60)
  return (minutes?Math.floor(minutes/60)+'h '+minutes%60+'m · ':'')+(Number(data?.kills)||0)+' slain'+(data?.savedAt?' · '+new Date(Number(data.savedAt)).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'')

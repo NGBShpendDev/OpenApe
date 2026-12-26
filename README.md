@@ -12,6 +12,14 @@ From this folder, run `node serve.js` and open [Mudtopia](http://127.0.0.1:4173/
 
 Follow the [stone road](previews/vespers-mire.jpg) from Lantern Mire toward the [ferry bell](previews/vespers-gate.jpg). After the rescue, its windows glow turquoise and it sounds Sage’s signal. In [Eclipse Reach](previews/vespers-eclipse.jpg), sharing the dawn clears the fiery ring and restores the local sky. See the [Blender sources and checks](blender/vespers/README.md).
 
+### DualSense on Windows
+
+With the controller off and unplugged, hold **Create + PS** until the light bar flashes. Select the controller under **Windows Settings → Bluetooth & devices → Add device → Bluetooth**. Open [Mudtopia](https://www.theswampdock.com/mudtopia/) in Chrome, focus the tab and press a button. The first press wakes the controller. Windows handles pairing. USB also works with a standard browser mapping.
+
+Open **Field Guide → Controller** for the full layout. Move with the left stick, look with the right and click L3 to sprint. Use ✕ to jump, ○ to dodge, □ to interact and △ to ride. R2 attacks, L1 guards, R1 strikes and R3 locks on. Hold L2 and use the face buttons for skills. In flight, use ✕ to climb and ○ to descend. Press Options for the menu. Stop moving to end sprint. Camera speed in Settings applies to the right stick.
+
+This supports controllers exposed with the standard Gamepad API layout. Keyboard and mouse remain available for text entry, detailed map and construction editing, photo mode and room controls. Use HTTPS or localhost. The browser build does not require a native app or request direct Bluetooth access. It does not implement adaptive triggers or haptics.
+
 ### Title screen and menus
 
 Choose **Autoplay** to watch an 11-chapter run from the first hatchling to the Mudwater Crown. The game cuts between locations and plays each activity in real time. Watch the ape gather herbs, fish, cook, spend skill points, build a shack, upgrade to a lodge and lookout, fly and fight the three guardians.
@@ -573,4 +581,4 @@ Run `node --test test/kit.test.js` for the mesh, rig, animation and texture chec
 
 The 89-joint ape and deltoid controls come from the local Crown & Current work in Mudwater AfterDark. The staff, enemies, throne, props, sky, spell sheets, mounts and vegetation sources come from the local Royal and Trailer/mon Swamp Dock builds. The abbey kit, terrain, additional trees, cloth, mount articulation, combat, progression, interface and procedural foley were built or adapted for OpenApe. Original projects remain separate. Three.js r187 and its add-ons are in vendor with their license. Cinzel and Inter licenses are beside the fonts.
 
-The solo campaign and online rooms have separate progress. The house uses a fixed plot with three upgrade tiers. The crown quest is short, companion faces retain their stylized source look, and camera or fabric clipping can occur near dense scenery. Free placement of individual building parts, controller and touch support, and streaming between distant regions are future work.
+The solo campaign and online rooms have separate progress. The house uses a fixed plot with three upgrade tiers. The crown quest is short, companion faces retain their stylized source look, and camera or fabric clipping can occur near dense scenery. Free placement of individual building parts, touch support, and streaming between distant regions are future work.

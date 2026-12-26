@@ -1,3 +1,4 @@
+import {bindPlayer,pad} from './controller-ui.js'
 import {wingmate} from './duo-flight.js'
 import {wardWeather} from './undertow.js'
 import {migrateMap} from './outlands.js'
@@ -180,6 +181,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  const vital=i=>skills.has('vitality',i)
  const maxHp=()=>100*skills.power('vitality')
  const velocity=v(),keys=new Set(),missiles=[],cool=spells.map(()=>0)
+ const held=k=>Number(keys.has(k)||pad.keys.has(k))
+ const forwardInput=()=>held('KeyW')-held('KeyS')||pad.z
+ const sideInput=()=>held('KeyD')-held('KeyA')||pad.x
  const aim=v(0,0,-1),dash=v(),look=v(),cameraGoal=v()
  let t=0,last=0,yaw=0,pitch=(room||sx===0&&sz===12)?.124:.035,zoom=5.6,drag=null,work=null,ride=-1,alt=0,dy=0
  let hp=maxHp(),mana=100,stamina=100,dodge=0,cast=0,hurt=0,quiet=0,near=null
@@ -229,7 +233,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      }else spellFx.impacts.burst(id==='staff'?'dust':'ice',at,move.radius,move.empowered)
      fx.flash(at,tint,2.1)
    },
-   read:()=>({guard:keys.has('KeyX')&&!swim.active,side:+keys.has('KeyD')-keys.has('KeyA'),back:keys.has('KeyS'),casting:!!queued,busy:!!work||!!traversal.active||!!wild.grip.active,ride:ride>=0,air:falling,
+   read:()=>({guard:!!held('KeyX')&&!swim.active,side:Math.round(sideInput()),back:forwardInput()<-.4,casting:!!queued,busy:!!work||!!traversal.active||!!wild.grip.active,ride:ride>=0,air:falling,
      health:hp/maxHp(),dragonReady:save.dragon.hatched&&!dragon.life.resting,
      full:hp>=maxHp(),recovery:max(0,dodge*.46,(parry-.36)*.55,(cast-.56)*castDuration),mana,stamina}),
    spend:(k,n)=>{if(k==='mana')mana-=n;else stamina-=n},
@@ -431,14 +435,16 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    if(p.x>surfaceLimit)return hud.toast('Companions wait above ground')
    if(wild.grip.active||traversal.active||traversal.supported)return hud.toast('Return to the ground to mount')
    if(ride===i)i=-1
-   if(ride>=0&&alt>1){hud.toast('Descend with C before dismounting');return}
+   if(ride>=0&&alt>1){hud.toast(document.body.classList.contains('usingPad')?'Hold ○ to descend before dismounting':'Descend with C before dismounting');return}
    if(i===3&&!dragon.grown)return hud.toast('Bond '+Math.floor(save.dragon.bond)+' / 100 · Explore, pet or feed '+starter.name+' to ride')
    if(i>=0&&i!==3&&!save.tamed.includes(i)){hud.toast('Find a wild mount and feed it with E');return}
    wild.reset();traversal.reset();steps.reset();jumpPressed=false
    if(ride===3||i===3){lock(null);flight.setMounted(i===3,t);dodge=0;buffered=null}
    ridingDeck=shelf(p.x,p.z,p.y)
    work=null;ride=i;alt=0;dy=0;falling=false
-   if(i>=0){save.selected=i;persist();hud.toast((i===3?starter.name:beasts[i].name)+'   ·   '+(i>=2?'Space to rise, C to descend':'R to dismount'))}
+   if(i>=0){save.selected=i;persist();const controller=document.body.classList.contains('usingPad')
+     const tip=controller?(i>=2?'✕ rise · ○ descend':'△ dismount'):(i>=2?'Space to rise, C to descend':'R to dismount')
+     hud.toast((i===3?starter.name:beasts[i].name)+'   ·   '+tip)}
    else hud.toast('Dismounted')
    fx.emit(p,0x5fffd2,2.6)
  }
@@ -1279,7 +1285,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      if(code==='KeyZ'&&alt>=2)return
      if(code==='KeyB'&&alt>=2)return flight.grab()
      if(code==='KeyX'&&alt>=2){
-       if(flight.dodge(held('KeyD')-held('KeyA'),stamina)){iframe=max(iframe,.38);stamina-=22}
+       if(flight.dodge(sideInput(),stamina)){iframe=max(iframe,.38);stamina-=22}
        return
      }
    }
@@ -1302,7 +1308,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    if(code==='Space'&&ride<0&&!work&&!dodge){jumpPressed=true;return}
    if(traversal.active||wild.grip.active)return
    if(code==='KeyC'&&ride<0&&!falling&&!dodge&&!work&&!cast&&!parry&&stamina>=10&&
-      (keys.has('ShiftLeft')||keys.has('ShiftRight'))&&steps.glide(velocity.length())){
+      (held('ShiftLeft')||held('ShiftRight'))&&steps.glide(velocity.length())){
      stamina-=10;sound('roll');fx.emit(p,0xe8bf83,.76,5);return
    }
    if(code==='KeyF'&&ride<0&&dodge>0&&dodge<.31){steps.chain=.15;return}
@@ -1331,12 +1337,12 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      hp+=heal;persist();fx.emit(p,0x8aff89,1.75);hit(p,'+'+Math.round(heal),'#a1ffd5')
    }
    if(code==='Space'&&ride>=0&&ride<2&&!falling&&!work){dy=7.3;falling=true}
-   const quick=ride<0&&!falling&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
+   const quick=ride<0&&!falling&&(held('ShiftLeft')||held('ShiftRight'))
    const evadeCost=quick?14:vital(12)?17:22
    if(code==='KeyF'&&stamina>=evadeCost&&dodge<=0&&!work){
      steps.quick=quick
      for(const e of enemies)e.evading=combat.threatened(e,p)
-     const z=held('KeyW')-held('KeyS'),x=held('KeyD')-held('KeyA')
+     const z=forwardInput(),x=sideInput()
      dash.copy(aim).multiplyScalar(z).addScaledVector(v(cos(yaw),0,sin(yaw)),x)
      if(dash.lengthSq()<.1)dash.copy(velocity.lengthSq()>.1?velocity:aim)
      fighting.cancel();dash.normalize();parry=0;sound('roll');stamina-=evadeCost;dodge=1;fx.emit(p,0x89ffff,1.6)
@@ -1424,7 +1430,6 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  }
  canvas.onpointercancel=()=>{if(drag?.heavy)fighting.clearBuffer();drag=null}
  canvas.onwheel=e=>zoom=clamp(zoom+e.deltaY*.005,2.7,11)
- const held=k=>Number(keys.has(k))
  const closeSolids=[],probe=v()
  let arm=5.6,shoulder=1,bossFocus=0,tallTarget=0,crowdLift=0
  function motion(dt,rollSpeed){
@@ -1437,8 +1442,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      steps.reset();traversal.cancelInput();jumpPressed=false
      sound('splash');fx.emit(p,0x7adfda,1,7)
    }
-   const sight=ride<0&&!wild.grip.active&&!swim.active&&!steps.sliding&&!work&&!traversal.active&&!director&&(held('KeyC')&&!falling||drag?.button===2&&performance.now()-drag.started>=180)
-   if(locked&&(locked.dead||(locked.dungeon&&blocked(locked))||dist(locked.pos)>32||alt>2||held('ArrowLeft')||held('ArrowRight')))lock(null)
+   const sight=ride<0&&!wild.grip.active&&!swim.active&&!steps.sliding&&!work&&!traversal.active&&!director&&((held('KeyC')||held('Aim'))&&!falling||drag?.button===2&&performance.now()-drag.started>=180)
+   if(locked&&(locked.dead||(locked.dungeon&&blocked(locked))||dist(locked.pos)>32||alt>2||held('ArrowLeft')||held('ArrowRight')||abs(pad.lookX)>.5))lock(null)
    lockWeight=damp(lockWeight,locked?1:0,8,dt)
    if(locked){
      const angle=atan2(locked.pos.x-p.x,p.z-locked.pos.z)-yaw
@@ -1453,10 +1458,11 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      const view=tracking?clamp(atan2(p.y-course.y,dist(course))-.18,.115,.91):ride===3?.115:.22
      pitch=damp(pitch,view,tracking?5:3,dt)
    }
-   yaw+=(held('ArrowRight')-held('ArrowLeft'))*dt*2
-   pitch=clamp(pitch+dt*(held('ArrowDown')-held('ArrowUp')),-.18,1.16)
+   const cameraSpeed=preferences.sensitivity/100
+   yaw+=(held('ArrowRight')-held('ArrowLeft')+(locked?0:pad.lookX*cameraSpeed*1.32))*dt*2
+   pitch=clamp(pitch+dt*(held('ArrowDown')-held('ArrowUp')+pad.lookY*cameraSpeed*1.52),-.18,1.16)
    aim.set(sin(yaw),0,-cos(yaw))
-   const axis=held('KeyW')-held('KeyS'),side=held('KeyD')-held('KeyA')
+   const axis=forwardInput(),side=sideInput(),throttle=min(1,Math.hypot(axis,side))
    const dir=aim.clone().multiplyScalar(axis).addScaledVector(v(cos(yaw),0,sin(yaw)),side).normalize()
    if(course&&ride<0&&axis>0&&!locked)dir.set(course.x-p.x,0,course.z-p.z).normalize()
    if(dir.lengthSq()){work=null;ceremony=0;estate.stopSurvey()}
@@ -1477,17 +1483,17 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      enabled:!swim.active&&!tech&&!dodge&&!work&&cast<.25&&parry<.25,dash:rollSpeed?dash.clone().multiplyScalar(rollSpeed):null}
    steps.cut=jumpPressed=false
    if(ride===3){
-     const state=flight.move(dt,t,{forward:axis,turn:side,strafe:held('KeyZ'),rise:held('Space')-held('KeyC'),
+     const state=flight.move(dt,t,{forward:axis,turn:side,strafe:held('KeyZ')||held('Strafe'),rise:held('Space')-held('KeyC'),
        sprint:!!(held('ShiftLeft')||held('ShiftRight')),yaw,stamina,rate})
      yaw=state.yaw;alt=sky.alt;stamina=state.stamina
-     if(room?.online&&axis>0&&!side&&!held('KeyZ')&&!held('KeyC')&&wingmate(dt,room.id,room.peer,p,velocity,yaw,sky)){
+     if(room?.online&&axis>0&&abs(side)<.05&&!held('KeyZ')&&!held('Strafe')&&!held('KeyC')&&wingmate(dt,room.id,room.peer,p,velocity,yaw,sky)){
        stamina=min(100,stamina+dt*7)
        room.drafting=true
      }
      aim.set(sin(yaw),0,-cos(yaw))
    }else{
      if(!wild.grip.coasting&&!wild.grip.active&&!traversal.coast&&!sliding&&steps.spring!==1){
-       const pace=rate*(sprint?1.55:1)*terrain
+       const pace=rate*(sprint?1.55:1)*terrain*throttle
        if(ride<0)steer(velocity,dir.x,dir.z,pace,falling,dt)
        else velocity.lerp(dir.multiplyScalar(pace),1-Math.exp(-dt*12))
      }
@@ -1818,6 +1824,36 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      }
    })
  }
+ bindPlayer({
+   mode(){
+     if(director||lens.active)return 'watch'
+     if(training.active)return 'practice'
+     if(muted()||designer.active)return 'off'
+     if(ride===3)return 'dragon'
+     if(ride===2)return 'owl'
+     if(swim.active)return 'water'
+     if(wild.grip.active||traversal.active?.kind==='hang')return 'grip'
+     return work?'work':'foot'
+   },
+   press(code){
+     if(director||lens.active){
+       const event={code:code==='Pause'||code==='KeyF'?'Escape':code,preventDefault(){}}
+       if(director)director.keydown(event)
+       else lens.key(event)
+     }else if(training.active)training.input(code)
+     else if(!muted())handle(code)
+   },
+   release(code){
+     if(training.active)return training.input(code,true)
+     if(muted()||director||keys.has(code))return
+     if(code==='Period')fighting.duel.input('up')
+     if(code==='Space')steps.cut=true
+   },
+   cancel(){
+     if(training.active)training.clearInput()
+     if(!director&&!keys.has('Period'))fighting.clearBuffer()
+   }
+ })
  if(autoplay)startAutoplay()
  function frame(now){
    const elapsed=min(director ? .2 : .06,(now-last)*.001||.016);last=now
@@ -1880,7 +1916,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    }
    if(buffered&&t>buffered.until)buffered=null
    if(buffered)spell(buffered.i,false)
-   else if(keys.has('Digit1')&&!fighting.pending)attack(0,false)
+   else if(held('Digit1')&&!fighting.pending)attack(0,false)
    scene.userData.crewAway=!!(director||trial||duels.active||ride>=0||keep.above||p.x>surfaceLimit)
    reactions.beforeAnimation()
    projectiles(dt);fighting.resolve(dt);monsters(dt,front);reactions.tick(dt)
@@ -1984,6 +2020,6 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  await stage('Passage open',100)
  if(!persist())hud.toast('Local save unavailable · Progress is temporary')
  else if(room)hud.toast('Alternate hits for Twin Strike',4200)
- else if(trial)hud.toast('Free flight  ·  No saves  ·  W fly  ·  A / D turn  ·  G hide HUD',6500)
- else if(first&&!autoplay)hud.toast('WASD to move   ·   Drag to look   ·   E to interact',6500)
+ else if(trial)hud.toast(document.body.classList.contains('usingPad')?'Free flight · Left stick to fly and bank · L3 surge':'Free flight  ·  No saves  ·  W fly  ·  A / D turn  ·  G hide HUD',6500)
+ else if(first&&!autoplay)hud.toast(document.body.classList.contains('usingPad')?'Left stick to move · Right stick to look · □ interact':'WASD to move   ·   Drag to look   ·   E to interact',6500)
 }

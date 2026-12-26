@@ -189,5 +189,5 @@ export function createTraining({save,p,scene,camera,hero,visual,fx,combat,load,p
    find('footer strong').style.color=fight.duel.hint()==='Release now!'?'#ffcc55':''
    find('footer strong').textContent=(fight.duel.hint()||fight.duel.apex().name)+'   ·   '+round(resources.stamina)+' stamina   /   '+round(resources.mana)+' mana'
  }
- return {get active(){return live},get open(){return dialog.open},book:show,input,exit,tick}
+ return {get active(){return live},get open(){return dialog.open},book:show,input,exit,tick,clearInput(){keys.clear();fight?.clearBuffer()}}
 }

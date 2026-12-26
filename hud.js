@@ -162,6 +162,10 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  }
  function prompt(label,progress=0,k='E'){
   const a=$('prompt');a.hidden=!label
+  if(label&&document.body.classList.contains('usingPad')){
+    k=({E:'□',R:'△',Space:'✕',Esc:'○',7:'L2+Create'})[k]||k
+    label=label.replaceAll('Tap E','Tap □').replaceAll('C to drop','○ to drop').replace('Space rise  ·  C descend','✕ rise  ·  ○ descend').replace('<kbd>7</kbd>','<kbd>L2+Create</kbd>')
+  }
   if(label)a.innerHTML='<kbd>'+k+'</kbd>'+label+'<i style="width:'+progress*100+'%"></i>'
  }
  const ailment=document.createElement('strong')

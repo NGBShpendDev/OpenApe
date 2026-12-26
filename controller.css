@@ -1,0 +1,9 @@
+#padStatus{position:fixed;pointer-events:none;z-index:500;left:50%;top:4%;transform:translateX(-50%);width:max-content;max-width:92%;padding:10px 18px;color:#ffebbc;background:linear-gradient(110deg,#112531f5,#060e19f5);border:1px solid #ac8f5a;box-shadow:0 4px 22px #0008;font:600 13px/1.45 Inter,system-ui;text-align:center}
+body.usingPad :is(button,a,input,select,textarea,[tabindex]):focus{outline:2px solid #ffdf91!important;outline-offset:2px;scroll-margin:7px}
+body.usingPad #bar>button kbd,body.usingPad #styleMeter kbd{font:700 11px/1 system-ui;color:#ffe6a9;white-space:nowrap;width:max-content;min-width:21px;padding:2px 4px;letter-spacing:.1px}
+body.usingPad #bar>button kbd{left:50%;transform:translateX(-50%);right:auto}
+body.usingPad #styleMeter kbd{display:inline-grid}
+body.usingPad #actions button kbd,body.usingPad #system .pauseList kbd{display:none}
+body.usingPad #prompt kbd,body.usingPad #flightBar kbd,body.usingPad .hints kbd{font-family:system-ui,sans-serif;color:#ffe6a9}
+#system .guidePage b{white-space:normal;text-align:right}
+@media(max-width:780px){body.usingPad #bar>button kbd,body.usingPad #styleMeter kbd{font-size:9px;padding:1px 2px}}

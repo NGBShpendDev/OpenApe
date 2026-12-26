@@ -337,7 +337,7 @@ export function createDragon({compactFollower=false,heraldry,enemies,handle,mode
  function skip(){
    if(!intro)return
    hatch();intro=false;egg.dispose();caption.remove()
-   hud.toast(name+' hatched!  ·  P pet  ·  N feed  ·  L breath  ·  I pack',6800)
+   hud.toast(name+(document.body.classList.contains('usingPad')?' hatched! · L2 + → breath · ↓ pack':' hatched!  ·  P pet  ·  N feed  ·  L breath  ·  I pack'),6800)
  }
  function earn(n){
    if(state.bond>=100||!state.hatched)return

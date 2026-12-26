@@ -99,6 +99,10 @@ export function settings(back){
  }
 }
 const topics=[
+ ['Controller',[
+ ['Move / look','Left / right stick'],['Toggle sprint or surge','L3 while moving'],['Jump or rise / dodge','✕ / ○'],['Interact / ride or dismount','□ / △'],['Guard or parry / lock on','L1 / R3'],['Primary attack / light strike','Hold R2 / R1'],['Aim / abilities 2 · 3 · 4 · 5','Hold L2 / add □ · △ · ○ · ✕'],['Heavy / weapon art','L2 + R1 / L2 + L1'],['Style ultimate / switch style','L2 + R2 / L2 + ←'],['Style art / field art','L2 + R3 / L2 + L3'],['Heal / pack / map / skills','↑ / ↓ / ← / →'],['Dragon ride / breath / ultimate','Hold L2 + ↓ / → / ↑'],['Companion command','L2 + Create'],['Dragon rise / dive / strafe','✕ / ○ / hold L2'],['Fire / volley / dive strike','R2 / □ / R1'],['Aerial dodge / talon grab','L1 / L2 + □'],['Swim up / dive or drop','✕ / ○'],['Journal / pause','Create / Options'],['Navigate / confirm / back','D-pad / ✕ / ○'],['Cycle focus / scroll','L1 or R1 / right stick'],['Title · choose dragon','L1 or R1'],['Skill details · focus action','□'],['Practice · light / heavy / art','R1 / R2 / □'],['Practice · next / reset / exit','△ / ↓ / Options']
+ ],'Pair a DualSense in Windows Bluetooth settings, return to Chrome and press a button to wake it. Use Settings → Camera speed to tune the right stick. Hold L2 before pressing a second button. Enter names, codes and feedback with the keyboard.'],
+
  ['Exploration',[
  ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Broken Choir · dungeons and world hunts','Shift M'],['Skills / pack / armory','K / I / U'],['Cycle weapon','[ or ]'],['Cycle outfit','Shift + [ or ]'],['Guide / sound','H / V'],['Pause / resume','Esc']
  ],'Use Arrow on the quest panel to toggle directions. Choose Explore to follow waypoints. See J → Fieldwork for repeatable gear and skill rewards throughout the story. Choose Scout for the nearest unsurveyed landmark or use the atlas to mark your own route. Open J → Trails to find the four witnesses. Each trail leads to a hidden chamber off a shrine aisle. Follow the sandbars beyond the villages to eight islands. Read each camp log to unlock travel in J → The Unwritten Coast. Ask Ivo about The Fifth Ferry. Tap E in the gold band during a trade to earn a river pearl.'],
@@ -134,7 +138,7 @@ export function bindGuide(root){
  const search=root.querySelector('.guideSearch')
  search.oninput=()=>{
    const q=search.value.toLowerCase().trim()
-   if(!q)return show(0)
+   if(!q)return show(document.body.classList.contains('usingPad')?0:1)
    buttons.forEach(b=>b.setAttribute('aria-pressed',false))
    root.querySelector('.guidePage').innerHTML=topics.map(([name,rows,tip],i)=>{
      const matches=rows.filter(row=>row.join(' ').toLowerCase().includes(q))
@@ -145,7 +149,7 @@ export function bindGuide(root){
    for(const b of root.querySelectorAll('[data-result]'))b.onclick=()=>buttons[+b.dataset.result].click()
  }
  buttons.forEach((b,i)=>b.onclick=()=>{search.value='';show(i)})
- show(0)
+ show(document.body.classList.contains('usingPad')?0:1)
 }
 export function pause(save,slot,persist,trial=false,position,startAutoplay,photo,room=null){
  const resume=()=>box.close()
