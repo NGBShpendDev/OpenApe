@@ -56,6 +56,25 @@ Click the tracked quest to open the [journal](previews/mudtopia-journal.jpg). Th
 
 The [Blender script](blender/mire_hud.py) bakes the orb bezels, menu ornaments and supply portraits into transparent PNGs in `art/hud/`. Run `blender --background --factory-startup --python blender/mire_hud.py` to rebuild them. The game draws the meters and map live.
 
+## Challenges
+
+Open **Pause → Challenges** for four additions to the solo journey. Each one saves in the current slot and leaves your quests alone.
+
+- **The Endless Mire** is a survival arena on the [Drowned Ring](previews/world/drowned-ring.jpg). Pick a gift between waves. A champion joins every fifth wave. Longer runs pay more Mudmarks, and your best wave and score are kept.
+- **Sky races** are five dragon courses with bronze, silver and gold times. You need a dragon at 100 bond. A pale wisp flies your best run beside you. Each medal pays once.
+- **Feats & titles** tracks 24 goals. Tap an earned feat to wear its title.
+- **Difficulty** switches between Story, Adventure and Nightmare at any time. Adventure is the original balance. Clubhouse rooms and Tidecourt duels always use Adventure.
+
+A perfect dodge or parry slows nearby enemies for about a second, and your next strike in that window deals 40% more damage. The **Bestiary** in the journal shows mastery for each creature. Ranks add 3%, 6% and 10% damage against that kind.
+
+Music and wildlife calls are synthesized in the browser ([score.js](score.js), [music.js](music.js)), with a theme for each region that builds as enemies close in. **Settings** has a music switch, volume and a switch for wildlife and weather calls.
+
+### Move a journey to another device
+
+Choose **Save Slots → Back up slot** on the title screen. Save the file or copy the code. On the other device choose **Save Slots → Bring in a journey**, open the file or paste the code, then pick a slot. A replaced journey stays available through **Restore** until that slot is next played. Codes are checked for damage before anything is stored. They hold the whole journey, so share them only with people you trust.
+
+The arena and hoops come from [blender/endless/build.py](blender/endless/build.py).
+
 ## Time and weather
 
 [Watch a day in Mudtopia](previews/mudtopia-skies.mp4) · A silent 29-second Chrome capture. Time accelerates over Lantern Mire, followed by staged visits to all four village streets.

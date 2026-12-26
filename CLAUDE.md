@@ -15,7 +15,8 @@ The [DualSense release](https://github.com/NGBShpendDev/OpenApe/commit/44d45d6b4
 | iPhone and iPad | `device.js` detects handhelds, shrinks textures, rewords key hints and adapts resolution. `touch.js` drives the shared controller state, and `touch.css` only applies under `body.touch`. Import `terrain-ready.js` without top-level `await`: Safari runs dependent modules before it settles. |
 | Combat and travel | Start in `main.js`, `combat.js`, `skills.js` and `hero-motion.js`. Dragon steering lives in `flight.js`, with camera, attacks and effects connected by `dragon-flight.js`. |
 | World and art | Start in `world.js`, `weather.js` and `wilds/`. Editable Blender sources live in `blender/`, runtime assets in `art/`. Follow the art checks in AGENTS.md. |
-| Clubhouse | `duo.js` and `duo-ui.js` handle the client. See `server/` for rooms, roaming enemies, duels and vaults. Check both players after a disconnect and reconnect. |
+| Challenges | `endless.js`, `sky-races.js`, `feats.js` and `challenge.js` hold the solo modes, connected in `main.js`. `score.js` holds the music rules and `music.js` plays them. `save-transfer.js` checks imported journeys. Keep new save fields optional so older saves load. |
+| Clubhouse | `duo.js` and `duo-ui.js` handle the client. See `server/` for rooms, roaming enemies, duels, vaults and the last stand. Add new server modules to the list in `tools/stage-dock.mjs`. Check both players after a disconnect and reconnect. |
 
 ## Reproduce the game locally
 

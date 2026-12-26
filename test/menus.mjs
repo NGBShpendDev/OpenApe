@@ -31,7 +31,9 @@ test('Title, save isolation, menu navigation and settings', {
     await press('ArrowDown');await press('ArrowDown');await press('Enter')
     await visible('[data-slot="1"]')
     await press('Escape')
-    await click('#guide');await click('[data-topic="1"]')
+    await click('#guide');
+    // Tabs differ between devices, so find Combat by name.
+    await click(await page.evaluate(()=>'[data-topic="'+[...document.querySelectorAll('[data-topic]')].find(b=>b.textContent==='Combat').dataset.topic+'"]'))
     assert.match(await text('.guidePage'),/Fireburst/)
     await press('Escape')
     await click('#settings')
