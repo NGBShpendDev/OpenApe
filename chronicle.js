@@ -1,3 +1,5 @@
+import {masteryOf,masteryRanks} from './feats.js'
+import {cue} from './glyphs.js'
 import {goals,tally,progress,tradeXP,toggleGuide} from './fieldwork.js'
 import {surfaceLimit} from './biomes.js'
 import {transact} from './wallet.js'
@@ -187,7 +189,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
   }
   const remaining=threat?threat.wind/((threat.trial?.tempo||1)*(threat.frozen>t?.46:1)):0
   signal.classList.toggle('urgent',!!threat&&remaining<=.16)
-  signal.lastChild.textContent=threat?response(threat.attack):'Counter · '+(riposte-t).toFixed(1)+'s'
+  signal.lastChild.textContent=threat?response(threat.attack).replace(/· (Space|F)$/,(_,key)=>'· '+cue(key)):'Counter · '+(riposte-t).toFixed(1)+'s'
  }
  function align(i,error=false){
   const [title,riddle,answer,line]=inscriptions[i]
@@ -211,6 +213,12 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
   talk('The lost hours · Final choice','One more minute',['A boy and an old man lean over the glass together. “Where would you spend it?” the boy asks.','This blessing is permanent.'],['kin','road'].map(k=>[gift(k),()=>choose(k)]))
  }
  const tabs={quests:'Quests',tides:'Undertow',koda:'Koda',fieldwork:'Fieldwork',first:'First light',trails:'Trails',hours:'Lost hours',beasts:'Bestiary',trials:'Echo trials',races:'Contracts',letters:'Chronicle'}
+ // Ask the real attack planner, so the notes can never disagree with a fight.
+ function attacksOf(e){
+  const seen=new Set(),target={x:e.pos.x+3,y:e.pos.y,z:e.pos.z+3}
+  for(const phase of e.boss?[1,2,3,4]:e.seal?[1,2]:[1])for(let turn=0;turn<5;turn++)seen.add(combat.plan({...e,phase,turn,beat:1},target).name)
+  return [...seen].filter(Boolean).slice(0,7)
+ }
  function nav(tab,ops){
   return '<div class="roadTabs">'+Object.entries(tabs).map(([id,label])=>{
    ops[id]=()=>id==='quests'?journal():pages(id)
@@ -280,7 +288,7 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
   }else if(tab==='beasts'){
    const count=e=>c.defeats[e.name]||((e.seal&save.seals)||(e.boss&&save.bosses&1<<(e.boss-1))?1:0)
    list=species.map((e,i)=>option(shortName(e),i,count(e)?count(e)+' slain':'Unstudied')).join('')
-   const e=species[index],item=gearCatalog[signature(e)]
+   const rankOf=masteryOf(save,species[index]),e=species[index],item=gearCatalog[signature(e)]
    const family=foes.filter(f=>f.name===e.name)
    const health=family.map(f=>f.max)
    const low=Math.min(...health),high=Math.max(...health)
@@ -290,6 +298,9 @@ export function createChronicle({save,fresh,model,world,scene,realm,p,persist,hu
    if(e.boss||e.seal)body='<p class="quarry">Alternate attacks, parry or dodge late to break guard. Call your dragon with L between two hits for a Twin strike.</p>'
    const yieldText=item?'Signature drop · '+item.name:low>=180?'14 Mudmarks · Elite loot':high>=180?'6–14 Mudmarks · Field & elite loot':'6 Mudmarks · Field loot'
    body+='<div class="beastFacts"><b>'+(low===high?low:low+'–'+high)+' HP</b> · '+yieldText+'</div>'
+   body+='<div class="beastFacts mastery"><b>'+rankOf.name+'</b> · '+(rankOf.rank?'+'+Math.round(rankOf.bonus*100)+'% damage to this foe':'Defeat it to study it')+
+     (rankOf.next?'<progress max="'+rankOf.next+'" value="'+rankOf.count+'" aria-label="Mastery"></progress>'+rankOf.count+' / '+rankOf.next+' to '+masteryRanks[rankOf.rank].name+' · +'+Math.round(masteryRanks[rankOf.rank].bonus*100)+'%':' · Mastery complete')+'</div>'
+   body+='<p class="quarry">'+(rankOf.rank?'Attacks · '+attacksOf(e).join(' · '):'Attacks are recorded once studied.')+'</p>'
    if(quarry&&p.x<surfaceLimit)body+='<p class="quarry">Nearest sighting · '+Math.round(dist(quarry))+' m</p>'
    const gone=!!((e.seal||e.boss)&&count(e))
    const echo=gone||e.trial

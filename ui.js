@@ -3,10 +3,13 @@ import {elementOf} from './dragon-elements.js'
 import {styles} from './styles.js'
 import {levelForXP} from './talents.js'
 import {audioEnabled,toggleAudio} from './foley.js'
+import {difficulties,difficultyOf} from './challenge.js'
 import {passTime} from './settlement.js'
 import {clockLabel,waitChoices,forecast} from './calendar.js'
 import {coastAt} from './shoals.js'
 import {checkpoints} from './frontier.js'
+import {handheld} from './device.js'
+import {glyph} from './glyphs.js'
 
 const glyphs={
  dragon:'M2 16l6-6-3-7 8 5 7-5-2 8 4 5-5 3-7-2-4 4zM12 12l3 1m-1 5 1 3M7 10l-5-1',
@@ -38,7 +41,7 @@ export const menuKeys=[['KeyJ','Journal'],['KeyM','Map'],['KeyK','Skills'],['Key
 export const menuButtons=()=>menuKeys.map(([key,label])=>`<button data-key="${key}">${icon(key==='Pause'?'pause':label.toLowerCase())}<span>${label}</span><kbd>${key==='Pause'?'Esc':key.slice(-1)}</kbd></button>`).join('')
 export const saveKey=slot=>slot===1?'openape.mudtopia.1':'openape.mudtopia.slot.'+slot
 export const returnPoint=save=>save.spawn?.[0]===0&&save.spawn?.[1]===30?'Cypress Rise':marchAt(save.spawn?.[0],save.spawn?.[1])?.name||coastAt(save.spawn?.[0],save.spawn?.[1])?.name||checkpoints.find(([,x,z])=>Math.hypot(x-save.spawn?.[0],z-save.spawn?.[1])<6)?.[0]||'Lantern Mire'
-export const preferences={sensitivity:100,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,compact:false,low:false,focus:true}
+export const preferences={sensitivity:100,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,compact:false,low:handheld,focus:true,vibration:true,invertLook:false,music:true,musicVolume:70,ambience:true}
 try{Object.assign(preferences,JSON.parse(localStorage.getItem('openape.interface')))}catch{}
 const url=new URL(location.href)
 if(url.searchParams.has('low'))preferences.low=url.searchParams.get('low')==='1'
@@ -76,19 +79,24 @@ export function dialog(title,html,back,caption='Mudtopia'){
 export function settings(back){
  const toggle=(key,name,value)=>`<label>${name}<input type="checkbox" role="switch" name="${key}" ${value?'checked':''}></label>`
  dialog('Settings',`<form id="options">
- ${toggle('sound','Sound effects',audioEnabled())}
+ ${toggle('sound','All sound',audioEnabled())}
+ ${toggle('music','Music',preferences.music)}
+ <label>Music volume <span><input type="range" min="10" max="100" step="10" name="musicVolume" value="${preferences.musicVolume}"><output>${preferences.musicVolume}%</output></span></label>
+ ${toggle('ambience','Wildlife and weather calls',preferences.ambience)}
  <label>Camera speed <span><input type="range" min="40" max="200" step="10" name="sensitivity" value="${preferences.sensitivity}"><output>${preferences.sensitivity}%</output></span></label>
  ${toggle('motion','Reduce motion',preferences.motion)}
  ${toggle('compact','Compact HUD',preferences.compact)}
  ${toggle('focus','Reduce clutter in combat',preferences.focus)}
+ ${toggle('vibration','Controller vibration',preferences.vibration)}
+ ${toggle('invertLook','Invert controller look',preferences.invertLook)}
  ${toggle('low','Performance graphics',preferences.low)}
  </form><p>${back?'Graphics changes apply next time you enter the world. ':''}Performance mode reduces shadows, reflections and foliage.</p>`,back)
  const form=box.querySelector('form')
  form.oninput=({target})=>{
    if(target.name==='sound'){toggleAudio();return}
    if(target.type==='range'){
-     preferences.sensitivity=Number(target.value)
-     form.querySelector('output').textContent=target.value+'%'
+     preferences[target.name]=Number(target.value)
+     target.nextElementSibling.textContent=target.value+'%'
    }else preferences[target.name]=target.checked
    if(target.name==='low'){
      url.searchParams.set('low',preferences.low?'1':'0')
@@ -99,9 +107,12 @@ export function settings(back){
  }
 }
 const topics=[
+ ...handheld?[['Touch',[
+ ['Move / sprint','Left thumb / push past the ring'],['Look / zoom','Drag the right side / pinch'],['Attack','Hold Attack or tap the world'],['Use a spell or technique','Tap its round button'],['Interact, talk, climb or gather','Tap the gold prompt'],['Dodge / jump','Dodge / Jump'],['Guard / parry','Hold Guard / tap just before a hit'],['Aim, or slide while sprinting','Aim'],['Lock on','Lock'],['Mounts, dragon, Koda, rest and home','More'],['Fly','Rise / Dive / push past the ring to surge'],['Eat','Tap the meal button'],['Atlas','Tap the minimap']
+ ],'Keep one thumb on Attack and slide it to turn while you fight. Turn the phone sideways for the widest view. Settings → Camera speed changes how far a drag turns.']]:[],
  ['Controller',[
- ['Move / look','Left / right stick'],['Toggle sprint or surge','L3 while moving'],['Jump or rise / dodge','✕ / ○'],['Interact / ride or dismount','□ / △'],['Guard or parry / lock on','L1 / R3'],['Primary attack / light strike','Hold R2 / R1'],['Aim / abilities 2 · 3 · 4 · 5','Hold L2 / add □ · △ · ○ · ✕'],['Heavy / weapon art','L2 + R1 / L2 + L1'],['Style ultimate / switch style','L2 + R2 / L2 + ←'],['Style art / field art','L2 + R3 / L2 + L3'],['Heal / pack / map / skills','↑ / ↓ / ← / →'],['Dragon ride / breath / ultimate','Hold L2 + ↓ / → / ↑'],['Companion command','L2 + Create'],['Dragon rise / dive / strafe','✕ / ○ / hold L2'],['Fire / volley / dive strike','R2 / □ / R1'],['Aerial dodge / talon grab','L1 / L2 + □'],['Swim up / dive or drop','✕ / ○'],['Journal / pause','Create / Options'],['Navigate / confirm / back','D-pad / ✕ / ○'],['Cycle focus / scroll','L1 or R1 / right stick'],['Title · choose dragon','L1 or R1'],['Skill details · focus action','□'],['Practice · light / heavy / art','R1 / R2 / □'],['Practice · next / reset / exit','△ / ↓ / Options']
- ],'Pair a DualSense in Windows Bluetooth settings, return to Chrome and press a button to wake it. Use Settings → Camera speed to tune the right stick. Hold L2 before pressing a second button. Enter names, codes and feedback with the keyboard.'],
+ ['Move / look','Left / right stick'],['Toggle sprint or surge','L3 while moving'],['Jump or rise / dodge','✕ / ○'],['Interact / ride or dismount','□ / △'],['Guard or parry / lock on','L1 / R3'],['Switch locked target','Flick right stick'],['Primary attack / light strike','Hold R2 / R1'],['Aim / abilities 2 · 3 · 4 · 5','Hold L2 / add □ · △ · ○ · ✕'],['Heavy / weapon art','L2 + R1 / L2 + L1'],['Style ultimate / switch style','L2 + R2 / L2 + ←'],['Style art / field art','L2 + R3 / L2 + L3'],['Heal / pack / map / skills','↑ / ↓ / ← / →'],['Dragon ride / breath / ultimate','Hold L2 + ↓ / → / ↑'],['Companion command','L2 + Create'],['Dragon rise / dive / strafe','✕ / ○ / hold L2'],['Fire / volley / dive strike','R2 / □ / R1'],['Aerial dodge / talon grab','L1 / L2 + □'],['Swim up / dive or drop','✕ / ○'],['Journal / pause','Create / Options'],['Navigate / confirm / back','D-pad / ✕ / ○'],['Cycle focus / scroll','L1 or R1 / right stick'],['Title · choose dragon','L1 or R1'],['Skill details · focus action','□'],['Practice · light / heavy / art','R1 / R2 / □'],['Practice · next / reset / exit','△ / ↓ / Options']
+ ],'Pair a DualSense in Windows Bluetooth settings, return to Chrome and press a button to wake it. Xbox pads work too and change these symbols to match. Use Settings to tune camera speed, invert the look axis or turn off vibration. Hold L2 before pressing a second button. Enter names, codes and feedback with the keyboard.'],
 
  ['Exploration',[
  ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Broken Choir · dungeons and world hunts','Shift M'],['Skills / pack / armory','K / I / U'],['Cycle weapon','[ or ]'],['Cycle outfit','Shift + [ or ]'],['Guide / sound','H / V'],['Pause / resume','Esc']
@@ -123,22 +134,26 @@ const topics=[
  ],'Dive to build speed, then pull up with Space. Release the controls to coast and recover stamina. Face an enemy and watch for the targeting ring. Use E for a burning line with Fire, a wide fan of freezing spears with Ice or a drain on up to three nearby enemies with Dark. Dive strikes land you in the fight.']
 ,['Atlas',[
  ['Open atlas','M'],['Minimap range','Scroll on the minimap'],['Find a place','Search by name'],['Zoom','Wheel or + / −'],['Pan','Drag or arrow keys'],['Mark a waypoint','Click or Enter at centre'],['Add up to five stops','Shift + click or Add stop'],['Travel','M → Travel'],['Survey a landmark','E']
- ],'Follow any island beacon outwards to the high road. Survey the brass orrery to unlock a passage. Visit all three landmarks in a region for two wards. Meet the villagers by the orrery or open J → Tales of the High Road. Enter the arch at each pass to solve its inscriptions and claim a rare charm. While exploring, the arrow follows your first waypoint. Each new stop advances automatically.']
+ ],'Follow any island beacon outwards to the high road. Survey the brass orrery to unlock a passage. Visit all three landmarks in a region for two wards. Meet the villagers by the orrery or open J → Tales of the High Road. Enter the arch at each pass to solve its inscriptions and claim a rare charm. While exploring, the arrow follows your first waypoint. Each new stop advances automatically.'],
+ ['Challenges',[
+ ['Endless Mire, sky races, feats, difficulty','Pause → Challenges'],['End a run or race','Pause → End this run'],['Creature mastery','J → Bestiary'],['Music and wildlife volume','Settings'],['Back up or move a journey','Title → Save Slots'],['Defend the Last Bell with a friend','Clubhouse → Last stand']
+ ],'Dodge late or parry to slow every foe for a moment. The first strike in that window deals 40% more damage. In the Endless Mire, pick a gift between waves and face a champion every fifth wave. Reach 100 bond to fly a sky race, then chase the pale wisp of your best run. Defeat a creature often enough and you deal more damage to its kind.']
 ]
 export function guideContent(){
  return '<input type="search" class="guideSearch" aria-label="Search controls" placeholder="Search controls and tips" maxlength="48"><div class="guideTabs">'+topics.map(([title],i)=>`<button data-topic="${i}">${title}</button>`).join('')+'</div><div class="guidePage"></div>'
 }
 export function bindGuide(root){
+ const opening=()=>document.body.classList.contains('usingPad')?handheld?1:0:handheld?0:1
  const buttons=root.querySelectorAll('[data-topic]')
  function show(i){
    const [,rows,tip]=topics[i]
    buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
-   root.querySelector('.guidePage').innerHTML=rows.map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('')+'<p>'+tip+'</p>'
+   root.querySelector('.guidePage').innerHTML=(i?String:glyph)(rows.map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('')+'<p>'+tip+'</p>')
  }
  const search=root.querySelector('.guideSearch')
  search.oninput=()=>{
    const q=search.value.toLowerCase().trim()
-   if(!q)return show(document.body.classList.contains('usingPad')?0:1)
+   if(!q)return show(opening())
    buttons.forEach(b=>b.setAttribute('aria-pressed',false))
    root.querySelector('.guidePage').innerHTML=topics.map(([name,rows,tip],i)=>{
      const matches=rows.filter(row=>row.join(' ').toLowerCase().includes(q))
@@ -149,11 +164,11 @@ export function bindGuide(root){
    for(const b of root.querySelectorAll('[data-result]'))b.onclick=()=>buttons[+b.dataset.result].click()
  }
  buttons.forEach((b,i)=>b.onclick=()=>{search.value='';show(i)})
- show(document.body.classList.contains('usingPad')?0:1)
+ show(opening())
 }
-export function pause(save,slot,persist,trial=false,position,startAutoplay,photo,room=null){
+export function pause(save,slot,persist,trial=false,position,startAutoplay,photo,room=null,extras=null){
  const resume=()=>box.close()
- const again=()=>pause(save,slot,persist,trial,position,startAutoplay,photo,room)
+ const again=()=>pause(save,slot,persist,trial,position,startAutoplay,photo,room,extras)
  const saved=persist()
  const companion=elementOf(save.dragon)
  const level=levelForXP(save.skills?.dragon?.xp||0)
@@ -166,13 +181,15 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
  ${startAutoplay?`<button id="startAutoplay">${icon('autoplay')}<span>Start Autoplay<small>${save.crowned?'Royal hunts':'Crown journey'} · ${saved?'Saves to slot 0'+slot:'Progress is temporary'}</small></span></button>`:''}
  ${position?'<button id="waitUntil">'+icon('autoplay')+'Pass time</button>':''}
  ${photo?'<button id="enterPhoto">'+icon('map')+'Photo mode<kbd>F2</kbd></button>':''}
+ ${!extras||room?'':extras.mire.active?`<button id="retireMire">${icon('skills')}<span>End this run<small>Keep the reward for cleared waves</small></span></button>`:
+   `<button id="challenges">${icon('skills')}<span>Challenges<small>${trial?'Sky races':'Survival, sky races, feats and difficulty'}</small></span></button>`}
  <button id="optionsButton">${icon('settings')}Settings</button>
  ${document.querySelector('script[src="/dock-feedback.js"]')?'<button type="button" data-dock-feedback="menu">'+icon('journal')+'Feedback</button>':''}
  <button id="leave">${icon('home')}Return to title</button>
  </div>
  <div class="pauseHero"></div>
  <aside class="pauseParty">
-  <div class="eyebrow">Journey</div>
+  <div class="eyebrow">${extras?.title()||'Journey'}</div>
   <h3><span></span></h3><div class="pausedGoal"></div>
   <button data-route="KeyK"><img class="styleIcon" alt=""><span>Fighting style<b>${style.name}</b></span><small id="pausedLevel"></small></button>
   <button data-route="KeyO"><img src="${companion.portrait}" alt=""><span>${companion.type} dragon<b>${companion.name}</b></span><small>Lv. ${level}</small></button>
@@ -215,6 +232,9 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
    }
  }
  box.querySelector('#optionsButton').onclick=()=>settings(again)
+ const open=(id,run)=>{const b=box.querySelector(id);if(b)b.onclick=run}
+ open('#retireMire',()=>{resume();extras.mire.retire()})
+ open('#challenges',()=>trial?extras.races.offer(again):challenges(save,persist,extras,again))
  box.querySelector('#leave').onclick=()=>{
    if(room)return room.leave()
    if(trial){const url=new URL(location.href);url.searchParams.delete('flight');location.replace(url);return}
@@ -225,6 +245,23 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
  }
 }
 
+function challenges(save,persist,extras,back){
+ const here=()=>challenges(save,persist,extras,back),medals=Object.values(save.sky||{}).filter(r=>r?.medal===3).length
+ dialog('Challenges',`<div class="pauseList">
+  <button id="endlessMire">${icon('skills')}<span>The Endless Mire<small>${save.endless?.waves?'Best · Wave '+Number(save.endless.waves):'Survive as many waves as you can'}</small></span></button>
+  <button id="skyRaces">${icon('dragon')}<span>Sky races<small>${medals?medals+' / 5 gold':'Five dragon courses'}</small></span></button>
+  <button id="featsButton">${icon('journal')}<span>Feats & titles<small>${extras.title()||'Earn a title'}</small></span></button>
+  <button id="difficulty">${icon('settings')}<span>Difficulty<small>${difficultyOf(save).name}</small></span></button>
+ </div>`,back)
+ box.querySelector('#endlessMire').onclick=()=>extras.mire.offer(here)
+ box.querySelector('#skyRaces').onclick=()=>extras.races.offer(here)
+ box.querySelector('#featsButton').onclick=()=>extras.feats(here)
+ box.querySelector('#difficulty').onclick=()=>{
+   dialog('Difficulty','<p>Change this whenever you like. Echo trials always use Adventure.</p><div class="pauseList">'+Object.entries(difficulties).map(([key,d])=>
+     `<button data-difficulty="${key}" aria-pressed="${difficultyOf(save)===d}"><span>${d.name}<small>${d.note}</small></span></button>`).join('')+'</div>',here)
+   for(const b of box.querySelectorAll('[data-difficulty]'))b.onclick=()=>{save.difficulty=b.dataset.difficulty;persist();here()}
+ }
+}
 export function bookNav(panel,active){
  panel.querySelector('.bookNav')?.remove()
  const nav=document.createElement('div')

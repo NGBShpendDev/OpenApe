@@ -9,15 +9,20 @@ Open [Mudtopia on Swamp Dock](https://www.theswampdock.com/mudtopia/) in desktop
 4. **R** mounts your selected dragon. **Space** climbs, **W** flies, **A/D** bank, **Shift** surges, **S** brakes, **C** descends and **R** dismounts near ground. Fly in the same direction 4–24 m behind a moving rider at a similar height for extra stamina. Straight flight gently separates close, parallel riders. Use the flag to mark a rendezvous for 22 seconds. The hand sends a greeting.
 5. Hunt 86 roaming enemies together. On foot, choose **Co-op vaults** to invite your partner into one of four dungeons. Defeat the sentinels, light one shrine each and take down the warden. A vault waits up to 30 seconds for a dropped player.
 6. Select **Duel** when both riders are on foot. Your partner must accept. Win two rounds in Tidecourt by knockout, ring-out or a health lead at the bell. You return to the world after the match.
-7. A dropped connection gets a 90-second reservation. A short interruption resumes automatically. Reloading the same tab attempts to reclaim its seat and win count but restarts the temporary character at the bell. **Leave room** immediately frees the seat. The other player can stay and invite someone else.
+7. Choose **Last stand** when both riders are on foot to defend the Last Bell. Foes walk to the bell from every side for ten waves. Hits push them back, and striking a foe your partner just hit adds a Twin strike. Step out of the marked circles. The bell recovers a little between waves. Holding all ten earns each player a room win. The stand waits up to 30 seconds for a dropped player.
+8. A dropped connection gets a 90-second reservation. A short interruption resumes automatically. Reloading the same tab attempts to reclaim its seat and win count but restarts the temporary character at the bell. **Leave room** immediately frees the seat. The other player can stay and invite someone else.
 
-The [Chrome playtest](test/duo-chrome.mjs) checks invites, joint combat, flight and reconnects. The [adventure test](test/duo-adventures.mjs) covers a shared hunt, duel and dungeon.
+The [Chrome playtest](test/duo-chrome.mjs) checks invites, joint combat, flight and reconnects. The [adventure test](test/duo-adventures.mjs) covers a shared hunt, duel and dungeon. The [last stand test](test/duo-stand.test.js) plays all ten waves against the room rules.
 
 ### Current limits
 
 - Two seats per room. A server restart or redeployment can end a session. Start a fresh room if the old one expires.
 - The room server tracks party membership, patrols, shared enemy health, vault runs and duel scoring. Movement and adventure damage depend on browser reports. Use friendly play. Patrols can occasionally clip scenery.
 - Remote allies wear starter gear and display their dragon while mounted. Inventory, construction, campaign quests and other encounters stay local.
+
+### Movement timing
+
+Each browser estimates the room clock from the least delayed messages it has received ([duo-clock.js](duo-clock.js)). Your partner is drawn slightly in the past from time-stamped frames. That delay grows on an uneven connection and shrinks again when it settles.
 
 ### Development and verification
 

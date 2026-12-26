@@ -10,9 +10,9 @@ import {ancientGrove} from './art/world/cypress.js'
 import {finish} from './art/world/detail.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
-import {edge,n,tau,glades,outerRoad,clearPass,trail} from './terrain-grid.js'
+import {edge,n,tau,glades,outerRoad,clearPass,trail,generateGrid} from './terrain-grid.js'
 import {grid} from './terrain-ready.js'
-const {field,paths,sectors}=grid
+const {field,paths,sectors}=grid??generateGrid()
 const {sin,cos,hypot,min,max,abs,floor}=Math
 const clamp=x=>max(0,min(1,x))
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
@@ -497,7 +497,7 @@ function marshStars() {
   return g
 }
 
-function landscape(scene,models,tex,clock,player,low,flower) {
+function landscape(scene,models,tex,clock,player,low,flower,rocks) {
   let seed=872713
   const rng=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
   const pick=arr=>arr[floor(rng()*arr.length)]
@@ -646,7 +646,7 @@ function landscape(scene,models,tex,clock,player,low,flower) {
   for(const k of ['reed','fern','grass','panicles','bloom','grit','lily']){
     items[k]=items[k].filter(o=>(abs(max(abs(o.x),abs(o.z))-180)>16||min(abs(o.x),abs(o.z))>20)&&o.x*o.x+o.z*o.z<172**2 && (o.x*o.x+o.z*o.z<29**2||outerRoad(o.x,o.z)>1.3))
   }
-  populateFrontiers({scene,grove,updates,tex,clock,low,height,clear:clearPass,solids,trunks:trunksToDraw,items})
+  populateFrontiers({scene,grove,updates,tex,clock,low,height,clear:clearPass,solids,trunks:trunksToDraw,items,rocks})
   const makeTree=ancientGrove(scene,updates,grove,trunksToDraw,tex,clock,low)
   const tree=(x,z,h,yaw)=>makeTree(x,z,height(x,z),h,yaw)
   // Roadside vegetation breaks up the transition to the high canopy.
@@ -792,8 +792,8 @@ export async function createWorld(scene,load) {
   const maps={setts:'setts'+tile,courses:'courses'+tile,bedding:'bedding.webp',moss:'alb_moss.jpg',mud:'det_mud.jpg',eddy:'det_caus.jpg',reed:'reed.webp',fern:'leafB.webp',lily:'lily.webp'}
   const tex={fracture:faultTexture()},models={}
   const assets=['e_cattail','e_palmetto','e_boulders','e_bush']
-  const [star,coast]=await Promise.all([
-    low?null:load('world/marsh-star'),load('coast'),
+  const [star,coast,formations]=await Promise.all([
+    low?null:load('world/marsh-star'),load('coast'),load('world/formations'),
     ...assets.map(async name=>{models[name]=await load('world/'+name)}),
     ...Object.entries(maps).map(async ([name,file])=>{
       const t=tex[name]=await loader.loadAsync('./art/world/'+file)
@@ -812,7 +812,7 @@ export async function createWorld(scene,load) {
   const refreshGround=terrain(outdoor,tex,player,conditions,low,coast,clock)
   mountains(outdoor,tex,scene.fog,sunDirection,conditions)
   const tide=estuary(outdoor,tex,clock,player,low,sunDirection,conditions)
-  const {solids,refresh,tree}=landscape(outdoor,models,tex,clock,player,low,star?.children[0].geometry)
+  const {solids,refresh,tree}=landscape(outdoor,models,tex,clock,player,low,star?.children[0].geometry,Object.fromEntries(formations.children.map(o=>[o.name,o.geometry])))
   return {coast,solids,tree,update(dt,time,position){
     outdoor.visible=position.x<=surfaceLimit
     if(!outdoor.visible)return

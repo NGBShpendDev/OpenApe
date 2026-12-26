@@ -1,0 +1,168 @@
+/* Handheld layout. Only applies when touch.js marks the page. */
+body.touch{touch-action:manipulation;-webkit-text-size-adjust:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;
+ --u:1px;--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
+body.touch :is(#view,#touchStick,#touchPad,#touchPad *,#bar>button,#flightBar button,#prompt){touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+body.touch #overlay{inset:var(--st) var(--sr) max(var(--sb) - 8px,0px) var(--sl);width:auto;height:auto;-webkit-user-select:none}
+body.touch #overlay :is(#hit,#skyTarget,#spellSight){position:fixed!important}
+body.touch :is(input,select,textarea){font-size:16px!important}
+body.touch #overlay kbd,body.touch #tidePractice kbd,body.touch .pauseList kbd,body.touch #enterWorld kbd,body.touch #titleScreen .hints,body.touch #spellTip,body.touch #duoControls{display:none!important}
+#touchStick[hidden],#touchPad[hidden],#touchPad [hidden]{display:none!important}
+
+#touchStick{position:fixed;left:0;bottom:0;width:44%;height:62%}
+#touchStick i{position:absolute;left:calc(var(--sl) + 24*var(--u));bottom:calc(var(--sb) + 22*var(--u));width:108px;height:108px;border-radius:50%;
+ border:1.5px solid #ffe3a466;background:radial-gradient(#0a142722 40%,#0a142788);opacity:.62}
+#touchStick b{position:absolute;inset:29px;border-radius:50%;background:radial-gradient(circle at 40% 32%,#fff2cbdd,#b78c4dc4 70%);box-shadow:0 2px 10px #0009}
+#touchStick.live i{opacity:.95}
+#touchStick.sprint i{border-color:#7ff3e0;box-shadow:0 0 18px #67e9d577}
+
+#touchPad{position:fixed;right:var(--sr);bottom:var(--sb);width:0;height:0;color:#ffeec8}
+#touchPad>button,body.touch #bar>button,body.touch #flightBar button{
+ position:absolute;right:calc(var(--r)*var(--u));bottom:calc(var(--b)*var(--u));width:calc(var(--d)*var(--u));height:calc(var(--d)*var(--u));
+ min-width:0;margin:0!important;padding:0;border-radius:50%;aspect-ratio:auto}
+#touchPad>button{display:grid;place-content:center;justify-items:center;border:1.5px solid #dcbd80b8;background:radial-gradient(circle at 50% 30%,#2a4258d4,#0a1323d9 75%);
+ box-shadow:0 2px 8px #0008,inset 0 0 0 2px #0a1220;text-shadow:0 1px 3px #000}
+#touchPad .glyph{width:calc(var(--d)*.4*var(--u));height:calc(var(--d)*.4*var(--u));fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#touchPad span{font:600 calc(9.5*var(--u))/1.1 Inter,sans-serif;letter-spacing:.01em}
+#touchPad [data-slot=attack]{--r:8;--b:8;--d:74;border:2px solid #ffdc93;background:radial-gradient(circle at 50% 30%,#a8652f,#3b1a19 78%)}
+#touchPad [data-slot=jump]{--r:96;--b:8;--d:54}
+#touchPad [data-slot=dodge]{--r:77;--b:76;--d:54}
+#touchPad [data-slot=guard]{--r:14;--b:98;--d:54}
+#touchPad [data-slot=down]{--r:218;--b:8;--d:44}
+#touchPad [data-slot=lock]{--r:212;--b:66;--d:44}
+#touchPad [data-slot=more]{--r:182;--b:122;--d:44}
+#touchPad :is([data-slot=down],[data-slot=lock],[data-slot=more]) span{font-size:calc(8.5*var(--u))}
+#touchPad button.held,body.touch #bar>button.held,body.touch #flightBar button.held{filter:brightness(1.5);scale:.94}
+#touchMore{position:absolute;right:calc(266*var(--u));bottom:calc(58*var(--u));display:grid;grid-template-columns:repeat(3,calc(70*var(--u)));gap:5px;padding:7px;
+ background:#091426ec;border:1px solid #c8a96a90;border-radius:9px}
+#touchMore button{height:calc(38*var(--u));padding:0;border:1px solid #b89c6680;border-radius:6px;background:#1b2e44;color:#ffeec8;font:600 calc(11.5*var(--u)) Inter,sans-serif}
+
+/* The dock's instruments leave their frame and join the thumb clusters. */
+body.touch #overlay:not(.ridingDragon) :is(#battleDock,#abilities,#bar){display:contents}
+body.touch #bar>button:nth-of-type(1){display:none}
+body.touch #bar>button:nth-of-type(2){--r:165;--b:9;--d:46}
+body.touch #bar>button:nth-of-type(3){--r:152;--b:70;--d:46}
+body.touch #bar>button:nth-of-type(4){--r:114;--b:130;--d:46}
+body.touch #bar>button:nth-of-type(5){--r:60;--b:160;--d:46}
+body.touch #bar>button:nth-of-type(6){--r:4;--b:162;--d:42}
+body.touch #bar>button:is(:before,:after){border-radius:50%}
+body.touch #bar>button b{top:-5px;right:-3px}
+body.touch #overlay #vitals{position:absolute;left:112px;top:10px;bottom:auto;width:182px;padding:0 0 0 38px;transform:none;scale:1}
+body.touch #vitals:before{inset:-8px -10px -30px -6px}
+body.touch #vitals #gearShortcut{width:44px;height:44px;bottom:auto;top:0}
+body.touch #vitals .reservoir,body.touch #overlay #abilities .reservoir{height:17px;margin:0}
+body.touch #overlay #abilities .reservoir{position:absolute;left:150px;top:42px;width:138px;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+body.touch .reservoir output:before{content:none}
+body.touch .reservoir output{left:9px;font-size:11px}
+body.touch #overlay #battleDock #drakeGauge{left:114px;right:auto;top:68px;bottom:auto;transform:scale(.72);transform-origin:top left}
+body.touch #overlay #compass{display:none}
+body.touch #overlay #target{top:52px;left:56%;width:200px}
+body.touch #overlay #target.boss{top:52px;bottom:auto;left:54%;width:250px}
+body.touch #overlay #styleMeter{position:absolute;left:auto;right:calc(276*var(--u));bottom:6px;width:auto;max-width:none;display:flex;flex-wrap:nowrap}
+body.touch #overlay #styleMeter button{height:36px;font-size:11px;padding:0 9px;max-width:112px}
+body.touch #overlay #prompt{bottom:52px;left:43%;max-width:240px;min-height:44px;pointer-events:auto;cursor:pointer;display:grid;align-content:center;font-size:13px;padding:8px 20px;
+ background:linear-gradient(#17394bf0,#0a1728f0);border:1px solid #e6c27c;border-image:none;border-radius:9px}
+body.touch #overlay #prompt[hidden]{display:none}
+body.touch #overlay #prompt.info{pointer-events:none;border-color:#ffffff30}
+body.touch #overlay:not(.x) #toast,body.touch #overlay #target.boss:not([hidden])~#toast{top:112px;bottom:auto!important;left:50%;right:auto;transform:translateX(-50%);width:300px;text-align:center}
+body.touch #overlay #bellCall{top:176px;bottom:auto;left:8px;max-width:190px}
+body.touch #overlay #nearLoot{bottom:108px;left:43%}
+body.touch #overlay :is(#gearNotice,#setPowers){bottom:222px;right:8px}
+body.touch #overlay :is(#actions,#quest,#radar){scale:1}
+body.touch #overlay #radar{width:88px;top:10px;left:10px}
+body.touch #overlay #region{font-size:10px;padding:3px 9px;top:calc(100% + 7px)}
+body.touch #overlay #almanac{font-size:9px;padding:1px 9px;top:calc(100% + 25px)}
+body.touch #overlay #growth{left:10px;top:138px;margin:0;scale:.68;transform-origin:top left}
+body.touch #overlay #actions{top:6px;right:4px;padding:0;gap:0}
+body.touch #overlay #actions button{width:40px;height:40px}
+body.touch #overlay #quest{top:50px;right:6px;width:206px;padding:5px 9px;scale:1}
+body.touch #overlay #quest strong{font-size:13px}
+body.touch #overlay #objective{font-size:11px}
+body.touch #overlay #quest .questControls{margin-top:4px}
+body.touch #overlay #quest .questControls button{min-height:30px;padding:0 9px;font-size:11px}
+
+/* Flight swaps the spell arc for the dragon's two specials. */
+body.touch #overlay.ridingDragon #flightBar{display:contents!important}
+body.touch #flightBar button:nth-of-type(1),body.touch #flightBar :is(.flightKeys,.landHint){display:none}
+body.touch #flightBar button:nth-of-type(2){--r:152;--b:70;--d:50}
+body.touch #flightBar button:nth-of-type(3){--r:104;--b:134;--d:50}
+body.touch #flightBar .pilot{position:absolute;bottom:14px;left:45%;translate:-50%;width:130px}
+body.touch #flightBar .flightNumber{position:absolute;bottom:12px;left:45%;translate:-124px}
+body.touch #flightBar .pilot~.flightNumber{translate:72px}
+
+/* The practice court covers the page, so its controls sit above it. */
+body.sparring :is(#touchPad,#touchStick){z-index:111}
+body.touch.sparring #tidePractice section{max-width:200px;margin-top:0}
+body.touch.sparring #tidePractice footer{bottom:auto;top:46px;left:230px;width:auto;background:none;border:0}
+body.watching :is(#touchPad,#touchStick){display:none}
+
+@media(orientation:portrait) and (max-width:700px){
+ body.touch #touchStick{height:44%}
+ body.touch #overlay #quest{top:52px;width:230px}
+ body.touch #overlay #vitals{left:10px;top:184px}
+ body.touch #overlay #abilities .reservoir{left:48px;top:216px}
+ body.touch #overlay #battleDock #drakeGauge{left:12px;top:242px}
+ body.touch #overlay #target{top:160px;left:auto;right:8px;transform:none;width:170px}
+ body.touch #overlay #target.boss{top:160px;left:auto;right:8px;transform:none;width:170px}
+ body.touch #overlay #bellCall{top:300px;max-width:230px}
+ body.touch #overlay:not(.x) #toast,body.touch #overlay #target.boss:not([hidden])~#toast{top:auto!important;bottom:330px!important;width:88%!important}
+ body.touch #overlay #styleMeter{right:8px;bottom:222px}
+ body.touch #overlay #prompt{bottom:272px;left:50%;max-width:80%}
+ body.touch #overlay #nearLoot{bottom:326px;left:50%}
+ body.touch #touchMore{right:8px;bottom:264px}
+ body.touch #flightBar :is(.pilot,.flightNumber){bottom:230px;left:50%}
+ body.touch.sparring #tidePractice section{max-width:none}
+ body.touch.sparring #tidePractice footer{left:0;top:190px;width:100%}
+}
+@media(min-width:701px) and (min-height:600px){
+ body.touch{--u:1.24px}
+ body.touch #overlay #radar{width:132px;top:16px;left:16px}
+ body.touch #overlay #region{font-size:13px}
+ body.touch #overlay #almanac{font-size:11px;top:calc(100% + 32px)}
+ body.touch #overlay #growth{top:208px;scale:.85}
+ body.touch #overlay #vitals{left:172px;top:18px;width:240px;padding-left:50px}
+ body.touch #vitals #gearShortcut{width:56px;height:56px}
+ body.touch #vitals .reservoir,body.touch #overlay #abilities .reservoir{height:21px}
+ body.touch #overlay #abilities .reservoir{left:222px;top:58px;width:180px}
+ body.touch .reservoir output{font-size:12px}
+ body.touch #overlay #battleDock #drakeGauge{left:178px;top:92px;transform:scale(.95)}
+ body.touch #overlay #actions{top:12px;right:10px}
+ body.touch #overlay #actions button{width:46px;height:46px}
+ body.touch #overlay #quest{top:70px;right:14px;width:270px;padding:9px 13px}
+ body.touch #overlay #quest strong{font-size:17px}
+ body.touch #overlay #objective{font-size:13px}
+ body.touch #overlay #quest .questControls button{min-height:36px;font-size:13px}
+ body.touch #overlay #prompt{font-size:16px;max-width:320px;padding:12px 26px;bottom:76px}
+ body.touch #overlay #bellCall{top:290px;max-width:270px}
+ body.touch #overlay:not(.x) #toast,body.touch #overlay #target.boss:not([hidden])~#toast{top:210px;width:360px;font-size:14px}
+ body.touch #overlay #target,body.touch #overlay #target.boss{top:150px;left:50%;width:300px}
+ body.touch #overlay :is(#gearNotice,#setPowers){bottom:290px}
+ body.touch #overlay #styleMeter button{height:42px;font-size:13px;max-width:150px}
+}
+@media(min-width:701px) and (min-height:600px) and (max-width:1000px){
+ body.touch #overlay #styleMeter{right:12px;bottom:284px}
+ body.touch #overlay #prompt{left:40%;bottom:210px}
+ body.touch #flightBar :is(.pilot,.flightNumber){left:38%}
+}
+#graphicsLost{position:fixed;inset:auto 5% 45%;z-index:600;padding:18px;border:1px solid #ddbb78;background:#0a1626;color:#ffebbc;font:600 16px/1.4 Inter,sans-serif}
+body.touch #abilities:before,body.touch #quest:before,body.touch #quest:after{display:none}
+body.touch dialog kbd{display:none}
+
+/* Leave the cutscene clear. Keep dialogs off the notch and the home bar. */
+body:has(#hatching) :is(#touchPad,#touchStick){visibility:hidden}
+body.touch dialog[open]{max-width:calc(100vw - 2*max(var(--sl),var(--sr)));max-height:calc(100dvh - var(--sb))}
+body.touch :is(#close,#saga-close,.dismiss,[data-dismiss]){min-width:42px;min-height:42px}
+body.touch #overlay{background:none}
+body.touch #overlay:before{position:fixed}
+body.touch.sparring #tidePractice footer p{display:none}
+body.touch.sparring #tidePractice footer{top:62px;left:210px}
+@media(orientation:portrait) and (max-width:700px){
+ body.touch.sparring #tidePractice footer{left:0;top:258px}
+ body.touch.sparring #tidePractice .tideCue{top:39%;width:70%}
+}
+@media(orientation:portrait) and (max-width:700px){body.touch #overlay:has(#toast:not(:empty)) #bellCall{visibility:hidden}}
+body.touch #overlay #battleDock #bar #styleMeter{flex-wrap:nowrap!important}
+@media(orientation:portrait) and (max-width:700px){
+ body.touch #overlay #prompt{bottom:272px!important}
+ body.touch #overlay #promotion{bottom:345px!important}
+ body.touch #overlay #battleDock #bar #styleMeter button{max-width:90px}
+}

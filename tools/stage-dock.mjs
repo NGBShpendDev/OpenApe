@@ -29,7 +29,7 @@ for(const p of paths){
 }
 const api=join(dock,'server/mudtopia')
 mkdirSync(api,{recursive:true})
-for(const name of ['duo','duo-socket','duo-relay','pvp','roam','vaults'])copyFileSync('server/'+name+'.js',join(api,name+'.js'))
+for(const name of ['duo','duo-socket','duo-relay','pvp','roam','vaults','stand'])copyFileSync('server/'+name+'.js',join(api,name+'.js'))
 copyFileSync('server/dock-endpoint.js',join(dock,'api/mudtopia.js'))
 const settings=join(dock,'vercel.json')
 const config=JSON.parse(readFileSync(settings,'utf8'))

@@ -16,4 +16,11 @@ async function prepare(){
    return generateGrid()
  }finally{worker?.terminate()}
 }
-export const grid=await prepare()
+// Safari can evaluate importers before a top-level await settles, which left
+// world.js reading an uninitialized map. Export a promise and wait for it
+// before importing the game. Direct importers build the same map themselves.
+export let grid
+let pending
+export function terrainReady(){
+ return pending??=prepare().then(value=>grid=value)
+}

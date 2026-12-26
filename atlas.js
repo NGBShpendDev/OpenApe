@@ -1,3 +1,4 @@
+import {handheld} from './device.js'
 import {districts,record} from './marches.js'
 import {marches,stones,surveyed,discoveries,passages,lengthLabel,heading} from './outlands.js'
 import {trails} from './pilgrimage.js'
@@ -168,7 +169,7 @@ export function drawAtlas(sheet,p,save,quest,route,change,sites=[],travel,back){
  function update(message){
    let sum=0,a=p.x,b=p.z
    for(const [x,z] of route){sum+=Math.hypot(x-a,z-b);a=x;b=z}
-   status.textContent=message||(route.length?route.length+' / 5 stops · '+lengthLabel(sum)+' direct':'Click to pin · Drag to pan · Scroll to zoom')
+   status.textContent=message||(route.length?route.length+' / 5 stops · '+lengthLabel(sum)+' direct':(handheld?'Tap to pin · Drag to pan · + and − to zoom':'Click to pin · Drag to pan · Scroll to zoom'))
    const stops=$('.routeStops')
    stops.replaceChildren()
    stops.hidden=tab===2||!route.length

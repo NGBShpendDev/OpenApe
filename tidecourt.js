@@ -3,6 +3,7 @@ import {createFighting} from './fighting.js'
 import {applyMix,ledger} from './duel-kit.js'
 import {combatBook} from './duel-book.js'
 import {styles} from './styles.js'
+import {touchText} from './device.js'
 const drills=[
  ['LLL','First string','Tap comma three times. Wait for each hit.'],
  ['wheel','Circular finish','Light twice, then hold A or D and tap period.'],
@@ -43,7 +44,7 @@ export function createTraining({save,p,scene,camera,hero,visual,fx,combat,load,p
  function lesson(){
    const [key,name,tip]=drills[step],done=ledger(save,local.style).style.drills.includes(key)
    find('section small').textContent='DRILL  0'+(step+1)+' / 08'+(done?'    ◆ CLEARED':'   +3 INSIGHT')
-   find('h3').textContent=name;find('section p').textContent=tip
+   find('h3').textContent=name;find('section p').textContent=touchText(tip)
    next=time+3.15;airChain=0
  }
  function record(key,timed){

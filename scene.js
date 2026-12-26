@@ -4,8 +4,13 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+import {createPacer,handheld,textureLimit,compact,compactLoader} from './device.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), assets=new Map()
+if(handheld){
+  loader.register(compact(textureLimit))
+  compactLoader(T,1024)
+}
 export function preload(id){
   if(!assets.has(id)){
     const file=packed.has(id)?'stream/'+id.replaceAll('/','-'):id
@@ -71,18 +76,26 @@ const v=(...a)=>new T.Vector3(...a)
 export function atmosphere(canvas,height){
  const settings=new URLSearchParams(location.search)
  const low=settings.get('low')==='1',ultra=!low&&settings.get('ultra')==='1'
- const pixels=low?1100000:ultra?2560*1440:2300000
+ const pixels=low?handheld?1450000:1100000:ultra?2560*1440:2300000
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.085,1100)
  const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
  camera.layers.enable(3)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.91
+ const pacer=handheld?createPacer():null
  function resize(){
-   renderer.setPixelRatio(Math.min(devicePixelRatio,low?1:ultra?2:1.5,Math.sqrt(pixels/(innerWidth*innerHeight))))
+   renderer.setPixelRatio(Math.min(devicePixelRatio,low?handheld?2:1:ultra?2:1.5,Math.sqrt(pixels/(innerWidth*innerHeight)))*(pacer?.scale??1))
    renderer.setSize(innerWidth,innerHeight,false)
    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
  }
  resize();addEventListener('resize',resize)
+ canvas.addEventListener('webglcontextlost',event=>{
+   event.preventDefault()
+   const note=document.createElement('button')
+   note.id='graphicsLost';note.textContent='The graphics stopped. Tap to reload from your last save.'
+   note.onclick=()=>location.reload()
+   document.body.append(note)
+ },{once:true})
  scene.fog=new T.FogExp2(0x87928e,.0096)
  scene.background=new T.Color(0xfbe9bc)
  const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment()
@@ -140,6 +153,7 @@ export function atmosphere(canvas,height){
  let shadowAt=-Infinity,shadowDeferred=false
  let drift=0,lastDustTime=0
  function draw(t,p){
+   if(pacer?.tick(performance.now()))resize()
    dust.visible=scene.userData.rain<.18
    dust.position.copy(p);dust.position.y+=2;dust.material.uniforms.t.value=t
    dust.material.uniforms.centre.value.copy(dust.position)
@@ -196,17 +210,87 @@ export function atmosphere(canvas,height){
      for(const o of hidden)o.visible=true
      hidden.length=0
    }
+   retain()
  }
- // Submit common shader variants while the remaining actors and UI load.
- // A flat traversal avoids moving live objects or compiling the whole map.
- function prepare(roots){
+ // Three.js frees a shader when its last material is disposed. Combat makes
+ // and drops materials constantly, so the next hit would compile it again.
+ // Hold one extra reference to each distinct program for the whole session.
+ const kept=new WeakSet()
+ let keptCount=-1
+ function retain(){
+   const {programs}=renderer.info
+   if(programs.length===keptCount)return
+   for(const program of programs)if(!kept.has(program)){kept.add(program);program.usedTimes++}
+   keptCount=programs.length
+ }
+ // The first use of a program reads back its link result, which waits for
+ // everything already queued on the GPU. Do that early, not mid-swing.
+ const touched=new WeakSet()
+ function touch(limit=Infinity){
+   for(const program of renderer.info.programs){
+     if(touched.has(program)||!program.isReady())continue
+     touched.add(program);program.getUniforms();program.getAttributes()
+     if(--limit<=0)return true
+   }
+   return false
+ }
+ // Compile what is still off screen in small steps once play has started, so
+ // walking into a new region or mounting up does not wait on the driver.
+ function warm(gap=90){
    if(!renderer.extensions.has('KHR_parallel_shader_compile'))return
+   touch()
+   const pending=o=>!renderer.properties.get(o.material).programs
+   const all=distinct([scene]),queue=all.filter(pending)
+   // A traveller can arrive with 30 textures at once. Upload the ones around
+   // the player one at a time first. Distant regions stay out of GPU memory.
+   const loaded=texture=>renderer.properties.get(texture).__webglInit
+   const nearby=all.map(o=>({o,textures:Object.values(o.material).filter(x=>x?.isTexture&&!x.isRenderTargetTexture&&x.image)}))
+     .filter(a=>a.textures.length)
+   const at=v()
+   let turn=0
+   function upload(){
+     for(let i=0;i<24&&nearby.length;i++){
+       turn=(turn+1)%nearby.length
+       const a=nearby[turn]
+       a.textures=a.textures.filter(texture=>!loaded(texture))
+       if(!a.textures.length){nearby.splice(turn,1);continue}
+       if(a.o.getWorldPosition(at).distanceToSquared(camera.position)>90*90)continue
+       renderer.initTexture(a.textures.pop());return
+     }
+   }
+   const next=()=>{
+     if(document.hidden)return void setTimeout(next,1000)
+     if(!touch(1)&&queue.length){
+       // Most materials share a program that already exists and cost almost
+       // nothing. Stop as soon as this step has given the driver new work.
+       const start=performance.now(),before=renderer.info.programs.length
+       while(queue.length&&performance.now()-start<2.5&&renderer.info.programs.length===before){
+         const samples=queue.splice(0,4).filter(pending)
+         if(samples.length)submit(samples)
+       }
+       retain()
+     }
+     const compiling=queue.length||renderer.info.programs.some(program=>!touched.has(program))
+     if(!compiling)upload()
+     if(compiling||nearby.length)setTimeout(next,compiling?gap:gap*2)
+   }
+   setTimeout(next,1200)
+ }
+ // One object for each material and geometry variant. A flat list avoids
+ // moving live objects or compiling the whole map.
+ function distinct(roots){
    const seen=new Set(),samples=[]
    for(const root of roots)root?.traverse(o=>{
      if(!o.material||Array.isArray(o.material))return
-     const key=o.material.id*8+(o.isSkinnedMesh?4:0)+(o.isInstancedMesh?2:0)+(o.geometry?.attributes.color?1:0)
+     // Custom instanced effects receive their colours with the first burst.
+     // Their shader is not valid before that.
+     if(o.isInstancedMesh&&o.material.isShaderMaterial&&!o.instanceColor)return
+     const key=o.material.id*16+(o.instanceColor?8:0)+(o.isSkinnedMesh?4:0)+(o.isInstancedMesh?2:0)+(o.geometry?.attributes.color?1:0)
      if(!seen.has(key)){samples.push(o);seen.add(key)}
    })
+   return samples
+ }
+ function submit(samples){
    const batch=new T.Group()
    batch.traverse=visit=>samples.forEach(visit)
    // Match the linear HDR pass, or the canvas on low-end hardware.
@@ -214,12 +298,16 @@ export function atmosphere(canvas,height){
    const target=!low&&renderer.extensions.has('EXT_color_buffer_float')?new T.WebGLRenderTarget(1,1):null
    try{
      if(target)renderer.setRenderTarget(target)
-     renderer.compileAsync(batch,camera,scene).catch(console.warn)
+     return renderer.compileAsync(batch,camera,scene).catch(console.warn)
    }finally{
      if(target){renderer.setRenderTarget(prev);target.dispose()}
    }
  }
- return {scene,camera,renderer,draw,prepare,lightHatch,weather:(p,t,front,reduced)=>weather(p,t,camera,front,reduced)}
+ // Submit common shader variants while the remaining actors and UI load.
+ function prepare(roots){
+   if(renderer.extensions.has('KHR_parallel_shader_compile'))submit(distinct(roots))
+ }
+ return {scene,camera,renderer,draw,prepare,warm,lightHatch,weather:(p,t,front,reduced)=>weather(p,t,camera,front,reduced)}
 }
 const tex=document.createElement('canvas');tex.width=tex.height=128
 const ctx=tex.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64)

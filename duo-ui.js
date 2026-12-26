@@ -41,6 +41,7 @@ export function createDuoUI({create,join,leave,ping,inviteCode,activity}){
   </div>
   <div class="duoActivities" hidden>
     <button data-duo="vaults">Co-op vaults</button>
+    <button data-duo="stand">Last stand</button>
     <button data-duo="pvp">Duel</button>
   </div>
   <small id="duoControls"><span>R mount · Hold 1 to strike · F dodge</span><span>Space climb · C descend · F strike</span></small>
@@ -74,7 +75,7 @@ export function createDuoUI({create,join,leave,ping,inviteCode,activity}){
      </div>
      <label>Your name<input id="duoName" placeholder="Choose a name" autocomplete="nickname" maxlength="20" spellcheck="false"></label>
      <label id="duoKey">Room code<input id="duoCode" placeholder="6 characters" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10"></label>
-     <div class="duoIntro">${icon('dragon')}<div><strong>Lantern Mire</strong>Hunt roaming monsters, raid four vaults or challenge a friend in Tidecourt.</div></div>
+     <div class="duoIntro">${icon('dragon')}<div><strong>Lantern Mire</strong>Hunt roaming monsters, raid four vaults, defend the Last Bell or challenge a friend in Tidecourt.</div></div>
      <div id="duoError" role="alert"></div>
      <button type="submit">Create room ${icon('arrow')}</button>
      <small>Temporary session · Solo saves untouched</small>
@@ -194,7 +195,7 @@ export function createDuoUI({create,join,leave,ping,inviteCode,activity}){
  }
  action('code').onclick=()=>copy(false)
  action('copy').onclick=()=>copy(true)
- for(const key of ['vaults','pvp'])action(key).onclick=()=>activity(key)
+ for(const key of ['vaults','stand','pvp'])action(key).onclick=()=>activity(key)
  for(const key of ['wave','rally'])action(key).onclick=()=>ping(key)
  action('leave').onclick=()=>{
    const box=dialog('Leave the room?',`<div class="pauseList"><button id="duoStay">Stay in the world</button><button id="duoExit">Leave room</button></div><p>This releases your seat and ends your temporary adventure.</p>`,null,'Clubhouse')

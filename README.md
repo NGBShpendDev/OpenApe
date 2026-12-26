@@ -2,7 +2,7 @@
 
 [Release notes, returning players and new controls](RELEASE-2.0.md)
 
-A desktop Three.js action RPG with a solo campaign and a [two-player online Clubhouse](MULTIPLAYER.md). Five mainland regions, eight islands and eight high road regions span a world 2,960 m across. The original abbey and home plot are in the central mire. Progress is stored in this browser at this origin. The game works offline once served locally.
+A Three.js action RPG for computers, iPhone and iPad with a solo campaign and a [two-player online Clubhouse](MULTIPLAYER.md). Five mainland regions, eight islands and eight high road regions span a world 2,960 m across. The original abbey and home plot are in the central mire. Progress is stored in this browser at this origin. The game works offline once served locally.
 
 ![Vulkran in the Ashen Caldera](previews/borrowed-sun-west.jpg)
 
@@ -12,13 +12,21 @@ From this folder, run `node serve.js` and open [Mudtopia](http://127.0.0.1:4173/
 
 Follow the [stone road](previews/vespers-mire.jpg) from Lantern Mire toward the [ferry bell](previews/vespers-gate.jpg). After the rescue, its windows glow turquoise and it sounds Sage’s signal. In [Eclipse Reach](previews/vespers-eclipse.jpg), sharing the dawn clears the fiery ring and restores the local sky. See the [Blender sources and checks](blender/vespers/README.md).
 
+### iPhone and iPad
+
+Open the game in Safari. Touch screens get a thumb stick on the left, drag to look, pinch to zoom and an action cluster on the right. Push the stick past its ring to sprint. Tap the gold prompt to interact. **More** holds mounts, the dragon, Koda and combat extras. The cluster changes for flight, swimming and the Tidecourt. Open **Field Guide → Touch** for the full list.
+
+Handhelds start on performance graphics with smaller textures, and the resolution adjusts itself to hold a steady frame rate. Progress saves in that browser and also when you leave the page. Add `?touch=1` to preview this layout on a computer, or `?touch=0` to turn it off.
+
 ### DualSense on Windows
 
 With the controller off and unplugged, hold **Create + PS** until the light bar flashes. Select the controller under **Windows Settings → Bluetooth & devices → Add device → Bluetooth**. Open [Mudtopia](https://www.theswampdock.com/mudtopia/) in Chrome, focus the tab and press a button. The first press wakes the controller. Windows handles pairing. USB also works with a standard browser mapping.
 
 Open **Field Guide → Controller** for the full layout. Move with the left stick, look with the right and click L3 to sprint. Use ✕ to jump, ○ to dodge, □ to interact and △ to ride. R2 attacks, L1 guards, R1 strikes and R3 locks on. Hold L2 and use the face buttons for skills. In flight, use ✕ to climb and ○ to descend. Press Options for the menu. Stop moving to end sprint. Camera speed in Settings applies to the right stick.
 
-This supports controllers exposed with the standard Gamepad API layout. Keyboard and mouse remain available for text entry, detailed map and construction editing, photo mode and room controls. Use HTTPS or localhost. The browser build does not require a native app or request direct Bluetooth access. It does not implement adaptive triggers or haptics.
+While locked on, flick the right stick toward another enemy to switch to it. Press R3 again to unlock. Prompts show Xbox labels when an Xbox controller is in use. Hits, blocks, parries and damage vibrate the controller in browsers that support it. **Settings** has switches for **Controller vibration** and **Invert controller look**. An arrow at the edge of the screen marks an attack coming from outside the view.
+
+This supports controllers exposed with the standard Gamepad API layout. Keyboard and mouse remain available for text entry, detailed map and construction editing, photo mode and room controls. Use HTTPS or localhost. The browser build does not require a native app or request direct Bluetooth access. It uses standard rumble only. Adaptive triggers and the DualSense's detailed haptics need native access.
 
 ### Title screen and menus
 
@@ -47,6 +55,25 @@ On the [game HUD](previews/outlands/pass.jpg), the minimap points north. Scroll 
 Click the tracked quest to open the [journal](previews/mudtopia-journal.jpg). The navigation bar switches between the journal, map, skills, dragon, pack and field guide while the world stays paused. Hover over a spell to see current damage, cost and cooldown. Use **Esc** to close a menu, cancel work, release a target or pause when free. The **Menu** button always opens pause. **Return to title** saves progress and ends the current session after confirmation.
 
 The [Blender script](blender/mire_hud.py) bakes the orb bezels, menu ornaments and supply portraits into transparent PNGs in `art/hud/`. Run `blender --background --factory-startup --python blender/mire_hud.py` to rebuild them. The game draws the meters and map live.
+
+## Challenges
+
+Open **Pause → Challenges** for four additions to the solo journey. Each one saves in the current slot and leaves your quests alone.
+
+- **The Endless Mire** is a survival arena on the [Drowned Ring](previews/world/drowned-ring.jpg). Pick a gift between waves. A champion joins every fifth wave. Longer runs pay more Mudmarks, and your best wave and score are kept.
+- **Sky races** are five dragon courses with bronze, silver and gold times. You need a dragon at 100 bond. A pale wisp flies your best run beside you. Each medal pays once.
+- **Feats & titles** tracks 24 goals. Tap an earned feat to wear its title.
+- **Difficulty** switches between Story, Adventure and Nightmare at any time. Adventure is the original balance. Clubhouse rooms and Tidecourt duels always use Adventure.
+
+A perfect dodge or parry slows nearby enemies for about a second, and your next strike in that window deals 40% more damage. The **Bestiary** in the journal shows mastery for each creature. Ranks add 3%, 6% and 10% damage against that kind.
+
+Music and wildlife calls are synthesized in the browser ([score.js](score.js), [music.js](music.js)), with a theme for each region that builds as enemies close in. **Settings** has a music switch, volume and a switch for wildlife and weather calls.
+
+### Move a journey to another device
+
+Choose **Save Slots → Back up slot** on the title screen. Save the file or copy the code. On the other device choose **Save Slots → Bring in a journey**, open the file or paste the code, then pick a slot. A replaced journey stays available through **Restore** until that slot is next played. Codes are checked for damage before anything is stored. They hold the whole journey, so share them only with people you trust.
+
+The arena and hoops come from [blender/endless/build.py](blender/endless/build.py).
 
 ## Time and weather
 
@@ -187,6 +214,10 @@ Open **J → Quests → Tales of the High Road** to [pick a village](previews/ma
 Rebuild the [eight regional kits](previews/marches/craft.jpg) with Blender 5.3 using `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P blender/marches/build.py`. Each streamed GLB contains near and far architecture, a working trade display, two hats, an articulated spirit, a lamp and a charm. The actors use existing character rigs. Run `node --test test/marches.test.js` to check assets, routes and room connectivity. With the local server and Puppeteer ready, run `node test/marches.mjs` and `FULL=1 node test/marches.mjs`. The tests jump between locations and accelerate combat while exercising live interactions, gates and saves.
 
 The three shared [waystones](previews/outlands/waystones.jpg) are built with `blender -b --factory-startup -P blender/outlands/build.py`. After changing terrain, run `node tools/bake-atlas.mjs` with the server and Puppeteer set up. Only opening the atlas loads its relief image. The minimap samples a local patch of terrain.
+
+The basalt, ice and shale clusters around the outer regions come from `blender/formations/build.py`, run the same way. It writes near and distant meshes to `art/world/formations.glb` and a [contact sheet](previews/world/formations.jpg). Keep new columns inside the original radii, because the collision cylinders are fitted to them.
+
+Enemy walk clips follow the ground they cover. After adding or rescaling a creature, set its natural pace in [gait.js](gait.js).
 
 Run `node test/outlands.mjs` and `FULL=1 node test/outlands.mjs` to check both modes. The isolated test walks through the old boundary, uses travel shortcuts between sites, surveys all 24, checks route editing, tests combat restrictions and reloads a save.
 

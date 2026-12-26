@@ -1,4 +1,5 @@
 import {surfaceLimit} from './biomes.js'
+import {footfall} from './gait.js'
 // Packs have a route in world metres, independent of the player's location.
 // The first array is a list of original lairs, used as persistent identities.
 // The second is a circuit. A fast scout ranges ahead of its slower companions.
@@ -263,7 +264,7 @@ export function createEcology(enemies,world,ground){
     const angle=walked?Math.atan2(e.pos.x-x,e.pos.z-z):(aim.yaw??0)+.64*sin(t*1.7+slot)
     const gap=angle-e.o.rotation.y
     e.o.rotation.y+=Math.atan2(sin(gap),cos(gap))*(1-Math.exp(-dt*8))
-    const pace=walked?min(2,.24+speed*.47):.7
+    const pace=walked?footfall(e,x,z,dt):.7
     e.o.animate(walked?'walk':'idle',dt,pace)
   }
   function permission(e,t){
