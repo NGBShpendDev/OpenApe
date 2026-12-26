@@ -163,6 +163,7 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
  ${position?'<button id="waitUntil">'+icon('autoplay')+'Pass time</button>':''}
  ${photo?'<button id="enterPhoto">'+icon('map')+'Photo mode<kbd>F2</kbd></button>':''}
  <button id="optionsButton">${icon('settings')}Settings</button>
+ ${document.querySelector('script[src="/dock-feedback.js"]')?'<button type="button" data-dock-feedback="menu">'+icon('journal')+'Feedback</button>':''}
  <button id="leave">${icon('home')}Return to title</button>
  </div>
  <div class="pauseHero"></div>
