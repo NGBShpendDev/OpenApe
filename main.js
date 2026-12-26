@@ -23,6 +23,7 @@ import {gather,trades as gatheringTools,have} from './settlement.js'
 import {homeLife} from './home-life.js'
 import {kodaCompany} from './koda.js'
 import {stride,steer} from './stride.js'
+import {footfall} from './gait.js'
 import {chase,rollRate,giantClearance} from './follow.js'
 import {elementOf} from './dragon-elements.js'
 import {dragonImpact,burnTick} from './dragon-abilities.js'
@@ -1170,6 +1171,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
     const gap=hypot(dx,dz),reach=e.h*.57+1.5
     const lunges=e.form==='Stag'||['hellhound','frostclaw','shadeguard','ashknight'].includes(e.id)
     const attackRange=e.boss?32:e.seal?26:ranged(e)?20:lunges&&!(e.turn%3)?9:reach
+    const fromX=e.pos.x,fromZ=e.pos.z,rushing=!!e.rush
     let anim='idle',rate=1
     if(e.risingUntil>t){
       if(e.seal===4||e.boss===4){anim='taunt';rate=2}
@@ -1211,7 +1213,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
           const m=tick*speed/gap
           e.pos.x+=m*(move*dx-strafe*dz)
           e.pos.z+=m*(move*dz+strafe*dx)
-          anim='walk';rate=1.4
+          anim='walk'
         }
       }
     }
@@ -1234,13 +1236,14 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
       }
       if(inside)dungeonLeash(e)
       e.pos.y=floor(e.pos.x,e.pos.z)
+      if(!rushing)rate=footfall(e,fromX,fromZ,tick)
     }
     if(e.flash>0){
       e.flash-=dt
       if(!e.attack&&!e.rush){anim='hit';rate=1.35}
     }
     if(e.boss)e.o.tell=e.attack&&!preferences.motion?1-e.wind/e.duration:0
-    e.o.animate(anim,tick,e.injured&&anim==='walk'?.65:rate)
+    e.o.animate(anim,tick,rate)
    }
  }
  function handle(code){

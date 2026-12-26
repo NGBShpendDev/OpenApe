@@ -18,7 +18,9 @@ With the controller off and unplugged, hold **Create + PS** until the light bar 
 
 Open **Field Guide → Controller** for the full layout. Move with the left stick, look with the right and click L3 to sprint. Use ✕ to jump, ○ to dodge, □ to interact and △ to ride. R2 attacks, L1 guards, R1 strikes and R3 locks on. Hold L2 and use the face buttons for skills. In flight, use ✕ to climb and ○ to descend. Press Options for the menu. Stop moving to end sprint. Camera speed in Settings applies to the right stick.
 
-This supports controllers exposed with the standard Gamepad API layout. Keyboard and mouse remain available for text entry, detailed map and construction editing, photo mode and room controls. Use HTTPS or localhost. The browser build does not require a native app or request direct Bluetooth access. It does not implement adaptive triggers or haptics.
+While locked on, flick the right stick toward another enemy to switch to it. Press R3 again to unlock. Prompts show Xbox labels when an Xbox controller is in use. Hits, blocks, parries and damage vibrate the controller in browsers that support it. **Settings** has switches for **Controller vibration** and **Invert controller look**. An arrow at the edge of the screen marks an attack coming from outside the view.
+
+This supports controllers exposed with the standard Gamepad API layout. Keyboard and mouse remain available for text entry, detailed map and construction editing, photo mode and room controls. Use HTTPS or localhost. The browser build does not require a native app or request direct Bluetooth access. It uses standard rumble only. Adaptive triggers and the DualSense's detailed haptics need native access.
 
 ### Title screen and menus
 
@@ -187,6 +189,10 @@ Open **J → Quests → Tales of the High Road** to [pick a village](previews/ma
 Rebuild the [eight regional kits](previews/marches/craft.jpg) with Blender 5.3 using `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P blender/marches/build.py`. Each streamed GLB contains near and far architecture, a working trade display, two hats, an articulated spirit, a lamp and a charm. The actors use existing character rigs. Run `node --test test/marches.test.js` to check assets, routes and room connectivity. With the local server and Puppeteer ready, run `node test/marches.mjs` and `FULL=1 node test/marches.mjs`. The tests jump between locations and accelerate combat while exercising live interactions, gates and saves.
 
 The three shared [waystones](previews/outlands/waystones.jpg) are built with `blender -b --factory-startup -P blender/outlands/build.py`. After changing terrain, run `node tools/bake-atlas.mjs` with the server and Puppeteer set up. Only opening the atlas loads its relief image. The minimap samples a local patch of terrain.
+
+The basalt, ice and shale clusters around the outer regions come from `blender/formations/build.py`, run the same way. It writes near and distant meshes to `art/world/formations.glb` and a [contact sheet](previews/world/formations.jpg). Keep new columns inside the original radii, because the collision cylinders are fitted to them.
+
+Enemy walk clips follow the ground they cover. After adding or rescaling a creature, set its natural pace in [gait.js](gait.js).
 
 Run `node test/outlands.mjs` and `FULL=1 node test/outlands.mjs` to check both modes. The isolated test walks through the old boundary, uses travel shortcuts between sites, surveys all 24, checks route editing, tests combat restrictions and reloads a save.
 

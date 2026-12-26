@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {spells} from './magic.js'
+import {footfall} from './gait.js'
 const reduced=()=>document.body.classList.contains('reduced')
 
 const {hypot,atan2,sin,cos,exp,round,max,min}=Math
@@ -119,6 +120,7 @@ export async function createRoam({room,p,enemies,fx,floor,hit,hud,peer,combat,in
      if(!e.o.visible)continue
      const dx=m.x-e.pos.x,dz=m.z-e.pos.z
      const pace=min(2.1,hypot(dx,dz)*7)
+     const {x,z}=e.pos
      e.pos.x+=dx*u;e.pos.z+=dz*u
      e.pos.y=floor(e.pos.x,e.pos.z)
      const angle=m.yaw-e.o.rotation.y
@@ -133,7 +135,7 @@ export async function createRoam({room,p,enemies,fx,floor,hit,hud,peer,combat,in
      const action=!m.hp?'death':a.impact>0?'attack':remaining?'special':
        a.flinch>0?'hit':pace>.12?'walk':'idle'
      e.o.enrage?.(e.hp/e.max)
-     e.o.animate(action,dt,action==='walk'?min(1.75,.54+pace*.65):action==='death'?1.25:1)
+     e.o.animate(action,dt,action==='walk'?footfall(e,x,z,dt):action==='death'?1.25:1)
    }
  }
  if(room.world)receive(room.world)
