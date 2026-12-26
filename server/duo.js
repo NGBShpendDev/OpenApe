@@ -1,6 +1,7 @@
 import {createPvp} from './pvp.js'
 import {createRoam} from './roam.js'
 import {createVaults} from './vaults.js'
+import {createStand,ring} from './stand.js'
 // Movement is relayed from the local controller, with sanity and rate bounds.
 import {randomBytes,randomInt} from 'node:crypto'
 
@@ -78,19 +79,19 @@ function snapshot(room,now){
   const players=Array.from(room.players.values(),p=>({
     id:p.id,name:p.name,online:!!p.peer,wins:p.wins,...p.pose
   }))
-  const {pvp,vaults,roam}=room.games
+  const {pvp,vaults,roam,stand}=room.games
   return {type:'world',players,enemy:{...room.enemy},time:(now-room.created)/1000,
-    mode:room.mode,pvp:pvp.snapshot(now),vaults:vaults.snapshot(now),roam:roam.snapshot(now)}
+    mode:room.mode,pvp:pvp.snapshot(now),vaults:vaults.snapshot(now),stand:stand.snapshot(now),roam:roam.snapshot(now)}
 }
 
 function updateTravel(room,now){
-  const match=room.games.pvp.snapshot(now),run=room.games.vaults.snapshot(now)
-  const dest=match&&match.stage!=='invite'?1950:run&&run.phase!=='offer'?2200+240*run.index:0
+  const match=room.games.pvp.snapshot(now),run=room.games.vaults.snapshot(now),stand=room.games.stand.snapshot()
+  const dest=match&&match.stage!=='invite'?1950:run&&run.phase!=='offer'?2200+240*run.index:stand&&stand.phase!=='offer'?ring.x:0
   if(room.zone===dest)return
   room.zone=dest
   for(const p of room.players.values()){
     if(dest)p.home=p.pose.x
-    p.travel={x:dest||p.home,radius:dest?6:16,until:now+5500}
+    p.travel={x:dest||p.home,radius:dest===ring.x?20:dest?6:16,until:now+5500}
   }
 }
 
@@ -117,7 +118,7 @@ export function createDuo({clock=Date.now,lan}={}){
         do next=codeFor();while(rooms.has(next))
         room={code:next,players:new Map(),created:now,enemy:target(1),mode:'world',zone:0}
         const emit=message=>broadcast(room,message)
-        room.games={roam:createRoam(room,emit),vaults:createVaults(room,emit),pvp:createPvp(room,emit)}
+        room.games={roam:createRoam(room,emit),vaults:createVaults(room,emit),stand:createStand(room,emit),pvp:createPvp(room,emit)}
         rooms.set(next,room)
       }else if(m.type==='join'||m.type==='resume'){
         room=rooms.get(code)
@@ -165,7 +166,7 @@ export function createDuo({clock=Date.now,lan}={}){
       switch(m.type){
       case 'state': movement(player,m,now);break
       case 'attack': attack(room,player,m,now);break
-      case 'pvp': case 'vaults': case 'roam':
+      case 'pvp': case 'vaults': case 'stand': case 'roam':
         room.games[m.type].receive(player,m,now)
         if(m.type!=='roam')updateTravel(room,now)
         break

@@ -7,6 +7,7 @@ import {dialog,guideContent,bindGuide,icon,settings,preferences,saveKey,returnPo
 import {beginTour} from './loading.js'
 import {tracking,pageNames} from './frontier.js'
 import {terrainReady} from './terrain-ready.js'
+import {encode,decode,deliver} from './save-transfer.js'
 
 const $=id=>document.getElementById(id)
 const home=$('homeMenu'),system=$('system')
@@ -75,11 +76,59 @@ function restore(n){
   }catch{dialog('Restore unavailable','<p>Check browser storage before trying again.</p>',back)}
  }
 }
+// Back up or bring in a journey. The slot's current journey is kept as its
+// previous session, so an import can be undone from this same menu.
+async function backup(n){
+ const save=read(n),back=()=>$('slots').click()
+ if(!save)return
+ try{
+  const code=await encode(save),name='mudtopia-slot-'+n+'-'+new Date().toISOString().slice(0,10)+'.txt'
+  const box=dialog('Back up slot 0'+n,`<p>${returnPoint(save)}<br>${progressStamp(save)}</p><p>Save the file, or copy the code and paste it into Mudtopia on your other device.</p>
+  <textarea class="saveCode" readonly rows="4" aria-label="Journey code"></textarea>
+  <div class="pauseList"><button id="saveFile">Save file</button><button id="copyCode">Copy code</button></div><p role="status"></p>`,back)
+  const area=box.querySelector('textarea'),say=text=>box.querySelector('[role=status]').textContent=text
+  area.value=code
+  box.querySelector('#saveFile').onclick=()=>deliver(code,name).catch(()=>say('The file could not be saved. Copy the code instead.'))
+  box.querySelector('#copyCode').onclick=async()=>{
+   try{await navigator.clipboard.writeText(code);say('Copied.')}catch{area.focus();area.select();say('Press and hold the code, then choose Copy.')}
+  }
+ }catch{dialog('Backup unavailable','<p>This journey could not be read.</p>',back)}
+}
+function bring(){
+ const back=()=>$('slots').click()
+ const box=dialog('Bring in a journey',`<p>Open a journey file or paste its code.</p><textarea class="saveCode" rows="4" aria-label="Journey code" placeholder="MUD1…" autocomplete="off" spellcheck="false"></textarea>
+ <div class="pauseList"><button id="openFile">Open file</button><button id="readCode">Read code</button></div><input type="file" accept=".txt,text/plain" hidden><p role="status"></p>`,back)
+ const say=text=>box.querySelector('[role=status]').textContent=text,file=box.querySelector('input'),area=box.querySelector('textarea')
+ async function check(text){
+  let save
+  try{save=await decode(text)}catch(e){return say(e.message)}
+  const page=dialog('Choose a slot',`<p>${returnPoint(save)}<br>${progressStamp(save)}</p><div class="pauseList">${[1,2,3].map(n=>{
+   const old=read(n)
+   return `<button data-into="${n}"><b>0${n}</b><span>${old?'Replace '+returnPoint(old):'Empty slot'}<small>${old?progressStamp(old):'Nothing is replaced'}</small></span></button>`
+  }).join('')}</div><p>A replaced journey stays available through Restore until that slot is next played.</p>`,bring)
+  for(const b of page.querySelectorAll('[data-into]'))b.onclick=()=>{
+   const n=Number(b.dataset.into),key=saveKey(n)
+   try{
+    const current=localStorage.getItem(key),older=localStorage.getItem(key+'.previous')
+    if(current!==null&&read(n))localStorage.setItem(key+'.previous',current)
+    try{localStorage.setItem(key,JSON.stringify(save))}
+    catch(error){if(older===null)localStorage.removeItem(key+'.previous');else localStorage.setItem(key+'.previous',older);throw error}
+    select(n);back()
+   }catch{dialog('Not enough space','<p>This browser could not store the journey. Nothing was replaced.</p>',bring)}
+  }
+ }
+ box.querySelector('#readCode').onclick=()=>area.value.trim()?check(area.value):say('Paste a code first.')
+ box.querySelector('#openFile').onclick=()=>file.click()
+ file.onchange=async()=>{const f=file.files[0];if(f)f.size>4_000_000?say('This file is too large.'):check(await f.text())}
+}
 $('slots').onclick=()=>{
  const box=dialog('Save slots',`<div class="pauseList">${[1,2,3].map(n=>{
    const save=read(n)
    return `<button data-slot="${n}" aria-pressed="${n===slot}"><b>0${n}</b><span>${save?returnPoint(save):'Empty slot'}<small>${save?pageNames[tracking(save)]+' · '+progressStamp(save):'Start a new journey'}</small></span>${n===slot?'◆':''}</button>`
  }).join('')}</div><p>Choose a slot, then start from the title screen. Progress saves automatically in this browser.</p><div class="restoreRow">${[1,2,3].filter(n=>read(n,".previous")).map(n=>`<button data-restore="${n}">Restore slot 0${n}…</button>`).join("")}</div>`)
+ box.insertAdjacentHTML('beforeend','<div class="restoreRow">'+[1,2,3].filter(n=>read(n)).map(n=>`<button data-backup="${n}">Back up slot 0${n}</button>`).join('')+'<button id="bringSave">Bring in a journey</button></div>')
+ for(const button of box.querySelectorAll('[data-backup]'))button.onclick=()=>backup(Number(button.dataset.backup))
+ box.querySelector('#bringSave').onclick=bring
  for(const button of box.querySelectorAll("[data-restore]"))button.onclick=()=>restore(Number(button.dataset.restore))
  for(const button of box.querySelectorAll('[data-slot]'))button.onclick=()=>{
    select(Number(button.dataset.slot));box.close();$('play').focus()

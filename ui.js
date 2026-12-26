@@ -163,9 +163,9 @@ export function bindGuide(root){
  buttons.forEach((b,i)=>b.onclick=()=>{search.value='';show(i)})
  show(opening())
 }
-export function pause(save,slot,persist,trial=false,position,startAutoplay,photo,room=null){
+export function pause(save,slot,persist,trial=false,position,startAutoplay,photo,room=null,extras=null){
  const resume=()=>box.close()
- const again=()=>pause(save,slot,persist,trial,position,startAutoplay,photo,room)
+ const again=()=>pause(save,slot,persist,trial,position,startAutoplay,photo,room,extras)
  const saved=persist()
  const companion=elementOf(save.dragon)
  const level=levelForXP(save.skills?.dragon?.xp||0)
@@ -178,14 +178,15 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
  ${startAutoplay?`<button id="startAutoplay">${icon('autoplay')}<span>Start Autoplay<small>${save.crowned?'Royal hunts':'Crown journey'} · ${saved?'Saves to slot 0'+slot:'Progress is temporary'}</small></span></button>`:''}
  ${position?'<button id="waitUntil">'+icon('autoplay')+'Pass time</button>':''}
  ${photo?'<button id="enterPhoto">'+icon('map')+'Photo mode<kbd>F2</kbd></button>':''}
- ${room||trial?'':`<button id="difficulty">${icon('skills')}<span>Difficulty<small>${difficultyOf(save).name}</small></span></button>`}
+ ${!extras||room?'':extras.mire.active?`<button id="retireMire">${icon('skills')}<span>End this run<small>Keep the reward for cleared waves</small></span></button>`:
+   `<button id="challenges">${icon('skills')}<span>Challenges<small>${trial?'Sky races':'Survival, sky races, feats and difficulty'}</small></span></button>`}
  <button id="optionsButton">${icon('settings')}Settings</button>
  ${document.querySelector('script[src="/dock-feedback.js"]')?'<button type="button" data-dock-feedback="menu">'+icon('journal')+'Feedback</button>':''}
  <button id="leave">${icon('home')}Return to title</button>
  </div>
  <div class="pauseHero"></div>
  <aside class="pauseParty">
-  <div class="eyebrow">Journey</div>
+  <div class="eyebrow">${extras?.title()||'Journey'}</div>
   <h3><span></span></h3><div class="pausedGoal"></div>
   <button data-route="KeyK"><img class="styleIcon" alt=""><span>Fighting style<b>${style.name}</b></span><small id="pausedLevel"></small></button>
   <button data-route="KeyO"><img src="${companion.portrait}" alt=""><span>${companion.type} dragon<b>${companion.name}</b></span><small>Lv. ${level}</small></button>
@@ -228,11 +229,9 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
    }
  }
  box.querySelector('#optionsButton').onclick=()=>settings(again)
- if(box.querySelector('#difficulty'))box.querySelector('#difficulty').onclick=()=>{
-   dialog('Difficulty','<p>Change this whenever you like. Echo trials always use Adventure.</p><div class="pauseList">'+Object.entries(difficulties).map(([key,d])=>
-     `<button data-difficulty="${key}" aria-pressed="${difficultyOf(save)===d}"><span>${d.name}<small>${d.note}</small></span></button>`).join('')+'</div>',again)
-   for(const b of box.querySelectorAll('[data-difficulty]'))b.onclick=()=>{save.difficulty=b.dataset.difficulty;persist();again()}
- }
+ const open=(id,run)=>{const b=box.querySelector(id);if(b)b.onclick=run}
+ open('#retireMire',()=>{resume();extras.mire.retire()})
+ open('#challenges',()=>trial?extras.races.offer(again):challenges(save,persist,extras,again))
  box.querySelector('#leave').onclick=()=>{
    if(room)return room.leave()
    if(trial){const url=new URL(location.href);url.searchParams.delete('flight');location.replace(url);return}
@@ -243,6 +242,23 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
  }
 }
 
+function challenges(save,persist,extras,back){
+ const here=()=>challenges(save,persist,extras,back),medals=Object.values(save.sky||{}).filter(r=>r?.medal===3).length
+ dialog('Challenges',`<div class="pauseList">
+  <button id="endlessMire">${icon('skills')}<span>The Endless Mire<small>${save.endless?.waves?'Best · Wave '+Number(save.endless.waves):'Survive as many waves as you can'}</small></span></button>
+  <button id="skyRaces">${icon('dragon')}<span>Sky races<small>${medals?medals+' / 5 gold':'Five dragon courses'}</small></span></button>
+  <button id="featsButton">${icon('journal')}<span>Feats & titles<small>${extras.title()||'Earn a title'}</small></span></button>
+  <button id="difficulty">${icon('settings')}<span>Difficulty<small>${difficultyOf(save).name}</small></span></button>
+ </div>`,back)
+ box.querySelector('#endlessMire').onclick=()=>extras.mire.offer(here)
+ box.querySelector('#skyRaces').onclick=()=>extras.races.offer(here)
+ box.querySelector('#featsButton').onclick=()=>extras.feats(here)
+ box.querySelector('#difficulty').onclick=()=>{
+   dialog('Difficulty','<p>Change this whenever you like. Echo trials always use Adventure.</p><div class="pauseList">'+Object.entries(difficulties).map(([key,d])=>
+     `<button data-difficulty="${key}" aria-pressed="${difficultyOf(save)===d}"><span>${d.name}<small>${d.note}</small></span></button>`).join('')+'</div>',here)
+   for(const b of box.querySelectorAll('[data-difficulty]'))b.onclick=()=>{save.difficulty=b.dataset.difficulty;persist();here()}
+ }
+}
 export function bookNav(panel,active){
  panel.querySelector('.bookNav')?.remove()
  const nav=document.createElement('div')

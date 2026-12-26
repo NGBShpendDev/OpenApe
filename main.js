@@ -30,7 +30,7 @@ import {elementOf} from './dragon-elements.js'
 import {dragonImpact,burnTick} from './dragon-abilities.js'
 import {chooseDragon} from './dragon-growth.js'
 import {threshold as dragonThreshold} from './talents.js'
-import {preferences,saveKey,pause,menuButtons} from './ui.js'
+import {preferences,dialog,saveKey,pause,menuButtons} from './ui.js'
 import {createAutoplay} from './autoplay.js'
 import {spells,damageFor,reaction,markDuration,starfall,hasStarfall,chainWindow,cooldown,manaCost,onSpellHit} from './magic.js'
 import {createSpellFx} from './spellfx.js'
@@ -43,6 +43,9 @@ import {weatherSound} from './foley.js'
 import {createMusic} from './music.js'
 import {createChallenge} from './challenge.js'
 import {transact} from './wallet.js'
+import {createEndless} from './endless.js'
+import {createRaces} from './sky-races.js'
+import {claim,masteryOf,openFeats,titleOf} from './feats.js'
 import {groundContact} from './ground-contact.js'
 import {createWorld,height} from './world.js'
 import {createHero} from './hero.js'
@@ -264,7 +267,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  skills.bindStyles(book,fighting)
  const styleHud=createStyleHud(save,book,fighting,handle)
  const dueling=()=>room?.online&&!!room.world?.pvp&&room.world.pvp.stage!=='invite'
- const raiding=()=>!!room?.world?.vaults&&room.world.vaults.phase!=='offer'
+ const raiding=()=>['vaults','stand'].some(k=>room?.world?.[k]&&room.world[k].phase!=='offer')
  function attack(i,manual=true){
    if(dueling()&&room.world.pvp.stage!=='fight')return
    if(ride===3&&i===0)return flight.fire(manual)
@@ -295,7 +298,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    p.underway?.close()
    buddy.cancel()
    court.reset()
-   duels.stop()
+   duels.stop();mire.stop();races.stop()
    realm.estate.keep.reset()
    chronicle.reset()
    follow.reset();convergence.set(0,0,0)
@@ -320,7 +323,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    yaw=(room&&z===12)||x>surfaceLimit||driftAt(x,z)||(x===0&&z===12)?0:atan2(x,-z)
    hero.root.rotation.y=PI-yaw
  }
- const canTravel=()=>!duels.active&&quiet<=0&&ride<0&&!work&&alt<1&&!falling&&!enemies.some(e=>!e.dead&&dist(e.pos)<18&&e.chasing)
+ const canTravel=()=>!duels.active&&!mire.active&&!races.active&&quiet<=0&&ride<0&&!work&&alt<1&&!falling&&!enemies.some(e=>!e.dead&&dist(e.pos)<18&&e.chasing)
  if(save.story?.heardLyra)save.story.heardSage=true
  const chronicle=createChronicle({save,fresh:first&&!trial&&!autoplay,model:dialModel,world,scene,realm,p,persist,hud,fx,floor,combat})
  const duels=createTrials({save,p,hud,ready:()=>canTravel()&&!keep.above&&!keep.moving&&p.x<surfaceLimit&&!director&&!trial&&save.chronicle.focus!=='race',
@@ -334,6 +337,31 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  for(const e of enemies)if(e.seal===4||e.boss===4)e.o.reduced=()=>preferences.motion
  const music=createMusic(preferences)
  const challenge=createChallenge(save,()=>!!room||duels.active)
+ const openWorld=()=>!room&&!director&&canTravel()&&!keep.above&&!keep.moving&&p.x<surfaceLimit&&save.chronicle.focus!=='race'
+ const refill=()=>{hp=maxHp();mana=stamina=100;cool.fill(0);iframe=1.5;quiet=hurt=0}
+ const mire=createEndless({save,p,hud,fx,scene,load,enemies,hit,sound:kind=>fieldSound(kind),persist,travel:teleport,reset:resetEnemy,refresh:refill,
+   ready:()=>openWorld()&&!trial,onEnd:award,
+   heal(part,flat=0){hp=min(maxHp(),hp+maxHp()*part+flat)},mana(n){mana=min(100,mana+n)},cool(n){cool.forEach((c,i)=>cool[i]=max(0,c-n))},
+   shock(e,amount){
+     if(!preferences.motion)combat.lightning(p.clone().add(v(0,1.6,0)),e.pos.clone().add(v(0,e.h*.6,0)),0x83ffde)
+     damage(e,8,1,{amount,burn:true,label:'Storm Bell',color:'#9efaff'})
+   }})
+ const races=createRaces({save,p,hud,fx,scene,load,sound,persist,ready:openWorld,grown:()=>dragon.grown,riding:()=>ride===3,onEnd:award,
+   ground:(x,z)=>height(x,z),altitude:()=>max(0,footing(p.x,p.z))+alt,
+   launch(x,z,y,face){
+     teleport(x,z);refill();rideOn(3)
+     alt=sky.alt=max(8,y-max(0,footing(x,z)));p.y=footing(x,z)+alt;sky.air=1
+     yaw=face;pitch=.12;hero.root.rotation.y=PI-yaw
+   }})
+ function award(){
+   if(trial||autoplay)return
+   const now=claim(save)
+   if(!now.length)return
+   persist();sound('take')
+   hud.toast((now.length===1?'Feat · '+now[0].name:now.length+' feats earned')+' · +'+now.reduce((n,f)=>n+f.prize,0)+' Mudmarks · Pause → Feats & titles',5000)
+ }
+ let awardDue=8
+ const extras={mire,races,feats:back=>openFeats(save,dialog,persist,back),title:()=>titleOf(save)}
  const mood={w:[0,0,0,0]}
  function listen(dt){
    let danger=0
@@ -343,6 +371,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    const {night=0,rain=0,underground=false}=scene.userData
    mood.w=weights(p.x,p.z)
    Object.assign(mood,{danger,night,rain,underground:!!underground||p.x>surfaceLimit,water:swim.active,coast:hypot(p.x,p.z)>412&&hypot(p.x,p.z)<794,talking:!!director})
+   if(races.active)mood.danger=max(1,mood.danger)
+   if(mire.active)Object.assign(mood,{underground:false,w:[0,0,0,1]})
    music.update(dt,mood)
  }
  const court=await createCourt({scene,combat,camera,hero,world,realm,dragon,draw,clock:()=>t,save,sites,p,floor,persist,clear(){
@@ -463,6 +493,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  function rideOn(i){
    if(dueling()||raiding())return
    if(i>=0&&estate.interior(p))return hud.toast('Step outside to mount')
+   if(mire.active)return hud.toast('The ring must be held on foot')
+   if(races.active)return races.stop(),hud.toast('Race ended')
    if(p.x>surfaceLimit)return hud.toast('Companions wait above ground')
    if(wild.grip.active||traversal.active||traversal.supported)return hud.toast('Return to the ground to mount')
    if(ride===i)i=-1
@@ -755,8 +787,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    const profile=styleHit?.profile??strikeProfile(shatter?'shatter':form,burst||i===4&&scale>1)
    const match=choir.factor(e,i,t,profile,styleHit?.koda?null:starter.id,styleHit?.burn)
    const counter=i===5||i===8||styleHit?.burn?1:challenge.strike(t)
-   if(counter>1){hit(e.pos,'Counter · +40%','#fff0a8',e.h+.55);impactTime=max(impactTime,.07)}
-   const amount=Math.round(guardedDamage(e,t,raw*match*mult)*bonus*counter*challenge.rules().dealt*(link?1.35:1)*(e.trained&&e.district===3&&e.attack?1.18:1))
+   if(counter>1){save.tally={...save.tally,counters:(save.tally?.counters||0)+1};hit(e.pos,'Counter · +40%','#fff0a8',e.h+.55);impactTime=max(impactTime,.07)}
+   const amount=Math.round(guardedDamage(e,t,raw*match*mult)*bonus*counter*challenge.rules().dealt*mire.dealt()*(trial||duels.active||e.endless?1:1+masteryOf(save,e).bonus)*(link?1.35:1)*(e.trained&&e.district===3&&e.attack?1.18:1))
    if(ambush)hit(e.pos,'Ambush · +40%','#ffe499',e.h+.32)
    if(link){
      stamina=min(100,stamina+16);mana=min(100,mana+16)
@@ -817,6 +849,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
     e.duelAura=null;combat.cancel(e);resetEncounter(e)
     if(locked===e)lock(null)
     e.hp=0;e.dead=e.seal||e.boss?Infinity:28;e.deathAge=0;e.ring.visible=false;e.soaked=e.charged=e.frozen=0;e.burn=null
+    if(mire.victory(e)){fx.emit(e.pos,0x83ffde,e.h,18);return true}
     if(duels.victory(e)){
       iframe=2;fx.emit(e.pos,0xffdf9f,e.h,25)
       return true
@@ -1012,7 +1045,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      fighting.duel.evade(perfect)
      if(perfect)haptics.play('dodge')
      if(perfect){
-       pressure(e,t,{form:'roll'},true);chronicle.prime(t);impactTime=max(impactTime,.105);challenge.open(t)
+       pressure(e,t,{form:'roll'},true);chronicle.prime(t);impactTime=max(impactTime,.105);challenge.open(t,mire.window())
        if(!preferences.motion)fx.seal(p,new T.Color(0xfce6aa),2.2)
      }
      gain('vitality',perfect&&skills.level('vitality')>=3?31:16,'',true)
@@ -1026,7 +1059,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      hit(p,'Parried · +25 mana','#8affef',2.3)
      iframe=.32;stagger=.12;impactTime=.055
      if(mastered(vital))hp=min(maxHp(),hp+6)
-     fighting.parried();gain('vitality',22,'',true);damage(e,5);haptics.play('parry');challenge.open(t)
+     fighting.parried();gain('vitality',22,'',true);damage(e,5);haptics.play('parry');challenge.open(t,mire.window())
    }else if(fighting.block(e)){
      interrupt(e,t)
      iframe=.32;impactTime=.05;stagger=.08;haptics.play('block')
@@ -1041,17 +1074,18 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      save.ward--;wardReady=t+(vital(17)?3:5);iframe=.45;persist()
      fx.emit(p,0xfce693,2.3);hit(p,'Warded','#fce693')
    }else{
-     const base=(e.power||1)*challenge.rules().taken*choir.strength(e)*(choir.state.unbroken?.94:1)*(e.boss||e.sovereign?23+3*e.phase:e.seal?24:e.h>3?19:13)*(a.beat>1?.74:1)
+     const base=(e.power||1)*challenge.rules().taken*mire.taken()*choir.strength(e)*(choir.state.unbroken?.94:1)*(e.boss||e.sovereign?23+3*e.phase:e.seal?24:e.h>3?19:13)*(a.beat>1?.74:1)
      const harm=Math.round(base*(ride<0&&saga.undertow.perk('Watch')?.92:1)*(e.trained&&e.district===5?.75:1)*(vital(18)?.88:1)*(skills.has('vitality')?.85:1)*(skills.has('vitality',8)?.9:1)*(1-equipment.stats.guard/100)*(iceShell>t ? .7 : 1))
      if(ride===3&&dragonHit)dragon.hurt(harm)
      const chilled=a.element===2&&!(e.trained&&e.district===1)
      if(chilled)frostUntil=t+1.45
      if((a.siphon||e.siphon||e.elite?.mods.includes(2)||a.name==='Sapping roots')&&!e.trained)e.hp=min(e.max,e.hp+harm)
-     duels.hurt();chronicle.hit();fighting.hurt();streak.hits=0;buffered=null;hp-=harm;hit(p,'−'+harm+(chilled?' · Chilled':''),'#ff9685')
+     duels.hurt();mire.hurt();chronicle.hit();fighting.hurt();streak.hits=0;buffered=null;hp-=harm;hit(p,'−'+harm+(chilled?' · Chilled':''),'#ff9685')
      stagger=.17;hurt=.46;quiet=5;work=null;combo=0;haptics.hurt(harm)
      gain('vitality',9,'',true)
      if(hp<=0){
        if(duels.active){duels.defeat();return}
+       if(mire.active){mire.defeat();return}
        chronicle.death(e)
        teleport(...spawn())
        iframe=2;cool.fill(0)
@@ -1092,7 +1126,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      }
      continue
     }
-    const d=dist(e.pos),ai=e.roam,inside=dungeonMob(e)
+    const d=dist(e.pos),ai=e.roam,inside=dungeonMob(e)&&!e.endless
     e.o.visible=d<(e.boss?84:ai?58:52)
     if(d>(ai?64:e.boss?58:45)){
       if(e.attack||e.chasing||e.hp<e.max||!ai&&hypot(e.x-e.pos.x,e.z-e.pos.z)>.3)resetEnemy(e)
@@ -1286,7 +1320,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
        if(work){work=null;return}
        if(locked){lock(null);return}
      }
-     pause(save,slot,persist,trial,room?null:p,trial?null:startAutoplay,photo,room)
+     pause(save,slot,persist,trial,room||mire.active?null:p,trial||mire.active?null:startAutoplay,photo,room,extras)
      return
    }
    if(['KeyM','KeyH','KeyK','KeyI','KeyJ','KeyU','KeyO','Loot'].includes(code)){
@@ -1957,6 +1991,8 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    motion(dt,rollSpeed)
    duels.tick(dt)
    if(chronicle.tick(dt))iframe=max(iframe,3)
+   mire.tick(dt);races.tick(dt,t)
+   if(t>awardDue){awardDue=t+3;if(!mire.active&&!races.active&&quiet<=0&&!director)award()}
    save.worldTime=room?readTime()+room.time:save.worldTime+dt
    save.played=(save.played||0)+dt
    const front=wardWeather(saga.undertow.u,p,forecast(save.worldTime,p.x,p.z,p.y))

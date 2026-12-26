@@ -3,6 +3,7 @@ import {createMonster} from './monsters.js'
 import {createPvp} from './duo-pvp.js'
 import {createVaults} from './duo-vaults.js'
 import {createRoam} from './duo-roam.js'
+import {createStand} from './duo-stand.js'
 import {createPeer} from './duo-peer.js'
 import {spells} from './magic.js'
 import {preferences} from './ui.js'
@@ -16,9 +17,9 @@ export async function createDuoWorld(ctx){
    createMonster('iceshard',4.1,load)
  ])
  ctx.peer=peer
- const roam=await createRoam(ctx),vaults=await createVaults(ctx),pvp=await createPvp(ctx)
- room.activities={vaults,pvp}
- const modules=[roam,vaults,pvp]
+ const roam=await createRoam(ctx),vaults=await createVaults(ctx),pvp=await createPvp(ctx),stand=await createStand(ctx)
+ room.activities={vaults,pvp,stand}
+ const modules=[roam,vaults,pvp,stand]
  const x=0,z=2
  o.position.set(x,floor(x,z),z)
  o.name='Bellguard'

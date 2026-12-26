@@ -1,0 +1,22 @@
+/* Score plate for survival runs and sky races, and the records pages. */
+.runBoard{position:absolute;left:18px;top:18px;display:grid;justify-items:start;min-width:150px;padding:10px 30px 11px 16px;color:#ffeec8;border-left:3px solid #d9b876;
+ pointer-events:none;background:linear-gradient(90deg,#081222dd 55%,transparent);text-shadow:0 1px 3px #000;font-family:Inter,sans-serif}
+.runBoard[hidden]{display:none}
+.runBoard small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#d9b876}
+.runBoard strong{font-size:27px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15}
+.runBoard span{font-size:12px;color:#a9ffe2;min-height:1em}
+body.onRun :is(#radar,#quest){visibility:hidden}
+body.touch .runBoard{left:0;top:6px;min-width:0;width:96px;box-sizing:border-box;padding:7px 4px 8px 9px}
+body.touch .runBoard small{font-size:9.5px;letter-spacing:.03em}
+body.touch .runBoard span{font-size:10.5px;line-height:1.25}
+body.touch .runBoard strong{font-size:17px}
+
+.saveCode{box-sizing:border-box;width:100%;margin:6px 0 12px;padding:10px;resize:none;color:#d8f7ea;background:#07101c;border:1px solid var(--line,#8d7547);border-radius:4px;font:12px/1.4 ui-monospace,monospace;word-break:break-all}
+.featList{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.featList button{display:grid;gap:4px;padding:11px 13px;text-align:left;color:#ffeec8;background:#0d1929;border:1px solid #6d5b39;border-radius:5px;cursor:pointer;font:13px/1.35 Inter,sans-serif}
+.featList button:disabled{opacity:.72;cursor:default}
+.featList button:not(:disabled){border-color:#d9b876;background:linear-gradient(#2a2c2c,#141d29)}
+.featList button[aria-pressed=true]{box-shadow:0 0 0 2px #7dffd4}
+.featList small{color:#c8c0ab}.featList span{color:#d9b876;font-size:12px}
+.featList progress,.mastery progress{width:100%;height:5px;accent-color:#7dffd4}
+.mastery progress{display:block;margin:6px 0 4px}

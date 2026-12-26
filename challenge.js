@@ -13,7 +13,7 @@ export function createChallenge(save,fixed=()=>false){
   const rules=()=>fixed()?difficulties.adventure:difficultyOf(save)
   return {
     rules,
-    open(t){until=t+rules().window;spent=false},
+    open(t,extra=0){until=t+rules().window+extra;spent=false},
     slowed:t=>t<until,
     // How far enemies advance in this step.
     pace:t=>(t<until?.3:1)*rules().pace,
