@@ -1,6 +1,7 @@
 // Session-scoped clubhouse transport. The invite contains only the room code.
 // A resume credential belongs to this tab, never to a character save or link.
 import {createDuoUI} from './duo-ui.js'
+import {createClock} from './duo-clock.js'
 
 const storageKey='openape.duo.resume'
 export function setupDuo(enter){
@@ -9,6 +10,7 @@ export function setupDuo(enter){
  const inviteCode=page.searchParams.get('join')||''
  let socket,session,retry,timer,retries=0,closed=false,playing=false
  let latest,seenAt=0,online=false,position,seq=0,lastSent=-Infinity,refreshAt=0
+ const clock=createClock()
  const ui=createDuoUI({inviteCode,leave,activity:key=>room.activities?.[key].open(),ping:kind=>send({type:'ping',kind}),
    create:name=>open({type:'create',name}),join:(name,code)=>open({type:'join',name,code})})
  function store(info){
@@ -34,7 +36,9 @@ export function setupDuo(enter){
    get id(){return session.id},
    get online(){return online},
    get world(){return latest},
-   get time(){return latest?latest.time+Math.min(.3,(performance.now()-seenAt)/1000):0},
+   // Run on one steady clock. Warnings and hits stay in step with the room
+   // when a snapshot is held up. Stop shortly after the last one.
+   get time(){return latest?Math.max(latest.time,Math.min(latest.time+.3,clock.now(performance.now()/1000))):0},
    get peer(){return latest?.players.find(actor=>actor.id!==session.id)},
    leave,send,
    playing(){playing=true;ui.playing();refresh()},
@@ -60,7 +64,7 @@ export function setupDuo(enter){
  function welcome(data){
    const first=!session
    session={code:data.code,id:data.id,token:data.token,name:data.name}
-   online=true;retries=0;seq=0;lastSent=-Infinity
+   online=true;retries=0;seq=0;lastSent=-Infinity;clock.reset()
    store(session)
    if(!first){
      ui.notice('Back in the clubhouse')
@@ -111,6 +115,7 @@ export function setupDuo(enter){
      if(data.type==='world'){
        const old=room.peer
        latest=data;seenAt=performance.now()
+       clock.stamp(data.time,seenAt/1000)
        const peer=room.peer
        if(playing&&peer?.online!==old?.online){
          if(peer?.online)ui.notice(peer.name+' joined the crew')

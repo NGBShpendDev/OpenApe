@@ -8,6 +8,7 @@ import {clockLabel,waitChoices,forecast} from './calendar.js'
 import {coastAt} from './shoals.js'
 import {checkpoints} from './frontier.js'
 import {handheld} from './device.js'
+import {glyph} from './glyphs.js'
 
 const glyphs={
  dragon:'M2 16l6-6-3-7 8 5 7-5-2 8 4 5-5 3-7-2-4 4zM12 12l3 1m-1 5 1 3M7 10l-5-1',
@@ -39,7 +40,7 @@ export const menuKeys=[['KeyJ','Journal'],['KeyM','Map'],['KeyK','Skills'],['Key
 export const menuButtons=()=>menuKeys.map(([key,label])=>`<button data-key="${key}">${icon(key==='Pause'?'pause':label.toLowerCase())}<span>${label}</span><kbd>${key==='Pause'?'Esc':key.slice(-1)}</kbd></button>`).join('')
 export const saveKey=slot=>slot===1?'openape.mudtopia.1':'openape.mudtopia.slot.'+slot
 export const returnPoint=save=>save.spawn?.[0]===0&&save.spawn?.[1]===30?'Cypress Rise':marchAt(save.spawn?.[0],save.spawn?.[1])?.name||coastAt(save.spawn?.[0],save.spawn?.[1])?.name||checkpoints.find(([,x,z])=>Math.hypot(x-save.spawn?.[0],z-save.spawn?.[1])<6)?.[0]||'Lantern Mire'
-export const preferences={sensitivity:100,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,compact:false,low:handheld,focus:true}
+export const preferences={sensitivity:100,motion:matchMedia('(prefers-reduced-motion: reduce)').matches,compact:false,low:handheld,focus:true,vibration:true,invertLook:false}
 try{Object.assign(preferences,JSON.parse(localStorage.getItem('openape.interface')))}catch{}
 const url=new URL(location.href)
 if(url.searchParams.has('low'))preferences.low=url.searchParams.get('low')==='1'
@@ -82,6 +83,8 @@ export function settings(back){
  ${toggle('motion','Reduce motion',preferences.motion)}
  ${toggle('compact','Compact HUD',preferences.compact)}
  ${toggle('focus','Reduce clutter in combat',preferences.focus)}
+ ${toggle('vibration','Controller vibration',preferences.vibration)}
+ ${toggle('invertLook','Invert controller look',preferences.invertLook)}
  ${toggle('low','Performance graphics',preferences.low)}
  </form><p>${back?'Graphics changes apply next time you enter the world. ':''}Performance mode reduces shadows, reflections and foliage.</p>`,back)
  const form=box.querySelector('form')
@@ -104,8 +107,8 @@ const topics=[
  ['Move / sprint','Left thumb / push past the ring'],['Look / zoom','Drag the right side / pinch'],['Attack','Hold Attack or tap the world'],['Use a spell or technique','Tap its round button'],['Interact, talk, climb or gather','Tap the gold prompt'],['Dodge / jump','Dodge / Jump'],['Guard / parry','Hold Guard / tap just before a hit'],['Aim, or slide while sprinting','Aim'],['Lock on','Lock'],['Mounts, dragon, Koda, rest and home','More'],['Fly','Rise / Dive / push past the ring to surge'],['Eat','Tap the meal button'],['Atlas','Tap the minimap']
  ],'Keep one thumb on Attack and slide it to turn while you fight. Turn the phone sideways for the widest view. Settings → Camera speed changes how far a drag turns.']]:[],
  ['Controller',[
- ['Move / look','Left / right stick'],['Toggle sprint or surge','L3 while moving'],['Jump or rise / dodge','✕ / ○'],['Interact / ride or dismount','□ / △'],['Guard or parry / lock on','L1 / R3'],['Primary attack / light strike','Hold R2 / R1'],['Aim / abilities 2 · 3 · 4 · 5','Hold L2 / add □ · △ · ○ · ✕'],['Heavy / weapon art','L2 + R1 / L2 + L1'],['Style ultimate / switch style','L2 + R2 / L2 + ←'],['Style art / field art','L2 + R3 / L2 + L3'],['Heal / pack / map / skills','↑ / ↓ / ← / →'],['Dragon ride / breath / ultimate','Hold L2 + ↓ / → / ↑'],['Companion command','L2 + Create'],['Dragon rise / dive / strafe','✕ / ○ / hold L2'],['Fire / volley / dive strike','R2 / □ / R1'],['Aerial dodge / talon grab','L1 / L2 + □'],['Swim up / dive or drop','✕ / ○'],['Journal / pause','Create / Options'],['Navigate / confirm / back','D-pad / ✕ / ○'],['Cycle focus / scroll','L1 or R1 / right stick'],['Title · choose dragon','L1 or R1'],['Skill details · focus action','□'],['Practice · light / heavy / art','R1 / R2 / □'],['Practice · next / reset / exit','△ / ↓ / Options']
- ],'Pair a DualSense in Windows Bluetooth settings, return to Chrome and press a button to wake it. Use Settings → Camera speed to tune the right stick. Hold L2 before pressing a second button. Enter names, codes and feedback with the keyboard.'],
+ ['Move / look','Left / right stick'],['Toggle sprint or surge','L3 while moving'],['Jump or rise / dodge','✕ / ○'],['Interact / ride or dismount','□ / △'],['Guard or parry / lock on','L1 / R3'],['Switch locked target','Flick right stick'],['Primary attack / light strike','Hold R2 / R1'],['Aim / abilities 2 · 3 · 4 · 5','Hold L2 / add □ · △ · ○ · ✕'],['Heavy / weapon art','L2 + R1 / L2 + L1'],['Style ultimate / switch style','L2 + R2 / L2 + ←'],['Style art / field art','L2 + R3 / L2 + L3'],['Heal / pack / map / skills','↑ / ↓ / ← / →'],['Dragon ride / breath / ultimate','Hold L2 + ↓ / → / ↑'],['Companion command','L2 + Create'],['Dragon rise / dive / strafe','✕ / ○ / hold L2'],['Fire / volley / dive strike','R2 / □ / R1'],['Aerial dodge / talon grab','L1 / L2 + □'],['Swim up / dive or drop','✕ / ○'],['Journal / pause','Create / Options'],['Navigate / confirm / back','D-pad / ✕ / ○'],['Cycle focus / scroll','L1 or R1 / right stick'],['Title · choose dragon','L1 or R1'],['Skill details · focus action','□'],['Practice · light / heavy / art','R1 / R2 / □'],['Practice · next / reset / exit','△ / ↓ / Options']
+ ],'Pair a DualSense in Windows Bluetooth settings, return to Chrome and press a button to wake it. Xbox pads work too and change these symbols to match. Use Settings to tune camera speed, invert the look axis or turn off vibration. Hold L2 before pressing a second button. Enter names, codes and feedback with the keyboard.'],
 
  ['Exploration',[
  ['Move','W A S D'],['Sprint / jump','Shift / Space'],['Look / zoom','Drag or arrows / wheel'],['Interact / cancel work','E / Esc'],['Journal / atlas','J / M'],['Broken Choir · dungeons and world hunts','Shift M'],['Skills / pack / armory','K / I / U'],['Cycle weapon','[ or ]'],['Cycle outfit','Shift + [ or ]'],['Guide / sound','H / V'],['Pause / resume','Esc']
@@ -138,7 +141,7 @@ export function bindGuide(root){
  function show(i){
    const [,rows,tip]=topics[i]
    buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
-   root.querySelector('.guidePage').innerHTML=rows.map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('')+'<p>'+tip+'</p>'
+   root.querySelector('.guidePage').innerHTML=(i?String:glyph)(rows.map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('')+'<p>'+tip+'</p>')
  }
  const search=root.querySelector('.guideSearch')
  search.oninput=()=>{

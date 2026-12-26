@@ -19,6 +19,10 @@ The [Chrome playtest](test/duo-chrome.mjs) checks invites, joint combat, flight 
 - The room server tracks party membership, patrols, shared enemy health, vault runs and duel scoring. Movement and adventure damage depend on browser reports. Use friendly play. Patrols can occasionally clip scenery.
 - Remote allies wear starter gear and display their dragon while mounted. Inventory, construction, campaign quests and other encounters stay local.
 
+### Movement timing
+
+Each browser estimates the room clock from the least delayed messages it has received ([duo-clock.js](duo-clock.js)). Your partner is drawn slightly in the past from time-stamped frames. That delay grows on an uneven connection and shrinks again when it settles.
+
 ### Development and verification
 
 Run `npm ci` then `node serve.js` and open http://127.0.0.1:4173/ in two profiles. For trusted LAN play only, `HOST=0.0.0.0 node serve.js` exposes the development server on your network. Swamp Dock uses the same-origin /api/mudtopia/ WebSocket and existing server-side Dock Realtime settings to forward seats across instances.

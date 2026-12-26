@@ -1,5 +1,8 @@
-import {bindPlayer,pad} from './controller-ui.js'
 import {handheld} from './device.js'
+import {bindPlayer,pad,haptics} from './controller-ui.js'
+import {glyph} from './glyphs.js'
+import {nextTarget,flick} from './targeting.js'
+import {createThreats} from './threats.js'
 import {wingmate} from './duo-flight.js'
 import {wardWeather} from './undertow.js'
 import {migrateMap} from './outlands.js'
@@ -21,6 +24,7 @@ import {gather,trades as gatheringTools,have} from './settlement.js'
 import {homeLife} from './home-life.js'
 import {kodaCompany} from './koda.js'
 import {stride,steer} from './stride.js'
+import {footfall} from './gait.js'
 import {chase,rollRate,giantClearance} from './follow.js'
 import {elementOf} from './dragon-elements.js'
 import {dragonImpact,burnTick} from './dragon-abilities.js'
@@ -128,7 +132,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    }
  }
  await stage('Lighting the mire',20)
- const {scene,camera,renderer,draw,prepare,lightHatch,weather}=atmosphere($('view'),height)
+ const {scene,camera,renderer,draw,prepare,warm,lightHatch,weather}=atmosphere($('view'),height)
  save.worldTime=readTime(save.worldTime)
  const almanac=$('almanac')
  await stage('Shaping the landscape',38)
@@ -200,8 +204,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  const windReady=()=>save.koda.read&&stamina>=stepCost()&&!keep.above
  let jumpPressed=false
  const streak={hits:0,total:0,until:0}
+ const inDanger=e=>combat.threatened(e,p)||!!e.attack.rush&&dist(e.pos)<14
  const reactions=createReactions(scene,combat,p,()=>preferences.motion,(strength,weight,heavy)=>{
-   impactSound(weight,heavy)
+   impactSound(weight,heavy);haptics.hit(heavy?max(.8,weight):weight)
    impactTime=max(strength,impactTime);quiet=5
  },impactChip.getObjectByName('Cinder').geometry)
  insignia.add(pairKit)
@@ -352,7 +357,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    reduced:()=>preferences.motion,heal:n=>hp=min(maxHp(),hp+n),restoreMana:n=>mana=min(100,mana+n),
    injure:n=>{
      if(iframe>0||dodge>0||falling&&p.y>2.42)return
-     hp-=n;hurt=.42;quiet=4;iframe=.6;hit(p,'Spikes · −'+n,'#ff9685')
+     hp-=n;hurt=.42;quiet=4;iframe=.6;haptics.hurt(n);hit(p,'Spikes · −'+n,'#ff9685')
      if(hp<=0){teleport(...spawn());hp=maxHp();mana=stamina=100;iframe=2;hud.reveal('The chimes fall silent')}
    }})
  const training=createTraining({bonus:()=>1+equipment.stats.damage/100,save,p,scene,camera,hero,visual,fx,combat,load,persist,reduced:()=>preferences.motion,
@@ -361,18 +366,20 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  fighting.openBook=training.book
  const muted=()=>training.open||court.active||lens.active||$('system').open||$('panel').open||skills.open||saga.open
  // Keep impact labels anchored in the world while the player turns.
- const hits=[],screen=v()
+ const hits=[],screen=v(),placed=[]
+ const threats=createThreats(camera,$('overlay'))
  function hit(at,text,color='#ffeac0',height=1.6){
    const badge=document.createElement('span')
    badge.textContent=text
    badge.style.cssText='position:absolute;font:700 18px Inter;white-space:nowrap;text-shadow:0 1px 4px #071010,0 2px 10px #071010;color:'+color
    $('overlay').append(badge)
    const pos=at.clone();pos.y+=height
-   hits.push({badge,pos,age:0,player:at===p})
+   hits.push({badge,pos,age:0,player:at===p,wide:String(text).length*9.4+14})
  }
  function floatHits(dt){
    if(!hits.length)return
    camera.updateMatrixWorld()
+   placed.length=0
    for(let i=hits.length-1;i>=0;i--){
      const a=hits[i],el=a.badge
      a.age+=dt
@@ -383,10 +390,17 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      // New hits stay anchored and push older labels down into their own rows.
      a.x=(screen.x+1)*innerWidth*.5+(a.player?-42:88)
      a.y=max(innerHeight*.17+111,(1-screen.y)*innerHeight*.5-47*Math.sqrt(a.age))
-     for(let j=hits.length-1;j>i;j--){
-       const newer=hits[j]
-       if(!newer.badge.hidden&&abs(newer.x-a.x)<140&&abs(newer.y-a.y)<25)a.y=newer.y+25
+     // Check the rows again after every move so a long name never lands on
+     // another label. Drop what would trail far below a busy fight.
+     let rows=0
+     for(let j=0;j<placed.length&&!el.hidden;j++){
+       const newer=placed[j]
+       if(abs(newer.x-a.x)<(newer.wide+a.wide)*.5&&abs(newer.y-a.y)<24.5){
+         a.y=newer.y+25;j=-1
+         if(++rows>5)el.hidden=true
+       }
      }
+     if(!el.hidden)placed.push(a)
      const pop=1+.22*max(0,1-a.age*8)
      el.style.transform='translate(-50%,-50%) translate('+a.x+'px,'+a.y+'px) scale('+pop+')'
      el.style.opacity=clamp((.9-a.age)*3,0,1)
@@ -436,7 +450,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    if(p.x>surfaceLimit)return hud.toast('Companions wait above ground')
    if(wild.grip.active||traversal.active||traversal.supported)return hud.toast('Return to the ground to mount')
    if(ride===i)i=-1
-   if(ride>=0&&alt>1){hud.toast(document.body.classList.contains('usingPad')?'Hold ○ to descend before dismounting':'Descend with C before dismounting');return}
+   if(ride>=0&&alt>1){hud.toast(document.body.classList.contains('usingPad')?glyph('Hold ○ to descend before dismounting'):'Descend with C before dismounting');return}
    if(i===3&&!dragon.grown)return hud.toast('Bond '+Math.floor(save.dragon.bond)+' / 100 · Explore, pet or feed '+starter.name+' to ride')
    if(i>=0&&i!==3&&!save.tamed.includes(i)){hud.toast('Find a wild mount and feed it with E');return}
    wild.reset();traversal.reset();steps.reset();jumpPressed=false
@@ -444,7 +458,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    ridingDeck=shelf(p.x,p.z,p.y)
    work=null;ride=i;alt=0;dy=0;falling=false
    if(i>=0){save.selected=i;persist();const controller=document.body.classList.contains('usingPad')
-     const tip=controller?(i>=2?'✕ rise · ○ descend':'△ dismount'):(i>=2?'Space to rise, C to descend':'R to dismount')
+     const tip=controller?glyph(i>=2?'✕ rise · ○ descend':'△ dismount'):(i>=2?'Space to rise, C to descend':'R to dismount')
      hud.toast((i===3?starter.name:beasts[i].name)+'   ·   '+tip)}
    else hud.toast('Dismounted')
    fx.emit(p,0x5fffd2,2.6)
@@ -977,6 +991,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      mana=min(100,mana+20)
      hit(p,perfect?'Perfect dodge · Counter ready':'Evaded · +20 mana',perfect?'#ffe095':'#acf1ff')
      fighting.duel.evade(perfect)
+     if(perfect)haptics.play('dodge')
      if(perfect){
        pressure(e,t,{form:'roll'},true);chronicle.prime(t);impactTime=max(impactTime,.105)
        if(!preferences.motion)fx.seal(p,new T.Color(0xfce6aa),2.2)
@@ -992,12 +1007,12 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      hit(p,'Parried · +25 mana','#8affef',2.3)
      iframe=.32;stagger=.12;impactTime=.055
      if(mastered(vital))hp=min(maxHp(),hp+6)
-     fighting.parried();gain('vitality',22,'',true);damage(e,5)
+     fighting.parried();gain('vitality',22,'',true);damage(e,5);haptics.play('parry')
    }else if(fighting.block(e)){
      interrupt(e,t)
-     iframe=.32;impactTime=.05;stagger=.08
+     iframe=.32;impactTime=.05;stagger=.08;haptics.play('block')
    }else if(fighting.duel.block(e)){
-     iframe=.22;impactTime=.04
+     iframe=.22;impactTime=.04;haptics.play('block')
    }else if(saga.undertow.u.partner==='Bram'&&!scene.userData.crewAway&&t>=interceptAt){
      interceptAt=t+(saga.undertow.u.promises.Bram?22:35)
      iframe=.4;fx.emit(p,0x93e9df,1.85);hit(p,'Bram · Intercept','#9affef')
@@ -1014,7 +1029,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      if(chilled)frostUntil=t+1.45
      if((a.siphon||e.siphon||e.elite?.mods.includes(2)||a.name==='Sapping roots')&&!e.trained)e.hp=min(e.max,e.hp+harm)
      duels.hurt();chronicle.hit();fighting.hurt();streak.hits=0;buffered=null;hp-=harm;hit(p,'−'+harm+(chilled?' · Chilled':''),'#ff9685')
-     stagger=.17;hurt=.46;quiet=5;work=null;combo=0
+     stagger=.17;hurt=.46;quiet=5;work=null;combo=0;haptics.hurt(harm)
      gain('vitality',9,'',true)
      if(hp<=0){
        if(duels.active){duels.defeat();return}
@@ -1105,7 +1120,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
     if(major(e)&&breakGuard(e,t,dt)){
       if(choir.state.marks&4)hp=min(maxHp(),hp+10)
       hit(e.pos,'Guard broken · +50%','#ffde8b',e.h*.53)
-      fieldSound('fracture')
+      fieldSound('fracture');haptics.play('fracture')
       if(!preferences.motion){impactTime=max(impactTime,.09);fx.emit(e.pos,0xffce81,e.h*.85,22)}
     }
     const frozen=e.frozen>t
@@ -1157,6 +1172,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
     const gap=hypot(dx,dz),reach=e.h*.57+1.5
     const lunges=e.form==='Stag'||['hellhound','frostclaw','shadeguard','ashknight'].includes(e.id)
     const attackRange=e.boss?32:e.seal?26:ranged(e)?20:lunges&&!(e.turn%3)?9:reach
+    const fromX=e.pos.x,fromZ=e.pos.z,rushing=!!e.rush
     let anim='idle',rate=1
     if(e.risingUntil>t){
       if(e.seal===4||e.boss===4){anim='taunt';rate=2}
@@ -1198,7 +1214,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
           const m=tick*speed/gap
           e.pos.x+=m*(move*dx-strafe*dz)
           e.pos.z+=m*(move*dz+strafe*dx)
-          anim='walk';rate=1.4
+          anim='walk'
         }
       }
     }
@@ -1221,13 +1237,14 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
       }
       if(inside)dungeonLeash(e)
       e.pos.y=floor(e.pos.x,e.pos.z)
+      if(!rushing)rate=footfall(e,fromX,fromZ,tick)
     }
     if(e.flash>0){
       e.flash-=dt
       if(!e.attack&&!e.rush){anim='hit';rate=1.35}
     }
     if(e.boss)e.o.tell=e.attack&&!preferences.motion?1-e.wind/e.duration:0
-    e.o.animate(anim,tick,e.injured&&anim==='walk'?.65:rate)
+    e.o.animate(anim,tick,rate)
    }
  }
  function handle(code){
@@ -1433,7 +1450,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  }
  canvas.onpointercancel=()=>{if(drag?.heavy)fighting.clearBuffer();drag=null}
  canvas.onwheel=e=>zoom=clamp(zoom+e.deltaY*.005,2.7,11)
- const closeSolids=[],probe=v()
+ const closeSolids=[],probe=v(),switchLock=flick()
  let arm=5.6,shoulder=1,bossFocus=0,tallTarget=0,crowdLift=0
  function motion(dt,rollSpeed){
    const bed=max(height(p.x,p.z),pierFloor(p.x,p.z))
@@ -1446,7 +1463,13 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
      sound('splash');fx.emit(p,0x7adfda,1,7)
    }
    const sight=ride<0&&!wild.grip.active&&!swim.active&&!steps.sliding&&!work&&!traversal.active&&!director&&((held('KeyC')||held('Aim'))&&!falling||drag?.button===2&&performance.now()-drag.started>=180)
-   if(locked&&(locked.dead||(locked.dungeon&&blocked(locked))||dist(locked.pos)>32||alt>2||held('ArrowLeft')||held('ArrowRight')||abs(pad.lookX)>.5))lock(null)
+   if(locked&&(locked.dead||(locked.dungeon&&blocked(locked))||dist(locked.pos)>32||alt>2||held('ArrowLeft')||held('ArrowRight')))lock(null)
+   // Push the right stick to move the lock across a pack.
+   const push=switchLock(pad.lookX)
+   if(push&&locked){
+     const next=nextTarget(p,locked,enemies.filter(e=>!e.dead&&e.o.visible&&(e.chasing||e.boss||e.seal||dist(e.pos)<20)&&!blocked(e)),push)
+     if(next)lock(next)
+   }
    lockWeight=damp(lockWeight,locked?1:0,8,dt)
    if(locked){
      const angle=atan2(locked.pos.x-p.x,p.z-locked.pos.z)-yaw
@@ -1463,7 +1486,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    }
    const cameraSpeed=preferences.sensitivity/100
    yaw+=(held('ArrowRight')-held('ArrowLeft')+(locked?0:pad.lookX*cameraSpeed*1.32))*dt*2
-   pitch=clamp(pitch+dt*(held('ArrowDown')-held('ArrowUp')+pad.lookY*cameraSpeed*1.52),-.18,1.16)
+   pitch=clamp(pitch+dt*(held('ArrowDown')-held('ArrowUp')+pad.lookY*(preferences.invertLook?-1:1)*cameraSpeed*1.52),-.18,1.16)
    aim.set(sin(yaw),0,-cos(yaw))
    const axis=forwardInput(),side=sideInput(),throttle=min(1,Math.hypot(axis,side))
    const dir=aim.clone().multiplyScalar(axis).addScaledVector(v(cos(yaw),0,sin(yaw)),side).normalize()
@@ -1934,7 +1957,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
    reactions.beforeAnimation()
    projectiles(dt);fighting.resolve(dt);monsters(dt,front);reactions.tick(dt)
    duo?.update(dt)
-   combat.tick(dt,t,$('spellSight').hidden?locked:null,camera);floatHits(dt);fx.tick(dt);realm.tick(t,p)
+   combat.tick(dt,t,$('spellSight').hidden?locked:null,camera);floatHits(dt);threats(p,enemies,inDanger);fx.tick(dt);realm.tick(t,p)
    court.tick(t,!trial&&!director&&!duels.active&&!work&&ride<0&&!enemies.some(e=>e.chasing&&!e.dead),t<ceremony)
    saga.update(dt,t)
    world.update(dt,t,p)
@@ -1993,7 +2016,7 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
          hit(p,'Evaded · +15 mana','#89ffdd',2.3);mana=min(100,mana+15)
          return false
        }
-       hp-=amount;hurt=.46;quiet=4;stagger=.14;iframe=.5
+       hp-=amount;hurt=.46;quiet=4;stagger=.14;iframe=.5;haptics.hurt(amount)
        sound('impact',1);hit(p,label+' · −'+amount,'#ff936f')
        if(hp<=0){
          teleport(...spawn());hp=maxHp();mana=stamina=100;iframe=2
@@ -2031,8 +2054,9 @@ export async function start(slot,stage,autoplay=false,element,trial=false,room=n
  function drawPhoto(){draw(t,p)}
  frame(0);
  await stage('Passage open',100)
+ if(!handheld)warm()
  if(!persist())hud.toast('Local save unavailable · Progress is temporary')
  else if(room)hud.toast('Alternate hits for Twin Strike',4200)
- else if(trial)hud.toast(document.body.classList.contains('usingPad')?'Free flight · Left stick to fly and bank · L3 surge':handheld?'Free flight  ·  No saves  ·  Left thumb to fly and bank':'Free flight  ·  No saves  ·  W fly  ·  A / D turn  ·  G hide HUD',6500)
- else if(first&&!autoplay)hud.toast(document.body.classList.contains('usingPad')?'Left stick to move · Right stick to look · □ interact':handheld?'Left thumb to move   ·   Drag to look   ·   Tap gold prompts':'WASD to move   ·   Drag to look   ·   E to interact',6500)
+ else if(trial)hud.toast(document.body.classList.contains('usingPad')?glyph('Free flight · Left stick to fly and bank · L3 surge'):handheld?'Free flight  ·  No saves  ·  Left thumb to fly and bank':'Free flight  ·  No saves  ·  W fly  ·  A / D turn  ·  G hide HUD',6500)
+ else if(first&&!autoplay)hud.toast(document.body.classList.contains('usingPad')?glyph('Left stick to move · Right stick to look · □ interact'):handheld?'Left thumb to move   ·   Drag to look   ·   Tap gold prompts':'WASD to move   ·   Drag to look   ·   E to interact',6500)
 }

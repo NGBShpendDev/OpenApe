@@ -1,3 +1,4 @@
+import {glyph} from './glyphs.js'
 import {sortie} from './aerial.js'
 // Flight instruments replace the on-foot action bar only while riding a dragon.
 export function flightHud(handle,element){
@@ -44,11 +45,11 @@ export function flightHud(handle,element){
      text(fire,f.fireCd>0?f.fireCd.toFixed(1):'')
      text(strike,f.strikeCd>0?f.strikeCd.toFixed(1):f.alt<4?'4m':'')
      const pad=document.body.classList.contains('usingPad')
-     const tips=pad?'Stick ↓ Brake · L1 Evade · L2 Strafe · L2 + □ Grab':
+     const tips=pad?glyph('Stick ↓ Brake · L1 Evade · L2 Strafe · L2 + □ Grab'):
        f.strafing?'B  Grab   ·   X  Evade   ·   A / D  Strafe':'S  Brake   ·   X  Evade   ·   Z  Strafe   ·   B  Grab'
-     text(hint,f.alt<=1?(pad?'△  Dismount   ·   ✕  Take off':'Y  Dismount   ·   Space  Take off'):
+     text(hint,f.alt<=1?(pad?glyph('△  Dismount   ·   ✕  Take off'):'Y  Dismount   ·   Space  Take off'):
        f.exhausted?'Glide to recover':f.alt>=63?'Flight ceiling':f.alt>44?'Descend to 44 m for aerial attacks':
-       f.chain===2?'Chain ready  ·  '+(pad?'R1':'F')+'  Skyfall finisher':f.thermal>.18?'Thermal  ·  Circle to climb':tips)
+       f.chain===2?'Chain ready  ·  '+(pad?glyph('R1'):'F')+'  Skyfall finisher':f.thermal>.18?'Thermal  ·  Circle to climb':tips)
    },
    aim(q){
      reticle.hidden=!q||q.z>1||q.z< -1||Math.abs(q.x)>.96||Math.abs(q.y)>.92

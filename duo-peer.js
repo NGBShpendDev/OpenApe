@@ -12,18 +12,23 @@ import {regalia} from './art/world/regalia.js'
 import {fit} from './scene.js'
 import {beasts} from './realm.js'
 import {animateMount} from './mounts.js'
+import {createClock} from './duo-clock.js'
 
 const {clamp,damp,lerp,smoothstep}=T.MathUtils
 const {max,min,sin,cos,atan2,hypot,PI}=Math
 const angle=(a,b)=>atan2(sin(b-a),cos(b-a))
 const now=()=>performance.now()*.001
 
-// Render two room ticks behind. Brief gaps coast for at most one tick,
+// Render two room ticks behind on the room's clock, and a little further on an
+// uneven connection. Brief gaps coast for at most one tick,
 // then the actor plants its feet. Never interpolate through a recall.
 function timeline(){
- const frames=[]
- function push(peer){
-   const prev=frames.at(-1),time=now()
+ const frames=[],clock=createClock()
+ let delay=.095,sampled=0
+ function push(peer,server){
+   const local=now(),prev=frames.at(-1)
+   let time=Number.isFinite(server)?clock.stamp(server,local):local
+   if(prev)time=max(prev.time+.001,time)
    if(prev&&prev.id===peer.id&&prev.seq===peer.seq)return
    if(prev&&(peer.id!==prev.id||time-prev.time>.45||
      hypot(prev.x-peer.x,prev.y-peer.y,prev.z-peer.z)>12))frames.length=0
@@ -31,7 +36,10 @@ function timeline(){
    if(frames.length>12)frames.shift()
  }
  function sample(){
-   const t=now()-.095
+   const local=now()
+   // Ease the buffer length so the ally never visibly speeds up or stops.
+   delay=damp(delay,clock.delay,1.4,min(.1,local-sampled));sampled=local
+   const t=local-delay
    while(frames.length>2&&frames[1].time<=t)frames.shift()
    const a=frames[0],b=frames[1]||a
    if(!a)return null
@@ -54,7 +62,7 @@ function timeline(){
    p.dx=b.x-a.x;p.dz=b.z-a.z
    return p
  }
- return {push,sample,clear(){frames.length=0}}
+ return {push,sample,clear(){frames.length=0;clock.reset()}}
 }
 
 function allyTag(camera){
@@ -159,10 +167,10 @@ export async function createPeer({scene,load,camera,fx,floor,player}){
      cache.set(key,result)
    }).catch(error=>console.warn('Unable to load allied mount',id,error))
  }
- function receive(p){
+ function receive(p,server){
    if(!p||p.online===false||p.seq<0){track.clear();hide();return}
    if(![p.x,p.y,p.z,p.yaw].every(Number.isFinite))return
-   track.push(p)
+   track.push(p,server)
    const element=elementOf({element:p.element})
    request(element.id,element.model,model=>ridingDragon(model,regalia(kit),element,floor,low))
    if(p.ride>=0&&p.ride<3){
