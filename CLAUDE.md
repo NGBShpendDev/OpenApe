@@ -4,9 +4,42 @@
 
 This repository is the editable source for [Mudtopia](https://www.theswampdock.com/mudtopia/). The [Swamp Dock repository](https://github.com/NGBShpendDev/bored-of-the-deep) owns the launcher, shared feedback form and production deployment. Start with [README.md](README.md) for controls and systems. The first section of [MULTIPLAYER.md](MULTIPLAYER.md) describes the shipped two-seat Clubhouse. Larger persistent worlds are a proposal.
 
-## Local checks
+## Where to start
 
-Use Node 24. Run `npm ci`, `npm test` and `npm start`. Open http://127.0.0.1:4173/?low=1 and check normal graphics too. Preserve solo slots, temporary online characters and room reconnects. Run `node --test server/duo-smoke.mjs` for the local WebSocket protocol. The two Chrome fixtures in MULTIPLAYER.md need Puppeteer Core and Chrome. Do not create videos without the owner's permission.
+The [DualSense release](https://github.com/NGBShpendDev/OpenApe/commit/44d45d6b444a880eaaa708602d158ecf892414f4) is the verified gameplay baseline for this handoff. Start work from the latest `main`. Compare the live page's `meta[name="openape-commit"]` with the revision in Dock's `public/mudtopia/index.html`. Documentation changes can advance OpenApe beyond that revision.
+
+| Area | Files and behavior to preserve |
+| --- | --- |
+| Launch and saves | `index.html` loads `menu.js`. `ui.js` defines slot keys. `main.js` loads, backs up and persists solo saves. Keep `.previous` recovery and the temporary paths for online play, free flight and autoplay. |
+| Input | `gamepad.js` maps standard controller input. `controller-ui.js` switches prompts and routes menus. `main.js` shares actions with keyboard and mouse. Keep the Field Guide in `ui.js` in sync. |
+| Combat and travel | Start in `main.js`, `combat.js`, `skills.js` and `hero-motion.js`. Dragon steering lives in `flight.js`, with camera, attacks and effects connected by `dragon-flight.js`. |
+| World and art | Start in `world.js`, `weather.js` and `wilds/`. Editable Blender sources live in `blender/`, runtime assets in `art/`. Follow the art checks in AGENTS.md. |
+| Clubhouse | `duo.js` and `duo-ui.js` handle the client. See `server/` for rooms, roaming enemies, duels and vaults. Check both players after a disconnect and reconnect. |
+
+## Reproduce the game locally
+
+Use Node 24 from the repository root. The game runs directly from source. Solo play also works with just `node serve.js`. Install the locked dependency before testing multiplayer.
+
+```sh
+npm ci
+npm test
+node --test server/duo-smoke.mjs
+npm start
+```
+
+Open [normal graphics](http://127.0.0.1:4173/) and [low graphics](http://127.0.0.1:4173/?low=1) in Chrome. Use a fresh browser profile for save tests. Try [free flight](http://127.0.0.1:4173/?flight=ice&low=1) to check banking and landing without progressing a solo slot. Use still screenshots and movement checks. Ask the owner and wait for approval before creating video or spending video credits.
+
+### Browser checks
+
+The default test run skips browser scenarios. Leave the server running and use a second terminal. These optional checks need Chrome and `puppeteer-core` (tested with 26.3.0). Set `CHROME_PATH` to the Chrome executable outside the default macOS location. If Puppeteer Core is installed separately, set `PUPPETEER_CORE` to its module entry point.
+
+```sh
+node test/controller-chrome.mjs
+node test/duo-chrome.mjs
+DUO_URL='http://127.0.0.1:4173/?low=1' node test/duo-adventures.mjs
+```
+
+The adventure fixture defaults to port 4591, so the example overrides it for `npm start`. Use local profiles for these checks. The controller fixture simulates a standard gamepad. Physical Windows Bluetooth pairing and reconnect still need a DualSense test. See [the control layout](README.md#dualsense-on-windows) for keyboard-only tasks and hardware limits.
 
 ## Feedback and release
 
