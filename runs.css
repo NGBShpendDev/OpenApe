@@ -20,3 +20,5 @@ body.touch .runBoard strong{font-size:17px}
 .featList small{color:#c8c0ab}.featList span{color:#d9b876;font-size:12px}
 .featList progress,.mastery progress{width:100%;height:5px;accent-color:#7dffd4}
 .mastery progress{display:block;margin:6px 0 4px}
+/* The room code and signals wait until the stand ends, so the panel clears the spell buttons. */
+body.touch.onRun #duoHud .duoButtons{display:none}
