@@ -11,7 +11,7 @@ Open [Mudtopia on Swamp Dock](https://www.theswampdock.com/mudtopia/) in desktop
 6. Select **Duel** when both riders are on foot. Your partner must accept. Win two rounds in Tidecourt by knockout, ring-out or a health lead at the bell. You return to the world after the match.
 7. A dropped connection gets a 90-second reservation. A short interruption resumes automatically. Reloading the same tab attempts to reclaim its seat and win count but restarts the temporary character at the bell. **Leave room** immediately frees the seat. The other player can stay and invite someone else.
 
-[Invite screen](previews/duo/duo-invite.jpg) · [Meeting at the bell](previews/duo/duo-ready.jpg) · [Twin Strike](previews/duo/duo-combat.jpg) · [Flying together](previews/duo/duo-flight.jpg)
+The [Chrome playtest](test/duo-chrome.mjs) checks invites, joint combat, flight and reconnects. The [adventure test](test/duo-adventures.mjs) covers a shared hunt, duel and dungeon.
 
 ### Current limits
 
@@ -33,7 +33,6 @@ The rest of this document describes the proposed larger beta. Its persistence, g
 
 **Recommendation** — Keep Three.js and the current solo campaign. Add **Play with friends** as a separate mode. Each crew gets a saved world with ten simultaneous seats, including the organizer. Members can return without waiting for the creator. Start by proving that two people can fly side by side, fight together and reconnect without losing progress.
 
-[Open the interactive concept](previews/clubhouse/index.html) · [See the party screen](previews/clubhouse/clubhouse.jpg)
 
 Open the HTML from this checkout to try the flows. Invite a guest, take the flight route, join the Hollow Sun expedition, interrupt Reed’s connection, finish the landing deck and challenge a friend. Reset starts over. The concept uses existing game stills and scripted responses. The code, guests, outcomes and timers are illustrative. It does not connect to a server, send invites or touch a save. The rules, performance targets and effort below are proposals.
 
@@ -126,14 +125,14 @@ Give fishing personal catch rolls and contested trees one shared depletion timer
 | [realm.js](realm.js), [ecology.js](ecology.js), [encounters.js](encounters.js), [combat.js](combat.js), [fighting.js](fighting.js), [battlecraft.js](battlecraft.js), [art-pairs.js](art-pairs.js) | Move enemy state out of scene objects. Give players, monsters, projectiles, casts and encounters stable IDs. Share pure damage and cooldown rules. Server owns aggro, hit tests, phases, per-target hit limits, RNG and effects. Keep [branch-motion.js](branch-motion.js) and [stylefx.js](stylefx.js) driven by confirmed events and locally predicted starts. |
 | [depths.js](depths.js), [saga.js](saga.js), [chronicle.js](chronicle.js), [rewards.js](rewards.js) | Give overworld, vault, duel and spectator views explicit zone and instance IDs. Existing local vault visibility cannot enforce isolation. Split quest eligibility, shared objectives, personal decisions and reward grants. Reject stale zone messages on transfer. |
 | [settlement.js](settlement.js), [cypress.js](cypress.js), [tidecourt.js](tidecourt.js), [boss-trials.js](boss-trials.js) | Shared building commands need plot ownership and revisions. Reuse arena visuals and test fixtures. Replace local trial opponents with independent player actors and separate PvP rules. Never let debug or training loadouts write to the online character. |
-| [serve.js](serve.js), [tools/stage-dock.mjs](tools/stage-dock.mjs) | Current serving path is static. Package new client and shared modules explicitly in Dock staging. Keep server code, credentials and tests out of that bundle. Verify standalone and embedded boots. Keep solo available if the multiplayer service is down. |
+| [serve.js](serve.js), [tools/stage-dock.mjs](tools/stage-dock.mjs) | The local server and Dock endpoint both serve WebSocket rooms. Package new client and shared modules explicitly in Dock staging. Keep server code, credentials and tests out of that bundle. Verify standalone and embedded boots. Keep solo available if the multiplayer service is down. |
 
 ### Existing Dock work to reuse
 
-The adjacent [Dock workspace](../Mudwater%20Game%20Build/dock) already contains good starting points. Inspect compatibility before depending on any live service.
+The [Dock repository](https://github.com/NGBShpendDev/bored-of-the-deep) already contains good starting points. Inspect compatibility before depending on any live service.
 
-- [ApeKart sockets](../Mudwater%20Game%20Build/dock/server/socket.js), [rooms](../Mudwater%20Game%20Build/dock/server/rooms.js), [lobby](../Mudwater%20Game%20Build/dock/server/lobby.js) and [room snapshots](../Mudwater%20Game%20Build/dock/server/room-state.js) demonstrate WebSocket upgrades, codes, reconnect, leadership and restoration. Reuse tested connection patterns with a separate protocol and state schema. A race ending is very different from a world surviving for months.
-- [ApeKart client](../Mudwater%20Game%20Build/dock/apekart/online.js) and [protocol](../Mudwater%20Game%20Build/dock/apekart/protocol.js) provide examples for connection state and message boundaries. [Little Lives](../Mudwater%20Game%20Build/dock/little-lives/rooms.js) is useful for guest access and contributions. Review [Dock profile](../Mudwater%20Game%20Build/dock/api/dock-profile.js) for verified identity handoff. Prove guest recovery, compatibility and isolation before sharing authentication.
+- [ApeKart sockets](https://github.com/NGBShpendDev/bored-of-the-deep/blob/main/server/socket.js), [rooms](https://github.com/NGBShpendDev/bored-of-the-deep/blob/main/server/rooms.js), [lobby](https://github.com/NGBShpendDev/bored-of-the-deep/blob/main/server/lobby.js) and [room snapshots](https://github.com/NGBShpendDev/bored-of-the-deep/blob/main/server/room-state.js) demonstrate WebSocket upgrades, codes, reconnect, leadership and restoration. Reuse tested connection patterns with a separate protocol and state schema. A race ending is very different from a world surviving for months.
+- [ApeKart client](https://github.com/NGBShpendDev/bored-of-the-deep/blob/main/apekart/online.js) and [protocol](https://github.com/NGBShpendDev/bored-of-the-deep/blob/main/apekart/protocol.js) provide examples for connection state and message boundaries. [Little Lives](https://github.com/NGBShpendDev/bored-of-the-deep/blob/main/little-lives/rooms.js) is useful for guest access and contributions. Review [Dock profile](https://github.com/NGBShpendDev/bored-of-the-deep/blob/main/api/dock-profile.js) for verified identity handoff. Prove guest recovery, compatibility and isolation before sharing authentication.
 - New Mudtopia work includes terrain and mount validation, many simultaneous fights, durable characters and projects, independent story eligibility and a room that can outlive its creator. Keep other games’ routes, tables and deployment unchanged.
 
 ### Network and persistence design
