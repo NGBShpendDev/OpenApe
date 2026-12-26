@@ -123,8 +123,8 @@ try{
       for(const b of list.slice(i+1)){const q=b.getBoundingClientRect();const w=Math.min(r.right,q.right)-Math.max(r.left,q.left),h=Math.min(r.bottom,q.bottom)-Math.max(r.top,q.top)
         const round=getComputedStyle(a).borderRadius==='50%'&&getComputedStyle(b).borderRadius==='50%'
         const over=round?(r.width+q.width)/2-Math.hypot(r.x+r.width/2-q.x-q.width/2,r.y+r.height/2-q.y-q.height/2)>1:w>2&&h>2
-        if(over)out.push((a.id||a.dataset.slot||a.dataset.key||a.className)+' x '+(b.id||b.dataset.slot||b.dataset.key||b.className))}}
-     return out});assert.deepEqual(hits,[])
+        if(over)out.push((a.id||a.dataset.slot||a.dataset.key||a.className||a.textContent)+' x '+(b.id||b.dataset.slot||b.dataset.key||b.className))}}
+     return out});await shot('layout');assert.deepEqual(hits,[])
  })
  }
  assert.deepEqual(errors,[])
