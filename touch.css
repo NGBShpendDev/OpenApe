@@ -162,6 +162,7 @@ body.touch.sparring #tidePractice footer{top:62px;left:210px}
 @media(orientation:portrait) and (max-width:700px){body.touch #overlay:has(#toast:not(:empty)) #bellCall{visibility:hidden}}
 body.touch #overlay #battleDock #bar #styleMeter{flex-wrap:nowrap!important}
 @media(orientation:portrait) and (max-width:700px){
- body.touch #overlay #prompt{bottom:286px}
+ body.touch #overlay #prompt{bottom:272px!important}
+ body.touch #overlay #promotion{bottom:345px!important}
  body.touch #overlay #battleDock #bar #styleMeter button{max-width:90px}
 }
