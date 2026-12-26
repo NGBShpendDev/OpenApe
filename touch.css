@@ -159,3 +159,4 @@ body.touch.sparring #tidePractice footer{top:62px;left:210px}
  body.touch.sparring #tidePractice footer{left:0;top:258px}
  body.touch.sparring #tidePractice .tideCue{top:39%;width:70%}
 }
+@media(orientation:portrait) and (max-width:700px){body.touch #overlay:has(#toast:not(:empty)) #bellCall{visibility:hidden}}
