@@ -147,15 +147,15 @@ export function bindGuide(root){
  buttons.forEach((b,i)=>b.onclick=()=>{search.value='';show(i)})
  show(0)
 }
-export function pause(save,slot,persist,trial=false,position,startAutoplay,photo){
+export function pause(save,slot,persist,trial=false,position,startAutoplay,photo,room=null){
  const resume=()=>box.close()
- const again=()=>pause(save,slot,persist,trial,position,startAutoplay,photo)
+ const again=()=>pause(save,slot,persist,trial,position,startAutoplay,photo,room)
  const saved=persist()
  const companion=elementOf(save.dragon)
  const level=levelForXP(save.skills?.dragon?.xp||0)
  const style=styles[save.style]||styles.magic
  const ways=passages(save).length
- dialog('Game paused',`<p>${trial?'Free flight · Progress is temporary':`Slot 0${slot} &nbsp; · &nbsp; ${saved?'Saved in this browser':'Local save unavailable'}`}</p>
+ dialog(room?'Clubhouse':'Game paused',`<p>${room?'The room stays live · Temporary progress':trial?'Free flight · Progress is temporary':`Slot 0${slot} &nbsp; · &nbsp; ${saved?'Saved in this browser':'Local save unavailable'}`}</p>
  <div class="pauseList">
  <button class="primary" id="resume">${icon('play')}Resume<kbd>Esc</kbd></button>
  ${menuKeys.slice(0,-1).map(([key,label])=>`<button data-route="${key}">${icon(label.toLowerCase())}${label==='Skills'?'Skill atlas':label}<kbd>${key.slice(-1)}</kbd></button>`).join('')}
@@ -211,6 +211,7 @@ export function pause(save,slot,persist,trial=false,position,startAutoplay,photo
  }
  box.querySelector('#optionsButton').onclick=()=>settings(again)
  box.querySelector('#leave').onclick=()=>{
+   if(room)return room.leave()
    if(trial){const url=new URL(location.href);url.searchParams.delete('flight');location.replace(url);return}
    dialog('Return to title?',`<p>${saved?'Progress is saved. You’ll return at '+returnPoint(save)+' with full health.':'Saving is unavailable. Leaving will lose unsaved progress.'}</p>
    <div class="pauseList"><button id="stay">Stay here</button><button id="confirmLeave">Return to title</button></div>`,again)

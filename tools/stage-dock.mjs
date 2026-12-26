@@ -11,6 +11,7 @@ const dir='public/mudtopia'
 const revision=git(source,'rev-parse','HEAD')
 assert.equal(git(source,'status','--porcelain','--untracked-files=no'),'','Commit game changes first')
 assert.equal(git(dock,'status','--porcelain','--',dir),'','Dock game directory has local changes')
+for(const p of ['api/mudtopia.js','server/mudtopia','vercel.json'])assert.equal(git(dock,'status','--porcelain','--',p),'','Dock changes at '+p)
 const paths=git(source,'ls-files','-z').split('\0').filter(p=>
  /^(?:art|vendor)\//.test(p)||p==='index.html'||/^(?:wilds\/)?[^/]+\.(?:js|css)$/.test(p)&&p!=='serve.js')
 for(const p of ['main.js','menu.js','vendor/three.module.js','art/ape.webp','wilds/regions.js'])assert(paths.includes(p),p)
@@ -25,4 +26,12 @@ for(const p of paths){
  if(p==='index.html')writeFileSync(out,html)
  else copyFileSync(p,out)
 }
+const api=join(dock,'server/mudtopia')
+mkdirSync(api,{recursive:true})
+for(const name of ['duo','duo-socket','duo-relay','pvp','roam','vaults'])copyFileSync('server/'+name+'.js',join(api,name+'.js'))
+copyFileSync('server/dock-endpoint.js',join(dock,'api/mudtopia.js'))
+const settings=join(dock,'vercel.json')
+const config=JSON.parse(readFileSync(settings,'utf8'))
+config.functions['api/mudtopia.js']={maxDuration:800}
+writeFileSync(settings,JSON.stringify(config,null,2)+'\n')
 console.log('Staged',paths.length,'files from OpenApe',revision)

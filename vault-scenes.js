@@ -309,6 +309,10 @@ export async function buildVaults({scene,world,load,site,save}){
      showArchive(t,dt,p)
      cull(p.x-cx,p.z)
      stone.tick(t)
+     if(state.lit!==3&&grille.position.y>.06){
+        grille.position.y=.06
+        if(!world.solids.includes(barrier))world.solids.push(barrier)
+     }
      if(state.lit===3&&grille.position.y<10){
         grille.position.y=Math.min(10,grille.position.y+dt*4)
         const k=world.solids.indexOf(barrier)

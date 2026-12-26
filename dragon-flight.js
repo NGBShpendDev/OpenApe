@@ -46,7 +46,7 @@ export function createFlight({scene,camera,dragon,aim,p,hero,velocity,fx,hud,ene
    if(dragon.sanctuary.d.trust<20)return hud.toast('Talon grab · Reach 20 trust in the dragon den')
    if(f.alt<2||f.alt>7)return hud.toast('Fly at 2–7 m to grab')
    const e=target()
-   if(!e||e.boss||e.seal||e.guard||e.ferry||e.trial||e.h>3.1||e.rush||e.attack||blocked(e)||hypot(e.pos.x-p.x,e.pos.z-p.z)>5)
+   if(!e||e.shared||e.boss||e.seal||e.guard||e.ferry||e.trial||e.h>3.1||e.rush||e.attack||blocked(e)||hypot(e.pos.x-p.x,e.pos.z-p.z)>5)
      return hud.toast('Approach a small, unguarded enemy within 5 m')
    const top=p.clone().addScaledVector(aim,1.2)
    top.y-=.55

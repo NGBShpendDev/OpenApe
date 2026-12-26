@@ -1,3 +1,4 @@
+import {setupDuo} from './duo.js'
 import {elements,elementOf} from './dragon-elements.js'
 import {audioEnabled,toggleAudio,sound} from './foley.js'
 import {dialog,guideContent,bindGuide,icon,settings,preferences,saveKey,returnPoint} from './ui.js'
@@ -120,16 +121,16 @@ async function stage(label,percent){
 }
 $('play').onclick=()=>enter(false)
 $('autoplay').onclick=()=>enter(true)
-async function enter(autoplay,trial=false){
+async function enter(autoplay,trial=false,room=null){
  if(home.hidden)return
- const save=!autoplay&&!trial&&read(slot)
+ const save=!room&&!autoplay&&!trial&&read(slot)
  sound('take')
  home.hidden=chooser.hidden=true
  $('titleScreen').querySelector('footer').hidden=true
  $('titleScreen').querySelector('.titleContent').hidden=true
  const tour=beginTour()
  $('arrival').textContent=save?returnPoint(save):'Lantern Mire'
- if(!autoplay&&!trial)try{localStorage.setItem('openape.slot',String(slot))}catch{}
+ if(!room&&!autoplay&&!trial)try{localStorage.setItem('openape.slot',String(slot))}catch{}
  if(preferences.low&&!new URL(location.href).searchParams.has('low')){
    const url=new URL(location.href)
    url.searchParams.set('low','1')
@@ -148,8 +149,9 @@ async function enter(autoplay,trial=false){
    await start(slot,async (label,percent)=>{
      await stage(label,percent)
      if(percent===100)await tour.finish()
-   },autoplay,element,trial)
+   },autoplay,element,trial,room)
    $('overlay').hidden=false
+   room?.playing()
    $('titleScreen').classList.add('depart')
    setTimeout(()=>{
      $('titleScreen').hidden=true
@@ -166,7 +168,7 @@ async function enter(autoplay,trial=false){
 
 // Free flight uses temporary progress and leaves journey slots untouched.
 const trialElement=new URLSearchParams(location.search).get('flight')
-if(Object.hasOwn(elements,trialElement)){
+if(Object.hasOwn(elements,trialElement)&&!new URLSearchParams(location.search).has('join')){
  choose(trialElement)
  enter(false,true)
-}
+}else setupDuo(room=>enter(false,false,room))

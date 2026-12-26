@@ -93,7 +93,7 @@ export function createHud(save,skills,p,handle,equip,book,enemies=[],sites=[],pe
  $('overlay').querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{btn.blur();handle(btn.dataset.key)})
  $('close').onclick=()=>panel.close()
  let route
- const quest=()=>p.underway?p.underway.route():p.x>surfaceLimit?vaultGoal(save,depthIndex(p.x)):route?.()??objective(save,tracking(save))
+ const quest=()=>p.underway?p.underway.route():depthIndex(p.x)>=0?vaultGoal(save,depthIndex(p.x)):route?.()??objective(save,tracking(save))
  const story=save.story??={},arrow=$('guideArrow'),guide=$('guideToggle'),roam=$('roamToggle')
  let bearing=0
  guide.onclick=()=>{

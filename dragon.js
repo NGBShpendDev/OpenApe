@@ -140,7 +140,7 @@ function emberEgg(model,element){
  }}
 }
 
-export function createDragon({heraldry,enemies,handle,model,breath,echo,concordModel,concordReward,impacts,onRelease,scene,p,save,skills,heal,hud,fx,persist,floor,aim,blocked,damage,reduced}){
+export function createDragon({compactFollower=false,heraldry,enemies,handle,model,breath,echo,concordModel,concordReward,impacts,onRelease,scene,p,save,skills,heal,hud,fx,persist,floor,aim,blocked,damage,reduced}){
  const state=save.dragon=dragonState(save.dragon)
  const element=elementOf(state),{name,tint,core}=element
  const {root,pose,b,tip}=drake(model,heraldry),follow=companionFlight(),origin=vector(),end=vector(),landing=vector()
@@ -443,7 +443,8 @@ export function createDragon({heraldry,enemies,handle,model,breath,echo,concordM
    const radius2=p.x*p.x+p.z*p.z
    const visiting=ride<0&&radius2>438**2&&radius2<482**2&&solids.some(a=>a.islander&&(a.x-p.x)**2+(a.z-p.z)**2<49)
    const young=max(0,1-(grown.metres-1)/3),vault=p.x>surfaceLimit||root.userData.indoors||visiting
-   const size=vault?min(.32,grown.metres/height):grown.metres/height
+   // In a duo the second rider and shared telegraphs need sight lines on foot.
+   const size=vault?min(.32,grown.metres/height):compactFollower&&ride<0?min(2.5,grown.metres)/height:grown.metres/height
    const explore=mind.think(t,p,aim,!intro&&ride<0&&!vault&&!root.userData.homeGoal&&!shot&&!ritual&&!settled&&nuzzle<.01&&travel<dt*.16,scene.userData,floor,enemies,solids,life)
    let air=0,bank=0,speed=0
    if(intro){

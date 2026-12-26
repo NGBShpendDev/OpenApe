@@ -1,0 +1,38 @@
+/* The live objective stays in the party rail so it cannot cover the boss bar. */
+#system:has(#duoVaultList){
+ width:min(95vw,600px);padding:clamp(28px,6vh,68px) clamp(20px,4vw,42px) 28px;
+ border-color:#dac08caa;background:linear-gradient(#071426a8,#0d1a2a 43%,#08131f),url(art/lantern-mire.jpg) center top/100% auto no-repeat;
+}
+#system:has(#duoVaultList) h2{font:600 clamp(21px,4.2vw,30px) var(--serif);margin-bottom:12px}
+#duoVaultList p{font:14px/1.55 Inter,sans-serif;color:#dce6e8;margin:0 0 17px}
+#duoVaultList>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#duoVaultList button{
+ position:relative;isolation:isolate;overflow:hidden;padding:17px 14px 15px;line-height:1.4;
+ text-align:left;border:1px solid color-mix(in srgb,var(--tone) 35%,#182438);border-top:2px solid var(--tone);
+ color:#fff2d8;background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--tone) 19%,transparent),transparent 78%),#07121dea
+}
+#duoVaultList button::after{
+ content:'✧';position:absolute;z-index:-1;right:-10px;top:-29px;font:90px serif;color:var(--tone);opacity:.17
+}
+#duoVaultList button:is(:hover,:focus-visible){border-color:var(--tone);filter:brightness(1.27)}
+#duoVaultList span{font:600 10px Inter;color:var(--tone);text-transform:uppercase;letter-spacing:.14em}
+#duoVaultList strong{display:block;font:600 clamp(15px,2.3vw,18px) var(--serif);margin:8px 0}
+#duoVaultList small{display:block;font:12px/1.5 Inter;color:#c6d3e2}
+#duoVaultList small+small{border-top:1px solid #acddff22;margin-top:9px;padding-top:8px;color:#f0d9a7}
+#duoHud:has(#duoVault:not([hidden])) #duoControls{display:none}
+#duoVault{border-top:1px solid var(--tone);margin-top:9px;padding-top:8px}
+#duoVault strong{font:600 14px var(--serif);color:var(--tone)}
+#duoVault span,#duoVault small{display:block;font:600 12px/1.4 Inter;margin-top:3px;color:#fff1cb}
+#duoVault small{color:#c7d9ea;font-weight:400}
+#duoVault #vaultTimer{color:#fee2a7}
+#duoVault #vaultTimer:empty{display:none}
+#duoVault div{display:flex;gap:6px;margin-top:7px}
+#duoHud #duoVault button{flex:auto;height:auto;min-height:31px;color:#e6f0f5}
+#duoHud #duoVault :is(#vaultAccept,#vaultReturn){background:#255349;border-color:#83e9c5}
+#duoHud #duoVault #vaultConfirm{background:#643a34;border-color:#dc9688}
+@media(max-width:480px){
+ #duoVaultList>div{grid-template-columns:1fr;gap:5px}
+ #duoVaultList button{padding:9px 12px}
+ #duoVaultList strong{margin:3px 0}
+ #duoVaultList small+small{margin-top:4px;padding-top:4px}
+}
